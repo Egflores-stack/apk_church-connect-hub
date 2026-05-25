@@ -34,11 +34,14 @@ npm run dev
 
 | Variable | Requerida | Default | Descripcion |
 |---|---|---|---|
+| `DATABASE_URL` | No | `postgresql://localhost:5432/infantil` | URL completa de PostgreSQL |
 | `DB_HOST` | No | `localhost` | Host de PostgreSQL |
 | `DB_PORT` | No | `5432` | Puerto de PostgreSQL |
 | `DB_NAME` | No | `infantil` | Nombre de la base de datos |
 | `DB_USER` | Si | — | Usuario de PostgreSQL |
 | `DB_PASSWORD` | Si | — | Password de PostgreSQL |
+| `DB_CONNECTION_TIMEOUT_MS` | No | `10000` | Tiempo maximo para abrir conexion |
+| `DB_SSL` | No | `false` | Usa `true` si tu PostgreSQL remoto requiere SSL |
 | `AUTH_SECRET` | Produccion | auto | Secreto para tokens JWT (usa algo largo y aleatorio en prod) |
 | `HOST` | No | `0.0.0.0` | Host del servidor |
 | `PORT` | No | `4000` | Puerto del servidor |

@@ -15,6 +15,8 @@ Usa `DATABASE_URL` para apuntar a tu base de datos:
 
 ```env
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/church_connect_hub
+DB_CONNECTION_TIMEOUT_MS=10000
+DB_SSL=false
 PORT=4000
 HOST=0.0.0.0
 ```

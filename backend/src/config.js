@@ -1,4 +1,34 @@
-﻿const path = require("path");
+const path = require("path");
+const fs = require("fs");
+
+function loadEnvFile() {
+  const envPath = path.resolve(__dirname, "../.env");
+  if (!fs.existsSync(envPath)) return;
+
+  const envFile = fs.readFileSync(envPath, "utf8");
+  for (const line of envFile.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+
+    const separatorIndex = trimmed.indexOf("=");
+    if (separatorIndex === -1) continue;
+
+    const key = trimmed.slice(0, separatorIndex).trim();
+    let value = trimmed.slice(separatorIndex + 1).trim();
+    if (!key || process.env[key] !== undefined) continue;
+
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+
+    process.env[key] = value;
+  }
+}
+
+loadEnvFile();
 
 function buildDatabaseUrlFromParts() {
   const user = process.env.DB_USER;
@@ -17,6 +47,11 @@ function buildDatabaseUrlFromParts() {
 const isProduction = process.env.NODE_ENV === "production";
 
 const DATABASE_URL = process.env.DATABASE_URL || buildDatabaseUrlFromParts() || "postgresql://localhost:5432/infantil";
+const DB_CONNECTION_TIMEOUT_MS = Number(process.env.DB_CONNECTION_TIMEOUT_MS || 10000);
+const DB_SSL =
+  process.env.DB_SSL === "true" ||
+  process.env.PGSSLMODE === "require" ||
+  (isProduction && !process.env.DB_SSL && !process.env.PGSSLMODE);
 const PORT = Number(process.env.PORT || 4000);
 const HOST = process.env.HOST || "0.0.0.0";
 const SCHEMA_PATH = path.resolve(__dirname, "../sql/schema.sql");
@@ -29,4 +64,13 @@ function resolveAuthSecret() {
 
 const AUTH_SECRET = resolveAuthSecret();
 
-module.exports = { DATABASE_URL, PORT, HOST, SCHEMA_PATH, AUTH_SECRET, isProduction };
+module.exports = {
+  DATABASE_URL,
+  DB_CONNECTION_TIMEOUT_MS,
+  DB_SSL,
+  PORT,
+  HOST,
+  SCHEMA_PATH,
+  AUTH_SECRET,
+  isProduction,
+};
