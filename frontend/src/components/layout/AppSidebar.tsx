@@ -12,7 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { clearAuthSession, getAuthUser, hasPermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/auth";
+import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -28,11 +29,11 @@ const navItems = [
 export function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const authUser = getAuthUser();
+  const { user, logout } = useAuth();
 
   function handleLogout() {
-    clearAuthSession();
-    window.location.href = "/login";
+    logout();
+    navigate("/login");
   }
 
   return (
@@ -74,8 +75,8 @@ export function AppSidebar() {
             <span className="text-xs font-semibold text-sidebar-accent-foreground">AD</span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-sidebar-foreground">{authUser?.nombre || "Admin"}</p>
-            <p className="text-xs text-sidebar-muted">{authUser?.role || "Administrador"}</p>
+            <p className="truncate text-sm font-medium text-sidebar-foreground">{user?.nombre || "Admin"}</p>
+            <p className="text-xs text-sidebar-muted">{user?.role || "Administrador"}</p>
           </div>
           <button
             type="button"

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, login } from "@/lib/api";
-import { setAuthSession } from "@/lib/auth";
+import { useAuth } from "@/context/AuthContext";
 
 type LoginErrorDetails = {
   status: number;
@@ -106,6 +106,7 @@ export default function LoginPage() {
   const [errorDetails, setErrorDetails] = useState<LoginErrorDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { login: authLogin } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +122,7 @@ export default function LoginPage() {
       setError("");
       setErrorDetails(null);
       const response = await login(email, password);
-      setAuthSession(response.user, response.token);
+      authLogin(response.user, response.token);
       navigate("/");
     } catch (err) {
       setError(getLoginErrorMessage(err));
