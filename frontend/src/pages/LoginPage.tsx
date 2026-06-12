@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -106,7 +106,13 @@ export default function LoginPage() {
   const [errorDetails, setErrorDetails] = useState<LoginErrorDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { login: authLogin } = useAuth();
+  const { login: authLogin, isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate("/", { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,11 +129,9 @@ export default function LoginPage() {
       setErrorDetails(null);
       const response = await login(email, password);
       authLogin(response.user, response.token);
-      navigate("/");
     } catch (err) {
       setError(getLoginErrorMessage(err));
       setErrorDetails(getLoginErrorDetails(err));
-    } finally {
       setLoading(false);
     }
   };

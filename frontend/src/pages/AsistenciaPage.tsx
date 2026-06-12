@@ -74,8 +74,7 @@ export default function AsistenciaPage() {
   );
 
   const maestrosDelAula = useMemo(() => {
-    const maestrosDelGrupo = maestrosActivosTurno.filter((maestro) => (maestro.grupo || "") === grupo);
-    return maestrosDelGrupo.length > 0 ? maestrosDelGrupo : maestrosActivosTurno;
+    return maestrosActivosTurno.filter((maestro) => (maestro.grupo || "") === grupo);
   }, [maestrosActivosTurno, grupo]);
 
   useEffect(() => {
@@ -220,7 +219,7 @@ export default function AsistenciaPage() {
             <SelectContent>
               {maestrosDelAula.map((maestro) => (
                 <SelectItem key={maestro.id} value={String(maestro.id)}>
-                  {maestro.nombre} {maestro.grupo ? `(${maestro.grupo})` : ""}
+                  {maestro.nombre}
                 </SelectItem>
               ))}
             </SelectContent>
