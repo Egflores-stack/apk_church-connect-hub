@@ -15,6 +15,7 @@ import type { Estado, Nino, Turno } from "@/types";
 const emptyForm = {
   nombre: "",
   fechaNacimiento: "",
+  genero: "M" as string,
   grupo: "4-6",
   turno: "manana" as Turno,
   responsable: "",
@@ -67,6 +68,7 @@ export default function NinosPage() {
     setForm({
       nombre: nino.nombre,
       fechaNacimiento: nino.fechaNacimiento,
+      genero: nino.genero || "M",
       grupo: nino.grupo,
       turno: nino.turno,
       responsable: nino.responsable || "",
@@ -209,6 +211,18 @@ export default function NinosPage() {
                 <Input type="date" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })} />
               </div>
               <div className="space-y-2">
+                <Label>Genero</Label>
+                <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="M">Varon</SelectItem>
+                    <SelectItem value="F">Mujer</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label>Grupo</Label>
                 <Select value={form.grupo} onValueChange={(value) => setForm({ ...form, grupo: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -219,8 +233,6 @@ export default function NinosPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Turno</Label>
                 <Select value={form.turno} onValueChange={(value) => setForm({ ...form, turno: value as Turno })}>
@@ -228,16 +240,6 @@ export default function NinosPage() {
                   <SelectContent>
                     <SelectItem value="manana">Manana</SelectItem>
                     <SelectItem value="tarde">Tarde</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Estado</Label>
-                <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="activo">Activo</SelectItem>
-                    <SelectItem value="inactivo">Inactivo</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

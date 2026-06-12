@@ -10,6 +10,7 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  Users2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/auth";
@@ -20,6 +21,7 @@ const navItems = [
   { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus },
   { path: "/usuarios", label: "Usuarios", icon: ShieldCheck, permission: "users.manage" },
   { path: "/maestros", label: "Maestros", icon: Users },
+  { path: "/staff", label: "Staff", icon: Users2 },
   { path: "/ninos", label: "Ninos", icon: Baby },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck },
   { path: "/reportes", label: "Reportes", icon: FileBarChart },
