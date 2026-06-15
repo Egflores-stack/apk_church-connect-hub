@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Search, Pencil, Trash2, Phone, Mail } from "lucide-react";
+import { toast } from "sonner";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Estado, StaffMember } from "@/types";
+
+const emptyForm: Omit<StaffMember, "id"> = {
+  nombre: "",
+  telefono: "",
+  email: "",
+  fechaCumpleanos: "",
+  genero: "M",
+  cargo: "Asistente",
+  estado: "activo",
+};
+
+export default function StaffPage() {
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [form, setForm] = useState<Omit<StaffMember, "id">>(emptyForm);
+
+  useEffect(() => {
+    loadStaff();
+  }, []);
+
+  async function loadStaff() {
+    try {
+      setLoading(true);
+      // TODO: Implement getStaff API call
+      setStaff([]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cargar el staff.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const filtered = useMemo(
+    () =>
+      staff.filter(
+        (s) =>
+          s.nombre.toLowerCase().includes(search.toLowerCase()) ||
+          (s.email?.toLowerCase() || "").includes(search.toLowerCase()),
+      ),
+    [staff, search],
+  );
+
+  function openCreate() {
+    setEditingStaff(null);
+    setForm(emptyForm);
+    setDialogOpen(true);
+  }
+
+  function openEdit(member: StaffMember) {
+    setEditingStaff(member);
+    setForm({
+      nombre: member.nombre,
+      telefono: member.telefono || "",
+      email: member.email || "",
+      fechaCumpleanos: member.fechaCumpleanos || "",
+      genero: member.genero || "M",
+      cargo: member.cargo,
+      estado: member.estado,
+    });
+    setDialogOpen(true);
+  }
+
+  async function handleSave() {
+    try {
+      // TODO: Implement save logic
+      if (editingStaff) {
+        toast.success("Staff actualizado.");
+      } else {
+        toast.success("Staff creado.");
+      }
+      setDialogOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo guardar el staff.");
+    }
+  }
+
+  async function handleDelete(id: number) {
+    try {
+      // TODO: Implement delete logic
+      setStaff((current) => current.filter((s) => s.id !== id));
+      toast.success("Staff eliminado.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo eliminar el staff.");
+    }
+  }
+
+  return (
+    <AppLayout>
+      <PageHeader
+        title="Personal de Apoyo (Staff)"
+        description="Gestiona el personal de apoyo, asistentes y otros cargos administrativos"
+        actions={
+          <Button onClick={openCreate} className="gap-2">
+            <Plus className="h-4 w-4" /> Agregar staff
+          </Button>
+        }
+      />
+
+      <div className="rounded-xl border border-border/50 bg-card p-4 shadow-sm">
+        <div className="flex gap-3 mb-4">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nombre o correo..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="text-sm text-muted-foreground text-center py-8">Cargando...</p>
+        ) : filtered.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3">Nombre</th>
+                  <th className="px-4 py-3">Genero</th>
+                  <th className="px-4 py-3">Cargo</th>
+                  <th className="px-4 py-3">Contacto</th>
+                  <th className="px-4 py-3">Cumpleanos</th>
+                  <th className="px-4 py-3">Estado</th>
+                  <th className="px-4 py-3">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((member) => (
+                  <tr key={member.id} className="border-b border-border/30 hover:bg-muted/30 transition">
+                    <td className="px-4 py-3 text-sm font-medium">{member.nombre}</td>
+                    <td className="px-4 py-3 text-sm capitalize">{member.genero || "—"}</td>
+                    <td className="px-4 py-3 text-sm">{member.cargo}</td>
+                    <td className="px-4 py-3 text-sm">
+                      <div className="space-y-1">
+                        {member.email && (
+                          <a href={`mailto:${member.email}`} className="flex items-center gap-2 text-primary hover:underline">
+                            <Mail className="h-3 w-3" /> {member.email}
+                          </a>
+                        )}
+                        {member.telefono && (
+                          <a href={`tel:${member.telefono}`} className="flex items-center gap-2 text-primary hover:underline">
+                            <Phone className="h-3 w-3" /> {member.telefono}
+                          </a>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-sm">
+                      {member.fechaCumpleanos ? new Date(member.fechaCumpleanos).toLocaleDateString() : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-sm">
+                      <StatusBadge status={member.estado} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => openEdit(member)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleDelete(member.id)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground text-center py-8">
+            {search ? "No se encontraron resultados." : "No hay personal de apoyo registrado."}
+          </p>
+        )}
+      </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingStaff ? "Editar staff" : "Agregar nuevo staff"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="nombre">Nombre</Label>
+              <Input
+                id="nombre"
+                value={form.nombre}
+                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="genero">Genero</Label>
+              <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="M">Masculino</SelectItem>
+                  <SelectItem value="F">Femenino</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="cargo">Cargo</Label>
+              <Input
+                id="cargo"
+                value={form.cargo}
+                onChange={(e) => setForm({ ...form, cargo: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="email">Correo</Label>
+              <Input
+                id="email"
+                type="email"
+                value={form.email || ""}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="telefono">Telefono</Label>
+              <Input
+                id="telefono"
+                value={form.telefono || ""}
+                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="fechaCumpleanos">Fecha de cumpleanos</Label>
+              <Input
+                id="fechaCumpleanos"
+                type="date"
+                value={form.fechaCumpleanos || ""}
+                onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="estado">Estado</Label>
+              <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="activo">Activo</SelectItem>
+                  <SelectItem value="inactivo">Inactivo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-2 justify-end pt-4">
+              <Button variant="outline" onClick={() => setDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button onClick={handleSave}>
+                {editingStaff ? "Actualizar" : "Crear"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </AppLayout>
+  );
+}

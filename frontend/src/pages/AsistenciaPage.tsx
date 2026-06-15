@@ -16,7 +16,7 @@ import {
   saveAsistencia,
   saveAsistenciaMaestro,
 } from "@/lib/api";
-import { getAuthUser } from "@/lib/auth";
+import { useAuth } from "@/context/AuthContext";
 import type { Maestro, Nino, Turno } from "@/types";
 
 const DEFAULT_GROUP = "4-6";
@@ -33,6 +33,7 @@ export default function AsistenciaPage() {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savingTeacherId, setSavingTeacherId] = useState<number | null>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
     async function loadCatalogs() {
@@ -73,8 +74,7 @@ export default function AsistenciaPage() {
   );
 
   const maestrosDelAula = useMemo(() => {
-    const maestrosDelGrupo = maestrosActivosTurno.filter((maestro) => (maestro.grupo || "") === grupo);
-    return maestrosDelGrupo.length > 0 ? maestrosDelGrupo : maestrosActivosTurno;
+    return maestrosActivosTurno.filter((maestro) => (maestro.grupo || "") === grupo);
   }, [maestrosActivosTurno, grupo]);
 
   useEffect(() => {
@@ -123,7 +123,6 @@ export default function AsistenciaPage() {
   }, [fecha, turno, grupo]);
 
   async function marcarAsistenciaNino(ninoId: number, presente: boolean) {
-    const authUser = getAuthUser();
     const maestroSeleccionado = maestroId ? Number(maestroId) : null;
 
     if (!maestroSeleccionado) {
@@ -142,7 +141,7 @@ export default function AsistenciaPage() {
         maestroId: maestroSeleccionado,
         presente,
         maestroPresente: true,
-        registradoPor: authUser?.email ?? "admin@iglesia.com",
+        registradoPor: user?.email ?? "admin@iglesia.com",
       });
     } catch (err) {
       setAttendance((current) => ({ ...current, [ninoId]: !presente }));
@@ -153,7 +152,6 @@ export default function AsistenciaPage() {
   }
 
   async function marcarAsistenciaMaestro(maestroIdValue: number, presente: boolean) {
-    const authUser = getAuthUser();
     setTeacherAttendance((current) => ({ ...current, [maestroIdValue]: presente }));
     setSavingTeacherId(maestroIdValue);
 
@@ -163,7 +161,7 @@ export default function AsistenciaPage() {
         turno,
         maestroId: maestroIdValue,
         presente,
-        registradoPor: authUser?.email ?? "admin@iglesia.com",
+        registradoPor: user?.email ?? "admin@iglesia.com",
       });
     } catch (err) {
       setTeacherAttendance((current) => ({ ...current, [maestroIdValue]: !presente }));
@@ -221,7 +219,7 @@ export default function AsistenciaPage() {
             <SelectContent>
               {maestrosDelAula.map((maestro) => (
                 <SelectItem key={maestro.id} value={String(maestro.id)}>
-                  {maestro.nombre} {maestro.grupo ? `(${maestro.grupo})` : ""}
+                  {maestro.nombre}
                 </SelectItem>
               ))}
             </SelectContent>

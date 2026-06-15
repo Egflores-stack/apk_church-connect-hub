@@ -17,6 +17,7 @@ const emptyForm: Omit<Maestro, "id"> = {
   telefono: "",
   email: "",
   fechaCumpleanos: "",
+  genero: "M",
   grupo: "4-6",
   turno: "manana",
   estado: "activo",
@@ -68,6 +69,7 @@ export default function MaestrosPage() {
       telefono: maestro.telefono,
       email: maestro.email,
       fechaCumpleanos: maestro.fechaCumpleanos || "",
+      genero: maestro.genero || "M",
       grupo: maestro.grupo || "4-6",
       turno: maestro.turno,
       estado: maestro.estado,
@@ -194,6 +196,18 @@ export default function MaestrosPage() {
                 <Input type="date" value={form.fechaCumpleanos} onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })} />
               </div>
               <div className="space-y-2">
+                <Label>Genero</Label>
+                <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="M">Masculino</SelectItem>
+                    <SelectItem value="F">Femenino</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label>Aula / Grupo</Label>
                 <Select value={form.grupo || "4-6"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -204,8 +218,6 @@ export default function MaestrosPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Turno</Label>
                 <Select value={form.turno} onValueChange={(value) => setForm({ ...form, turno: value as Turno })}>
@@ -213,16 +225,6 @@ export default function MaestrosPage() {
                   <SelectContent>
                     <SelectItem value="manana">Manana</SelectItem>
                     <SelectItem value="tarde">Tarde</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Estado</Label>
-                <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="activo">Activo</SelectItem>
-                    <SelectItem value="inactivo">Inactivo</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

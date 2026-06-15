@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS maestros (
   telefono VARCHAR(30),
   email VARCHAR(150) UNIQUE,
   fecha_cumpleanos DATE,
+  genero VARCHAR(20),
   grupo VARCHAR(20),
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
   estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
@@ -30,10 +31,14 @@ CREATE TABLE IF NOT EXISTS maestros (
 ALTER TABLE maestros
 ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
 
+ALTER TABLE maestros
+ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
+
 CREATE TABLE IF NOT EXISTS ninos (
   id SERIAL PRIMARY KEY,
   nombre VARCHAR(150) NOT NULL,
   fecha_nacimiento DATE NOT NULL,
+  genero VARCHAR(20),
   grupo VARCHAR(20) NOT NULL,
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
   responsable VARCHAR(150),
@@ -41,6 +46,9 @@ CREATE TABLE IF NOT EXISTS ninos (
   estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
   creado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE ninos
+ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
 
 CREATE TABLE IF NOT EXISTS asistencias (
   id SERIAL PRIMARY KEY,
@@ -64,6 +72,29 @@ CREATE TABLE IF NOT EXISTS asistencias_maestros (
   registrado_por VARCHAR(150) NOT NULL,
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, turno, maestro_id)
+);
+
+CREATE TABLE IF NOT EXISTS staff (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(150) NOT NULL,
+  telefono VARCHAR(30),
+  email VARCHAR(150) UNIQUE,
+  fecha_cumpleanos DATE,
+  genero VARCHAR(20),
+  cargo VARCHAR(100) NOT NULL,
+  estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS asistencias_staff (
+  id SERIAL PRIMARY KEY,
+  fecha DATE NOT NULL,
+  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
+  staff_id INTEGER NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+  presente BOOLEAN NOT NULL DEFAULT FALSE,
+  registrado_por VARCHAR(150) NOT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
+  CONSTRAINT asistencias_staff_unicas UNIQUE (fecha, turno, staff_id)
 );
 
 CREATE TABLE IF NOT EXISTS notification_settings (

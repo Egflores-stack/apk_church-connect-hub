@@ -10,6 +10,9 @@ const defaultPermissions = {
       "reports.export",
       "settings.manage",
       "users.manage",
+      "chats.view",
+      "chats.send_message",
+      "chats.manage_participants",
     ],
   },
   supervisor: {
@@ -21,6 +24,9 @@ const defaultPermissions = {
       "ninos.manage",
       "reports.view",
       "settings.manage",
+      "chats.view",
+      "chats.send_message",
+      "chats.manage_participants",
     ],
   },
   digitador: {
@@ -30,6 +36,8 @@ const defaultPermissions = {
       "attendance.manage",
       "ninos.manage",
       "reports.view",
+      "chats.view",
+      "chats.send_message",
     ],
   },
 };

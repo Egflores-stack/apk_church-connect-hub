@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
+﻿import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Baby,
   Church,
@@ -10,15 +10,18 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  Users2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { clearAuthSession, getAuthUser, hasPermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/auth";
+import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
   { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus },
   { path: "/usuarios", label: "Usuarios", icon: ShieldCheck, permission: "users.manage" },
   { path: "/maestros", label: "Maestros", icon: Users },
+  { path: "/staff", label: "Staff", icon: Users2 },
   { path: "/ninos", label: "Ninos", icon: Baby },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck },
   { path: "/reportes", label: "Reportes", icon: FileBarChart },
@@ -28,10 +31,10 @@ const navItems = [
 export function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const authUser = getAuthUser();
+  const { user, logout } = useAuth();
 
   function handleLogout() {
-    clearAuthSession();
+    logout();
     navigate("/login");
   }
 
@@ -74,8 +77,8 @@ export function AppSidebar() {
             <span className="text-xs font-semibold text-sidebar-accent-foreground">AD</span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-sidebar-foreground">{authUser?.nombre || "Admin"}</p>
-            <p className="text-xs text-sidebar-muted">{authUser?.role || "Administrador"}</p>
+            <p className="truncate text-sm font-medium text-sidebar-foreground">{user?.nombre || "Admin"}</p>
+            <p className="text-xs text-sidebar-muted">{user?.role || "Administrador"}</p>
           </div>
           <button
             type="button"
@@ -89,3 +92,4 @@ export function AppSidebar() {
     </aside>
   );
 }
+

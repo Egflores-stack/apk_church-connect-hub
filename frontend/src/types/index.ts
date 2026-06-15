@@ -17,6 +17,7 @@ export interface Maestro {
   telefono: string;
   email: string;
   fechaCumpleanos: string;
+  genero?: string;
   grupo?: string;
   turno: Turno;
   estado: Estado;
@@ -27,6 +28,7 @@ export interface Nino {
   nombre: string;
   edad: number;
   fechaNacimiento: string;
+  genero?: string;
   grupo: string;
   turno: Turno;
   responsable?: string;
@@ -103,8 +105,30 @@ export interface AdvancedAttendanceBreakdownRow {
 export interface TeacherReportRow {
   id: number;
   nombre: string;
+  genero?: string;
   grupo: string | null;
   turno: Turno;
+  total_registros: number;
+  dias_presente: number;
+  porcentaje: number;
+}
+
+export interface StaffMember {
+  id: number;
+  nombre: string;
+  telefono?: string;
+  email?: string;
+  fechaCumpleanos?: string;
+  genero?: string;
+  cargo: string;
+  estado: Estado;
+}
+
+export interface StaffReportRow {
+  id: number;
+  nombre: string;
+  genero?: string;
+  cargo: string;
   total_registros: number;
   dias_presente: number;
   porcentaje: number;
@@ -126,8 +150,16 @@ export interface AdvancedReportSummary {
   totalPresentes: number;
   porcentajeGeneral: number;
   totalNinosActivos: number;
+  totalNinosM?: number;
+  totalNinosH?: number;
   totalMaestrosActivos: number;
   totalMaestrosPresentes: number;
+  totalMaestrosM?: number;
+  totalMaestrosH?: number;
+  totalStaffActivo?: number;
+  totalStaffPresentes?: number;
+  totalStaffM?: number;
+  totalStaffH?: number;
 }
 
 export interface AdvancedReportResponse {
@@ -136,6 +168,7 @@ export interface AdvancedReportResponse {
   byTurn: AdvancedAttendanceBreakdownRow[];
   byGroup: AdvancedAttendanceBreakdownRow[];
   teachers: TeacherReportRow[];
+  staff?: StaffReportRow[];
   childrenAlerts: ChildAlertReportRow[];
 }
 
