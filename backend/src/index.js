@@ -25,6 +25,10 @@ const { handleGetUsers, handleGetUser, handleCreateUser, handleUpdateUser, handl
 const { handleList: handleListMaestros, handleGet: handleGetMaestro, handleCreate: handleCreateMaestro, handleUpdate: handleUpdateMaestro, handleDelete: handleDeleteMaestro } = require("./routes/maestros");
 const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino } = require("./routes/ninos");
 const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance } = require("./routes/asistencia");
+const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
+
+// WebSocket
+const { initializeWebSocket } = require("./websocket");
 
 // ── Auth helpers ──────────────────────────────────────────
 
@@ -403,6 +407,46 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ── Chats ──
+    if (pathname === "/api/chats" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "chats.view");
+      if (!auth) return;
+      await handleListChats(req, res, auth.user);
+      return;
+    }
+    if (pathname.startsWith("/api/chats/") && pathname.endsWith("/messages") && req.method === "GET") {
+      const auth = await requirePermission(req, res, "chats.view");
+      if (!auth) return;
+      const chatId = pathname.split("/")[3];
+      req.params = { chatId };
+      await handleGetChatMessages(req, res, auth.user);
+      return;
+    }
+    if (pathname.startsWith("/api/chats/") && pathname.endsWith("/messages") && req.method === "POST") {
+      const auth = await requirePermission(req, res, "chats.send_message");
+      if (!auth) return;
+      const chatId = pathname.split("/")[3];
+      req.params = { chatId };
+      const { readJsonBody } = require("./http");
+      req.body = await readJsonBody(req);
+      await handleSaveMessage(req, res, auth.user);
+      return;
+    }
+    if (pathname.startsWith("/api/chats/") && pathname.includes("/messages/") && pathname.endsWith("/read") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "chats.view");
+      if (!auth) return;
+      const parts = pathname.split("/");
+      req.params = { chatId: parts[3], msgId: parts[5] };
+      await handleMarkMessageRead(req, res, auth.user);
+      return;
+    }
+    if (pathname === "/api/chats/search" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "chats.view");
+      if (!auth) return;
+      await handleSearchMessages(req, res, auth.user);
+      return;
+    }
+
     // 404
     sendError(res, 404, "Ruta no encontrada", {
       operation: "routeMatch",
@@ -439,9 +483,11 @@ const server = http.createServer(async (req, res) => {
 initializeDatabase()
   .then(() => {
     scheduleDailyBirthdayReminderRefresh();
+    initializeWebSocket(server);
     server.listen(PORT, HOST, () => {
       console.log(`Backend corriendo en http://${HOST}:${PORT}`);
       console.log(`CORS orígenes permitidos: ${process.env.CORS_ORIGINS || "*"}`);
+      console.log(`WebSocket disponible en ws://${HOST}:${PORT}/ws/chat`);
     });
   })
   .catch((error) => {
