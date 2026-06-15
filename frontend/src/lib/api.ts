@@ -100,6 +100,59 @@ function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
 
+function arrayFromResponse<T>(value: unknown): T[] {
+  if (Array.isArray(value)) {
+    return value as T[];
+  }
+
+  if (!isRecord(value)) {
+    return [];
+  }
+
+  for (const key of ["data", "items", "results", "rows"] as const) {
+    if (Array.isArray(value[key])) {
+      return value[key] as T[];
+    }
+  }
+
+  return [];
+}
+
+function getTotalPages(value: unknown) {
+  if (!isRecord(value) || !isRecord(value.pagination)) {
+    return 1;
+  }
+
+  const totalPages = Number(value.pagination.totalPages);
+  return Number.isFinite(totalPages) && totalPages > 0 ? totalPages : 1;
+}
+
+function buildPathWithParams(path: string, params: URLSearchParams) {
+  const query = params.toString();
+  return `${path}${query ? `?${query}` : ""}`;
+}
+
+async function apiFetchPaginatedArray<T>(path: string, params: URLSearchParams = new URLSearchParams()) {
+  const pageSize = 100;
+  const firstParams = new URLSearchParams(params);
+  firstParams.set("page", "1");
+  firstParams.set("limit", String(pageSize));
+
+  const firstResponse = await apiFetch<unknown>(buildPathWithParams(path, firstParams));
+  const items = arrayFromResponse<T>(firstResponse);
+  const totalPages = getTotalPages(firstResponse);
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    const nextParams = new URLSearchParams(params);
+    nextParams.set("page", String(page));
+    nextParams.set("limit", String(pageSize));
+    const nextResponse = await apiFetch<unknown>(buildPathWithParams(path, nextParams));
+    items.push(...arrayFromResponse<T>(nextResponse));
+  }
+
+  return items;
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
   let response: Response;
@@ -219,8 +272,7 @@ export async function getMaestros(search?: string) {
     params.set("search", search);
   }
 
-  const query = params.toString();
-  return asArray<Maestro>(await apiFetch<unknown>(`/api/maestros${query ? `?${query}` : ""}`));
+  return apiFetchPaginatedArray<Maestro>("/api/maestros", params);
 }
 
 export async function createMaestro(payload: Omit<Maestro, "id">) {
@@ -255,8 +307,7 @@ export async function getNinos(filters?: { search?: string; turno?: string; grup
     params.set("grupo", filters.grupo);
   }
 
-  const query = params.toString();
-  return asArray<Nino>(await apiFetch<unknown>(`/api/ninos${query ? `?${query}` : ""}`));
+  return apiFetchPaginatedArray<Nino>("/api/ninos", params);
 }
 
 export async function createNino(payload: Omit<Nino, "id" | "edad">) {
