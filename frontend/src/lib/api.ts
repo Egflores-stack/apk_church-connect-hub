@@ -44,17 +44,22 @@ class ApiError extends Error {
   }
 }
 
-function buildErrorContext(data: any) {
-  const source = data?.context && typeof data.context === "object" ? data.context : data;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object");
+}
+
+function buildErrorContext(data: unknown) {
+  const dataRecord = isRecord(data) ? data : {};
+  const source = isRecord(dataRecord.context) ? dataRecord.context : dataRecord;
   const context: Record<string, unknown> = {};
 
   for (const key of ["operation", "resource", "parameter", "value", "field", "detail"] as const) {
-    if (source?.[key] !== undefined && source?.[key] !== null && source?.[key] !== "") {
+    if (source[key] !== undefined && source[key] !== null && source[key] !== "") {
       context[key] = source[key];
     }
   }
 
-  if (Array.isArray(source?.fields) && source.fields.length > 0) {
+  if (Array.isArray(source.fields) && source.fields.length > 0) {
     context.fields = source.fields.filter((field: unknown) => field !== undefined && field !== null && field !== "");
   }
 
@@ -91,6 +96,10 @@ function formatErrorMessage(message: string, context: Record<string, unknown>) {
   return `${message} (${fragments.join(", ")})`;
 }
 
+function asArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
   let response: Response;
@@ -110,7 +119,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   const text = await response.text();
-  let data: any = null;
+  let data: unknown = null;
 
   if (text) {
     try {
@@ -127,8 +136,8 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     const baseMessage =
       typeof data === "string"
         ? data.slice(0, 160)
-        : data?.error || "Error en la solicitud";
-    const context = typeof data === "object" && data ? buildErrorContext(data) : {};
+        : isRecord(data) && typeof data.error === "string" ? data.error : "Error en la solicitud";
+    const context = isRecord(data) ? buildErrorContext(data) : {};
     throw new ApiError(formatErrorMessage(baseMessage, context), response.status, context);
   }
 
@@ -147,11 +156,17 @@ export async function login(email: string, password: string) {
 }
 
 export async function getDashboard() {
-  return apiFetch<DashboardSummary>("/api/dashboard");
+  const data = await apiFetch<DashboardSummary>("/api/dashboard");
+  return {
+    ...data,
+    asistenciaPorTurno: asArray(data?.asistenciaPorTurno),
+    asistenciaPorGrupo: asArray(data?.asistenciaPorGrupo),
+    recientes: asArray<AsistenciaRegistro>(data?.recientes),
+  };
 }
 
 export async function getUsers() {
-  return apiFetch<User[]>("/api/users");
+  return asArray<User>(await apiFetch<unknown>("/api/users"));
 }
 
 export async function createUser(payload: {
@@ -192,7 +207,10 @@ export async function deleteUser(id: number) {
 }
 
 export async function getRolePermissions() {
-  return apiFetch<RolePermission[]>("/api/permisos/roles");
+  return asArray<RolePermission>(await apiFetch<unknown>("/api/permisos/roles")).map((item) => ({
+    ...item,
+    permissions: asArray<string>(item?.permissions),
+  }));
 }
 
 export async function getMaestros(search?: string) {
@@ -202,7 +220,7 @@ export async function getMaestros(search?: string) {
   }
 
   const query = params.toString();
-  return apiFetch<Maestro[]>(`/api/maestros${query ? `?${query}` : ""}`);
+  return asArray<Maestro>(await apiFetch<unknown>(`/api/maestros${query ? `?${query}` : ""}`));
 }
 
 export async function createMaestro(payload: Omit<Maestro, "id">) {
@@ -238,7 +256,7 @@ export async function getNinos(filters?: { search?: string; turno?: string; grup
   }
 
   const query = params.toString();
-  return apiFetch<Nino[]>(`/api/ninos${query ? `?${query}` : ""}`);
+  return asArray<Nino>(await apiFetch<unknown>(`/api/ninos${query ? `?${query}` : ""}`));
 }
 
 export async function createNino(payload: Omit<Nino, "id" | "edad">) {
@@ -266,7 +284,7 @@ export async function getAsistencias(fecha: string, turno: string, grupo?: strin
   if (grupo) {
     params.set("grupo", grupo);
   }
-  return apiFetch<AsistenciaRegistro[]>(`/api/asistencias?${params.toString()}`);
+  return asArray<AsistenciaRegistro>(await apiFetch<unknown>(`/api/asistencias?${params.toString()}`));
 }
 
 export async function saveAsistencia(payload: {
@@ -286,7 +304,7 @@ export async function saveAsistencia(payload: {
 
 export async function getAsistenciasMaestros(fecha: string, turno: string) {
   const params = new URLSearchParams({ fecha, turno });
-  return apiFetch<AsistenciaMaestroRegistro[]>(`/api/asistencias-maestros?${params.toString()}`);
+  return asArray<AsistenciaMaestroRegistro>(await apiFetch<unknown>(`/api/asistencias-maestros?${params.toString()}`));
 }
 
 export async function saveAsistenciaMaestro(payload: {
@@ -303,11 +321,20 @@ export async function saveAsistenciaMaestro(payload: {
 }
 
 export async function getAttendanceReport(month: string) {
-  return apiFetch<AttendanceReportRow[]>(`/api/reportes/asistencia?month=${month}`);
+  return asArray<AttendanceReportRow>(await apiFetch<unknown>(`/api/reportes/asistencia?month=${month}`));
 }
 
 export async function getAdvancedReport(month: string) {
-  return apiFetch<AdvancedReportResponse>(`/api/reportes/avanzados?month=${month}`);
+  const data = await apiFetch<AdvancedReportResponse>(`/api/reportes/avanzados?month=${month}`);
+  return {
+    ...data,
+    daily: asArray<AttendanceReportRow>(data?.daily),
+    byTurn: asArray(data?.byTurn),
+    byGroup: asArray(data?.byGroup),
+    teachers: asArray(data?.teachers),
+    staff: asArray(data?.staff),
+    childrenAlerts: asArray(data?.childrenAlerts),
+  };
 }
 
 export async function getNotificationSettings() {
@@ -322,22 +349,36 @@ export async function updateNotificationSettings(payload: NotificationSettings) 
 }
 
 export async function getCatalogSettings() {
-  return apiFetch<CatalogSettings>("/api/config/catalogos");
+  const data = await apiFetch<CatalogSettings>("/api/config/catalogos");
+  return {
+    ...data,
+    aulas: asArray<string>(data?.aulas),
+    turnos: asArray<string>(data?.turnos),
+    roles: asArray<string>(data?.roles),
+    edades: asArray(data?.edades),
+  };
 }
 
 export async function updateCatalogSettings(payload: CatalogSettings) {
-  return apiFetch<CatalogSettings>("/api/config/catalogos", {
+  const data = await apiFetch<CatalogSettings>("/api/config/catalogos", {
     method: "PUT",
     body: JSON.stringify(payload),
   });
+  return {
+    ...data,
+    aulas: asArray<string>(data?.aulas),
+    turnos: asArray<string>(data?.turnos),
+    roles: asArray<string>(data?.roles),
+    edades: asArray(data?.edades),
+  };
 }
 
 export async function getAppNotifications(limit = 6) {
-  return apiFetch<AppNotification[]>(`/api/notificaciones/app?limit=${limit}`);
+  return asArray<AppNotification>(await apiFetch<unknown>(`/api/notificaciones/app?limit=${limit}`));
 }
 
 export async function getUpcomingBirthdays(days = 30) {
-  return apiFetch<UpcomingBirthday[]>(`/api/cumpleanos/proximos?days=${days}`);
+  return asArray<UpcomingBirthday>(await apiFetch<unknown>(`/api/cumpleanos/proximos?days=${days}`));
 }
 
 export async function syncBirthdayCalendar() {

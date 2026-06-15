@@ -89,7 +89,7 @@ export default function UsuariosPage() {
   async function handleDelete(userId: number) {
     try {
       await deleteUser(userId);
-      setUsers((current) => current.filter((user) => user.id !== userId));
+      setUsers((current) => (Array.isArray(current) ? current : []).filter((user) => user.id !== userId));
       if (editingId === userId) {
         resetForm();
       }
@@ -109,6 +109,9 @@ export default function UsuariosPage() {
       </AppLayout>
     );
   }
+
+  const usersList = Array.isArray(users) ? users : [];
+  const permissionsList = Array.isArray(permissions) ? permissions : [];
 
   return (
     <AppLayout>
@@ -144,7 +147,7 @@ export default function UsuariosPage() {
                 <Select value={form.role} onValueChange={(value) => setForm({ ...form, role: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {permissions.map((item) => (
+                    {permissionsList.map((item) => (
                       <SelectItem key={item.role} value={item.role}>{item.role}</SelectItem>
                     ))}
                   </SelectContent>
@@ -180,14 +183,14 @@ export default function UsuariosPage() {
               <h3 className="font-semibold text-foreground">Permisos por rol</h3>
             </div>
             <div className="space-y-4">
-              {permissions.map((item) => (
+              {permissionsList.map((item) => (
                 <div key={item.role} className="rounded-lg border border-border/50 p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="font-medium text-foreground capitalize">{item.role}</p>
                     <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">{item.accessLevel}</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {item.permissions.map((permission) => (
+                    {(Array.isArray(item.permissions) ? item.permissions : []).map((permission) => (
                       <span key={permission} className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
                         {permission}
                       </span>
@@ -206,7 +209,7 @@ export default function UsuariosPage() {
           </div>
 
           <div className="space-y-3">
-            {users.map((user) => (
+            {usersList.map((user) => (
               <div key={user.id} className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">
                 <div>
                   <p className="text-sm font-medium text-foreground">{user.nombre}</p>
@@ -224,7 +227,7 @@ export default function UsuariosPage() {
                 </div>
               </div>
             ))}
-            {users.length === 0 && (
+            {usersList.length === 0 && (
               <p className="py-10 text-center text-sm text-muted-foreground">Todavia no hay usuarios creados.</p>
             )}
           </div>

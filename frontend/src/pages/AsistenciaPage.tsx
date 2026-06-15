@@ -52,9 +52,12 @@ export default function AsistenciaPage() {
     loadCatalogs();
   }, []);
 
+  const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
+  const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
+
   const gruposDisponibles = useMemo(
-    () => [...new Set(ninos.filter((nino) => nino.turno === turno).map((nino) => nino.grupo))].sort(),
-    [ninos, turno],
+    () => [...new Set(ninosList.filter((nino) => nino.turno === turno).map((nino) => nino.grupo))].sort(),
+    [ninosList, turno],
   );
 
   useEffect(() => {
@@ -64,13 +67,13 @@ export default function AsistenciaPage() {
   }, [grupo, gruposDisponibles]);
 
   const ninosDelAula = useMemo(
-    () => ninos.filter((nino) => nino.turno === turno && nino.grupo === grupo && nino.estado === "activo"),
-    [ninos, turno, grupo],
+    () => ninosList.filter((nino) => nino.turno === turno && nino.grupo === grupo && nino.estado === "activo"),
+    [ninosList, turno, grupo],
   );
 
   const maestrosActivosTurno = useMemo(
-    () => maestros.filter((maestro) => maestro.turno === turno && maestro.estado === "activo"),
-    [maestros, turno],
+    () => maestrosList.filter((maestro) => maestro.turno === turno && maestro.estado === "activo"),
+    [maestrosList, turno],
   );
 
   const maestrosDelAula = useMemo(() => {

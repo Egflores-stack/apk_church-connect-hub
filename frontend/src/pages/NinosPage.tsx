@@ -44,18 +44,20 @@ export default function NinosPage() {
     }
   }
 
+  const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
+
   const filtered = useMemo(
     () =>
-      ninos.filter((nino) => {
+      ninosList.filter((nino) => {
         const matchSearch = nino.nombre.toLowerCase().includes(search.toLowerCase());
         const matchTurno = filterTurno === "todos" || nino.turno === filterTurno;
         const matchGrupo = filterGrupo === "todos" || nino.grupo === filterGrupo;
         return matchSearch && matchTurno && matchGrupo;
       }),
-    [ninos, search, filterTurno, filterGrupo],
+    [ninosList, search, filterTurno, filterGrupo],
   );
 
-  const grupos = [...new Set(ninos.map((nino) => nino.grupo))].sort();
+  const grupos = [...new Set(ninosList.map((nino) => nino.grupo))].sort();
 
   function openCreate() {
     setEditingNino(null);
@@ -82,11 +84,11 @@ export default function NinosPage() {
     try {
       if (editingNino) {
         const updated = await updateNino(editingNino.id, form);
-        setNinos((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        setNinos((current) => (Array.isArray(current) ? current : []).map((item) => (item.id === updated.id ? updated : item)));
         toast.success("Nino actualizado.");
       } else {
         const created = await createNino(form);
-        setNinos((current) => [created, ...current]);
+        setNinos((current) => [created, ...(Array.isArray(current) ? current : [])]);
         toast.success("Nino registrado.");
       }
 
@@ -99,7 +101,7 @@ export default function NinosPage() {
   async function handleDelete(id: number) {
     try {
       await deleteNino(id);
-      setNinos((current) => current.filter((nino) => nino.id !== id));
+      setNinos((current) => (Array.isArray(current) ? current : []).filter((nino) => nino.id !== id));
       toast.success("Nino eliminado.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo eliminar el nino.");

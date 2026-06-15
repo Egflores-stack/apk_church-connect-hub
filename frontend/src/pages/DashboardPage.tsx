@@ -79,13 +79,15 @@ export default function DashboardPage() {
     };
   }, []);
 
+  const ninosList = Array.isArray(ninos) ? ninos : [];
+  const notificationsList = Array.isArray(notifications) ? notifications : [];
   const currentMonth = new Date().getMonth() + 1;
-  const cumplesMes = ninos.filter((nino) => {
+  const cumplesMes = ninosList.filter((nino) => {
     const month = getMonthFromIsoDate(nino.fechaNacimiento);
     return month === currentMonth;
   });
 
-  const birthdayHighlights = notifications.filter((notification) => notification.type === "birthday");
+  const birthdayHighlights = notificationsList.filter((notification) => notification.type === "birthday");
 
   return (
     <AppLayout>

@@ -44,6 +44,17 @@ function updateAgeRange(list: AgeRangeCatalogItem[], index: number, patch: Parti
   return list.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item));
 }
 
+function normalizeCatalogs(value: Partial<CatalogSettings> | null | undefined): CatalogSettings {
+  return {
+    ...defaultCatalogs,
+    ...value,
+    aulas: Array.isArray(value?.aulas) ? value.aulas : defaultCatalogs.aulas,
+    turnos: Array.isArray(value?.turnos) ? value.turnos : defaultCatalogs.turnos,
+    roles: Array.isArray(value?.roles) ? value.roles : defaultCatalogs.roles,
+    edades: Array.isArray(value?.edades) ? value.edades : defaultCatalogs.edades,
+  };
+}
+
 export default function ConfiguracionPage() {
   const [settings, setSettings] = useState<NotificationSettings>(defaultSettings);
   const [catalogs, setCatalogs] = useState<CatalogSettings>(defaultCatalogs);
@@ -62,7 +73,7 @@ export default function ConfiguracionPage() {
 
         setSettings({ ...defaultSettings, ...settingsData });
         setBirthdays(birthdaysData);
-        setCatalogs({ ...defaultCatalogs, ...catalogsData });
+        setCatalogs(normalizeCatalogs(catalogsData));
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo cargar la configuracion.");
       } finally {
@@ -86,7 +97,7 @@ export default function ConfiguracionPage() {
   async function handleSaveCatalogs() {
     try {
       const saved = await updateCatalogSettings(catalogs);
-      setCatalogs({ ...defaultCatalogs, ...saved });
+      setCatalogs(normalizeCatalogs(saved));
       toast.success("Catalogos guardados correctamente.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudieron guardar los catalogos.");
@@ -124,7 +135,7 @@ export default function ConfiguracionPage() {
               {catalogs.aulas.map((aula, index) => (
                 <div key={`aula-${index}`} className="flex gap-2">
                   <Input value={aula} onChange={(e) => setCatalogs({ ...catalogs, aulas: updateCatalogList(catalogs.aulas, index, e.target.value) })} placeholder="Ej. 4-6" />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, aulas: catalogs.aulas.filter((_, itemIndex) => itemIndex !== index) })}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, aulas: (Array.isArray(catalogs.aulas) ? catalogs.aulas : []).filter((_, itemIndex) => itemIndex !== index) })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -141,7 +152,7 @@ export default function ConfiguracionPage() {
               {catalogs.turnos.map((turno, index) => (
                 <div key={`turno-${index}`} className="flex gap-2">
                   <Input value={turno} onChange={(e) => setCatalogs({ ...catalogs, turnos: updateCatalogList(catalogs.turnos, index, e.target.value) })} placeholder="Ej. manana" />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, turnos: catalogs.turnos.filter((_, itemIndex) => itemIndex !== index) })}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, turnos: (Array.isArray(catalogs.turnos) ? catalogs.turnos : []).filter((_, itemIndex) => itemIndex !== index) })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -159,7 +170,7 @@ export default function ConfiguracionPage() {
                 {catalogs.roles.map((role, index) => (
                   <div key={`role-${index}`} className="flex gap-2">
                     <Input value={role} onChange={(e) => setCatalogs({ ...catalogs, roles: updateCatalogList(catalogs.roles, index, e.target.value) })} placeholder="Ej. supervisor" />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, roles: catalogs.roles.filter((_, itemIndex) => itemIndex !== index) })}>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, roles: (Array.isArray(catalogs.roles) ? catalogs.roles : []).filter((_, itemIndex) => itemIndex !== index) })}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
@@ -206,7 +217,7 @@ export default function ConfiguracionPage() {
                       onChange={(e) => setCatalogs({ ...catalogs, edades: updateAgeRange(catalogs.edades, index, { max: Number(e.target.value) || 0 }) })}
                       placeholder="Max"
                     />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, edades: catalogs.edades.filter((_, itemIndex) => itemIndex !== index) })}>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, edades: (Array.isArray(catalogs.edades) ? catalogs.edades : []).filter((_, itemIndex) => itemIndex !== index) })}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>

@@ -46,14 +46,16 @@ export default function MaestrosPage() {
     }
   }
 
+  const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
+
   const filtered = useMemo(
     () =>
-      maestros.filter(
+      maestrosList.filter(
         (maestro) =>
           maestro.nombre.toLowerCase().includes(search.toLowerCase()) ||
           maestro.email.toLowerCase().includes(search.toLowerCase()),
       ),
-    [maestros, search],
+    [maestrosList, search],
   );
 
   function openCreate() {
@@ -81,11 +83,11 @@ export default function MaestrosPage() {
     try {
       if (editingMaestro) {
         const updated = await updateMaestro(editingMaestro.id, form);
-        setMaestros((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        setMaestros((current) => (Array.isArray(current) ? current : []).map((item) => (item.id === updated.id ? updated : item)));
         toast.success("Maestro actualizado.");
       } else {
         const created = await createMaestro(form);
-        setMaestros((current) => [created, ...current]);
+        setMaestros((current) => [created, ...(Array.isArray(current) ? current : [])]);
         toast.success("Maestro creado.");
       }
 
@@ -98,7 +100,7 @@ export default function MaestrosPage() {
   async function handleDelete(id: number) {
     try {
       await deleteMaestro(id);
-      setMaestros((current) => current.filter((maestro) => maestro.id !== id));
+      setMaestros((current) => (Array.isArray(current) ? current : []).filter((maestro) => maestro.id !== id));
       toast.success("Maestro eliminado.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo eliminar el maestro.");

@@ -45,14 +45,16 @@ export default function StaffPage() {
     }
   }
 
+  const staffList = useMemo(() => (Array.isArray(staff) ? staff : []), [staff]);
+
   const filtered = useMemo(
     () =>
-      staff.filter(
+      staffList.filter(
         (s) =>
           s.nombre.toLowerCase().includes(search.toLowerCase()) ||
           (s.email?.toLowerCase() || "").includes(search.toLowerCase()),
       ),
-    [staff, search],
+    [staffList, search],
   );
 
   function openCreate() {
@@ -92,7 +94,7 @@ export default function StaffPage() {
   async function handleDelete(id: number) {
     try {
       // TODO: Implement delete logic
-      setStaff((current) => current.filter((s) => s.id !== id));
+      setStaff((current) => (Array.isArray(current) ? current : []).filter((s) => s.id !== id));
       toast.success("Staff eliminado.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo eliminar el staff.");
