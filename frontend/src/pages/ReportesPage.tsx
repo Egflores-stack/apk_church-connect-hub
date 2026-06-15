@@ -97,7 +97,7 @@ export default function ReportesPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <div className="space-y-4 rounded-xl border border-border/50 bg-card p-6 shadow-sm">
             <h3 className="text-sm font-semibold text-foreground">Filtros y exportacion</h3>
             <div className="space-y-2">
@@ -130,51 +130,53 @@ export default function ReportesPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Ninos presentes</p>
-              <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosM ?? 0}</p>
-              <p className="text-xs text-muted-foreground mt-1">Varones</p>
+          <div className="min-w-0 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Ninos presentes</p>
+                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosM ?? 0}</p>
+                <p className="text-xs text-muted-foreground mt-1">Varones</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Ninas presentes</p>
+                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosH ?? 0}</p>
+                <p className="text-xs text-muted-foreground mt-1">Mujeres</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Total ninos</p>
+                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosActivos ?? 0}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Registros del mes</p>
+                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalRegistros ?? 0}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Presentes</p>
+                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalPresentes ?? 0}</p>
+              </div>
             </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Ninas presentes</p>
-              <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosH ?? 0}</p>
-              <p className="text-xs text-muted-foreground mt-1">Mujeres</p>
-            </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Total ninos</p>
-              <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosActivos ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Registros del mes</p>
-              <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalRegistros ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Presentes</p>
-              <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalPresentes ?? 0}</p>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-5">
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Maestros varones</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosM ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Maestras mujeres</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosH ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Total maestros</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosActivos ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Staff presente</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalStaffPresentes ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-              <p className="text-sm text-muted-foreground">Asistencia general</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.porcentajeGeneral ?? 0}%</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Maestros varones</p>
+                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosM ?? 0}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Maestras mujeres</p>
+                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosH ?? 0}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Total maestros</p>
+                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosActivos ?? 0}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Staff presente</p>
+                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalStaffPresentes ?? 0}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+                <p className="text-sm text-muted-foreground">Asistencia general</p>
+                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.porcentajeGeneral ?? 0}%</p>
+              </div>
             </div>
           </div>
         </div>

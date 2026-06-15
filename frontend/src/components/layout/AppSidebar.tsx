@@ -1,4 +1,4 @@
-﻿import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   Baby,
   Church,
@@ -6,7 +6,6 @@ import {
   FileBarChart,
   FolderPlus,
   LayoutDashboard,
-  LogOut,
   Settings,
   ShieldCheck,
   Users,
@@ -14,7 +13,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/auth";
-import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -30,13 +28,6 @@ const navItems = [
 
 export function AppSidebar() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
-
-  function handleLogout() {
-    logout();
-    navigate("/login");
-  }
 
   return (
     <aside className="hidden min-h-screen w-64 flex-col border-r border-sidebar-border sidebar-gradient lg:flex">
@@ -70,26 +61,6 @@ export function AppSidebar() {
           );
         })}
       </nav>
-
-      <div className="border-t border-sidebar-border px-3 py-4">
-        <div className="flex items-center gap-3 px-3 py-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-accent">
-            <span className="text-xs font-semibold text-sidebar-accent-foreground">AD</span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-sidebar-foreground">{user?.nombre || "Admin"}</p>
-            <p className="text-xs text-sidebar-muted">{user?.role || "Administrador"}</p>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="text-sidebar-muted transition-colors hover:text-sidebar-foreground"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
     </aside>
   );
 }
-

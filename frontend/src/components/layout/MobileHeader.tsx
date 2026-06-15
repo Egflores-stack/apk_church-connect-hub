@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Baby,
+  ChevronDown,
   Church,
   ClipboardCheck,
   FileBarChart,
   FolderPlus,
   LayoutDashboard,
+  LogOut,
   Menu,
   Settings,
   ShieldCheck,
@@ -15,6 +17,16 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/auth";
+import { useAuth } from "@/context/AuthContext";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -30,20 +42,59 @@ const navItems = [
 export function MobileHeader() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
+  const initials = (user?.nombre || user?.email || "AD")
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  function handleLogout() {
+    logout();
+    navigate("/login");
+  }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-sidebar-border bg-primary lg:hidden">
-      <div className="flex items-center justify-between px-4 py-3">
+    <header className="sticky top-0 z-50 border-b border-border bg-card shadow-sm lg:bg-background">
+      <div className="flex items-center justify-between px-4 py-3 md:px-6 lg:px-8">
         <div className="flex items-center gap-2">
-          <Church className="h-5 w-5 text-primary-foreground" />
-          <span className="text-sm font-bold text-primary-foreground">Gestion Ministerial</span>
+          <Church className="h-5 w-5 text-primary lg:hidden" />
+          <span className="text-sm font-bold text-foreground lg:hidden">Gestion Ministerial</span>
+          <span className="hidden text-sm font-semibold text-muted-foreground lg:block">Gestion Ministerial</span>
         </div>
-        <button onClick={() => setOpen(!open)} className="text-primary-foreground">
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="h-10 gap-2 px-2 sm:px-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                  {initials}
+                </span>
+                <span className="hidden max-w-40 truncate text-sm sm:inline">{user?.nombre || "Admin"}</span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>
+                <span className="block truncate text-sm font-medium">{user?.nombre || "Admin"}</span>
+                <span className="block truncate text-xs font-normal text-muted-foreground">{user?.role || "Administrador"}</span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleLogout} className="gap-2 text-destructive focus:text-destructive">
+                <LogOut className="h-4 w-4" />
+                Cerrar sesion
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <button onClick={() => setOpen(!open)} className="rounded-md p-2 text-foreground transition-colors hover:bg-muted lg:hidden">
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
       {open && (
-        <nav className="space-y-1 px-3 pb-3">
+        <nav className="space-y-1 border-t border-border px-3 pb-3 pt-3 lg:hidden">
           {navItems.filter((item) => !item.permission || hasPermission(item.permission)).map((item) => {
             const isActive = location.pathname === item.path;
             return (
@@ -54,8 +105,8 @@ export function MobileHeader() {
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                   isActive
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "text-primary-foreground/70 hover:text-primary-foreground",
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <item.icon className="h-4 w-4" />
