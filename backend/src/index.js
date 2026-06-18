@@ -26,6 +26,7 @@ const { handleList: handleListMaestros, handleGet: handleGetMaestro, handleCreat
 const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino } = require("./routes/ninos");
 const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance } = require("./routes/asistencia");
 const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
+const { handleList: handleListServicios, handleCreate: handleCreateServicio, handleUpdate: handleUpdateServicio } = require("./routes/servicios");
 
 // WebSocket
 const { initializeWebSocket } = require("./websocket");
@@ -374,6 +375,25 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === "/api/servicios" && req.method === "GET") {
+      const auth = await authenticateRequest(req, res);
+      if (!auth) return;
+      await handleListServicios(req, res);
+      return;
+    }
+    if (pathname === "/api/servicios" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      await handleCreateServicio(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/servicios/") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      await handleUpdateServicio(req, res);
+      return;
+    }
+
     // ── Permisos ──
     if (pathname === "/api/permisos/roles" && req.method === "GET") {
       const auth = await authenticateRequest(req, res);
@@ -487,7 +507,7 @@ initializeDatabase()
     server.listen(PORT, HOST, () => {
       console.log(`Backend corriendo en http://${HOST}:${PORT}`);
       console.log(`CORS orígenes permitidos: ${process.env.CORS_ORIGINS || "*"}`);
-      console.log(`WebSocket disponible en ws://${HOST}:${PORT}/ws/chat`);
+      console.log(`WebSocket disponible en ws://${HOST}:${PORT}/ws/walkie`);
     });
   })
   .catch((error) => {

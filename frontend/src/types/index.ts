@@ -193,6 +193,16 @@ export interface CatalogSettings {
   edades: AgeRangeCatalogItem[];
 }
 
+export interface Servicio {
+  id: number;
+  nombre: string;
+  diaSemana: string;
+  hora: string;
+  tipo: "regular" | "especial";
+  fechaEspecial?: string | null;
+  estado: Estado;
+}
+
 export interface UpcomingBirthday {
   entityType: string;
   entityId: number;

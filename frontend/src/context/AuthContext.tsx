@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { toast } from "sonner";
 import type { User } from "@/types";
 import { clearAuthSession, getAuthToken, getAuthUser, setAuthSession } from "@/lib/auth";
 
@@ -26,6 +27,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(storedUser);
     setToken(storedToken);
     setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let redirectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function handleSessionExpired() {
+      clearAuthSession();
+      setUser(null);
+      setToken(null);
+      toast.error("Tu sesion ha expirado, por favor inicia sesion nuevamente");
+
+      if (window.location.pathname !== "/login") {
+        redirectTimer = setTimeout(() => {
+          window.location.assign("/login");
+        }, 1200);
+      }
+    }
+
+    window.addEventListener("auth:session-expired", handleSessionExpired);
+    return () => {
+      window.removeEventListener("auth:session-expired", handleSessionExpired);
+      if (redirectTimer) {
+        clearTimeout(redirectTimer);
+      }
+    };
   }, []);
 
   const login = (newUser: User, newToken: string) => {

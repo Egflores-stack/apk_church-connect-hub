@@ -21,6 +21,11 @@ function buildFilters(url) {
   };
 }
 
+function normalizeJustificacion(value) {
+  const text = String(value || "").trim();
+  return text ? text.slice(0, 200) : null;
+}
+
 async function handleListAttendances(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   sendJson(res, 200, await listAttendances(buildFilters(url)));
@@ -55,6 +60,7 @@ async function handleSaveAttendance(req, res, auth) {
     maestroId: payload.maestroId ? Number(payload.maestroId) : null,
     presente: Boolean(payload.presente),
     maestroPresente: Boolean(payload.maestroPresente),
+    justificacion: normalizeJustificacion(payload.justificacion),
     registradoPor: auth.user.email,
   }));
 }
@@ -91,6 +97,7 @@ async function handleSaveTeacherAttendance(req, res, auth) {
     turno: payload.turno,
     maestroId: Number(payload.maestroId),
     presente: Boolean(payload.presente),
+    justificacion: Boolean(payload.presente) ? null : normalizeJustificacion(payload.justificacion),
     registradoPor: auth.user.email,
   }));
 }

@@ -1,44 +1,40 @@
 type EventCallback = (data: any) => void;
 
-class ChatWebSocketClient {
+class WalkieTalkieWebSocketClient {
   private ws: WebSocket | null = null;
   private listeners: Map<string, EventCallback[]> = new Map();
-  private grupo: string = "";
-  private turno: string = "";
+  private grupo = "";
+  private servicioId = "";
   private reconnectAttempts = 0;
-  private maxReconnectAttempts = 5;
-  private reconnectDelay = 3000;
+  private readonly maxReconnectAttempts = 5;
+  private readonly reconnectDelay = 3000;
+  private intentionallyClosed = false;
 
-  connect(token: string, grupo: string, turno: string): Promise<void> {
+  connect(token: string, grupo: string, servicioId: string): Promise<void> {
     return new Promise((resolve, reject) => {
       this.grupo = grupo;
-      this.turno = turno;
+      this.servicioId = servicioId;
+      this.intentionallyClosed = false;
 
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const host = window.location.host;
-      const wsUrl = `${protocol}//${host}/ws/chat?grupo=${grupo}&turno=${turno}`;
+      const params = new URLSearchParams({ token, grupo, servicioId });
+      const wsUrl = `${protocol}//${host}/ws/walkie?${params.toString()}`;
 
       try {
         this.ws = new WebSocket(wsUrl);
 
         this.ws.onopen = () => {
-          console.log(`Chat WebSocket conectado: ${grupo} - ${turno}`);
           this.reconnectAttempts = 0;
-          this.emit("connected", { grupo, turno });
+          this.emit("connected", { grupo, servicioId });
           resolve();
         };
 
         this.ws.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
-            if (data.type === "message") {
-              this.emit("message", data);
-            } else if (data.type === "connected") {
-              this.emit("connected", data);
-            } else if (data.type === "message_read") {
-              this.emit("message_read", data);
-            } else if (data.type === "error") {
-              this.emit("error", data);
+            if (data?.type) {
+              this.emit(data.type, data);
             }
           } catch (error) {
             console.error("Error parsing WebSocket message:", error);
@@ -46,16 +42,16 @@ class ChatWebSocketClient {
         };
 
         this.ws.onerror = (error) => {
-          console.error("WebSocket error:", error);
-          this.emit("error", { message: "Conexión de WebSocket fallida" });
+          this.emit("error", { message: "Conexion de WebSocket fallida" });
           reject(error);
         };
 
         this.ws.onclose = () => {
-          console.log("Chat WebSocket desconectado");
           this.ws = null;
           this.emit("disconnected");
-          this.attemptReconnect(token);
+          if (!this.intentionallyClosed) {
+            this.attemptReconnect(token);
+          }
         };
 
         setTimeout(() => {
@@ -70,29 +66,26 @@ class ChatWebSocketClient {
   }
 
   private attemptReconnect(token: string) {
-    if (this.reconnectAttempts < this.maxReconnectAttempts) {
-      this.reconnectAttempts++;
-      console.log(
-        `Reintentando reconexión en ${this.reconnectDelay}ms (intento ${this.reconnectAttempts}/${this.maxReconnectAttempts})`
-      );
-      setTimeout(() => {
-        this.connect(token, this.grupo, this.turno).catch((error) => {
-          console.error("Reconexión fallida:", error);
-        });
-      }, this.reconnectDelay);
-    } else {
-      console.error("Máximo número de reintentos alcanzado");
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
       this.emit("reconnect_failed");
+      return;
     }
+
+    this.reconnectAttempts += 1;
+    setTimeout(() => {
+      this.connect(token, this.grupo, this.servicioId).catch((error) => {
+        console.error("Reconexion fallida:", error);
+      });
+    }, this.reconnectDelay);
   }
 
-  send(contenido: string): void {
+  send(data: Record<string, unknown>): void {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({ type: "message", contenido }));
-    } else {
-      console.error("WebSocket no está conectado");
-      this.emit("error", { message: "Conexión no disponible" });
+      this.ws.send(JSON.stringify(data));
+      return;
     }
+
+    this.emit("error", { message: "Conexion no disponible" });
   }
 
   on(event: string, callback: EventCallback): void {
@@ -112,12 +105,12 @@ class ChatWebSocketClient {
   }
 
   private emit(event: string, data?: any): void {
-    if (!this.listeners.has(event)) return;
-    const callbacks = this.listeners.get(event)!;
+    const callbacks = this.listeners.get(event) ?? [];
     callbacks.forEach((callback) => callback(data));
   }
 
   disconnect(): void {
+    this.intentionallyClosed = true;
     if (this.ws) {
       this.ws.close();
       this.ws = null;
@@ -130,4 +123,4 @@ class ChatWebSocketClient {
   }
 }
 
-export const createChatWebSocketClient = () => new ChatWebSocketClient();
+export const createWalkieTalkieWebSocketClient = () => new WalkieTalkieWebSocketClient();

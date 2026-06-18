@@ -9,8 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { createNino, deleteNino, getNinos, updateNino } from "@/lib/api";
-import type { Estado, Nino, Turno } from "@/types";
+import { createNino, deleteNino, getMaestros, getNinos, updateNino } from "@/lib/api";
+import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
+import { useAuth } from "@/context/AuthContext";
+import type { Estado, Maestro, Nino, Turno } from "@/types";
 
 const emptyForm = {
   nombre: "",
@@ -24,7 +26,9 @@ const emptyForm = {
 };
 
 export default function NinosPage() {
+  const { user } = useAuth();
   const [ninos, setNinos] = useState<Nino[]>([]);
+  const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [search, setSearch] = useState("");
   const [filterTurno, setFilterTurno] = useState("todos");
   const [filterGrupo, setFilterGrupo] = useState("todos");
@@ -38,13 +42,31 @@ export default function NinosPage() {
 
   async function loadNinos() {
     try {
-      setNinos(await getNinos());
+      const [ninosData, maestrosData] = await Promise.all([getNinos(), getMaestros()]);
+      setNinos(ninosData);
+      setMaestros(maestrosData);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudieron cargar los ninos.");
     }
   }
 
   const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
+  const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
+  const canSeeAll = canAccessAllAulas(user);
+  const allowedAula = getAllowedAula(user, maestrosList);
+  const allowedTurno = getAllowedTurno(user, maestrosList);
+
+  useEffect(() => {
+    if (!canSeeAll && allowedAula) {
+      setFilterGrupo(allowedAula);
+    }
+  }, [allowedAula, canSeeAll]);
+
+  useEffect(() => {
+    if (!canSeeAll && allowedTurno) {
+      setFilterTurno(allowedTurno);
+    }
+  }, [allowedTurno, canSeeAll]);
 
   const filtered = useMemo(
     () =>
@@ -52,16 +74,22 @@ export default function NinosPage() {
         const matchSearch = nino.nombre.toLowerCase().includes(search.toLowerCase());
         const matchTurno = filterTurno === "todos" || nino.turno === filterTurno;
         const matchGrupo = filterGrupo === "todos" || nino.grupo === filterGrupo;
-        return matchSearch && matchTurno && matchGrupo;
+        const matchAssignedAula = canSeeAll || nino.grupo === allowedAula;
+        const matchAssignedTurno = canSeeAll || nino.turno === allowedTurno;
+        return matchSearch && matchTurno && matchGrupo && matchAssignedAula && matchAssignedTurno;
       }),
-    [ninosList, search, filterTurno, filterGrupo],
+    [allowedAula, allowedTurno, canSeeAll, ninosList, search, filterTurno, filterGrupo],
   );
 
-  const grupos = [...new Set(ninosList.map((nino) => nino.grupo))].sort();
+  const grupos = [...new Set(ninosList.filter((nino) => canSeeAll || nino.grupo === allowedAula).map((nino) => nino.grupo))].sort();
 
   function openCreate() {
     setEditingNino(null);
-    setForm(emptyForm);
+    setForm({
+      ...emptyForm,
+      grupo: !canSeeAll && allowedAula ? allowedAula : emptyForm.grupo,
+      turno: !canSeeAll && allowedTurno ? allowedTurno : emptyForm.turno,
+    });
     setDialogOpen(true);
   }
 
@@ -126,7 +154,7 @@ export default function NinosPage() {
           <Input placeholder="Buscar nino..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
         <Select value={filterTurno} onValueChange={setFilterTurno}>
-          <SelectTrigger className="w-[140px]"><SelectValue placeholder="Turno" /></SelectTrigger>
+          <SelectTrigger className="w-[140px]" disabled={!canSeeAll}><SelectValue placeholder="Turno" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todos">Todos</SelectItem>
             <SelectItem value="manana">Manana</SelectItem>
@@ -134,7 +162,7 @@ export default function NinosPage() {
           </SelectContent>
         </Select>
         <Select value={filterGrupo} onValueChange={setFilterGrupo}>
-          <SelectTrigger className="w-[140px]"><SelectValue placeholder="Grupo" /></SelectTrigger>
+          <SelectTrigger className="w-[140px]" disabled={!canSeeAll}><SelectValue placeholder="Grupo" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todos">Todos</SelectItem>
             {grupos.map((grupo) => (
@@ -227,7 +255,7 @@ export default function NinosPage() {
               <div className="space-y-2">
                 <Label>Grupo</Label>
                 <Select value={form.grupo} onValueChange={(value) => setForm({ ...form, grupo: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="4-6">4-6 anos</SelectItem>
                     <SelectItem value="7-9">7-9 anos</SelectItem>
@@ -238,7 +266,7 @@ export default function NinosPage() {
               <div className="space-y-2">
                 <Label>Turno</Label>
                 <Select value={form.turno} onValueChange={(value) => setForm({ ...form, turno: value as Turno })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="manana">Manana</SelectItem>
                     <SelectItem value="tarde">Tarde</SelectItem>

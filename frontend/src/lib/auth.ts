@@ -60,6 +60,12 @@ const rolePermissions: Record<string, string[]> = {
     "ninos.manage",
     "reports.view",
   ],
+  maestro: [
+    "dashboard.view",
+    "attendance.manage",
+    "ninos.manage",
+    "reports.view",
+  ],
 };
 
 export function hasPermission(permission: string) {

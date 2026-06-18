@@ -1,123 +1,258 @@
-import { useEffect, useRef, useState } from "react";
-import { Send, Loader2, Search, MessageCircle } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Mic, MicOff, Radio, Search, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { createChatWebSocketClient } from "@/lib/websocket";
+import { Badge } from "@/components/ui/badge";
+import { getMaestros, getServicios } from "@/lib/api";
+import { AULAS, canAccessAllAulas, getAllowedAula } from "@/lib/aulas";
+import { createWalkieTalkieWebSocketClient } from "@/lib/websocket";
 import { useAuth } from "@/context/AuthContext";
-import type { Chat, ChatMessage } from "@/types";
+import type { Maestro, Servicio } from "@/types";
+
+type Room = { grupo: string; servicio: Servicio };
+type Peer = { clientId: string; usuarioNombre: string };
+type SpeakingState = { clientId: string; usuarioNombre: string; grupo: string; servicioId: string; servicioNombre: string } | null;
+
+const iceServers: RTCConfiguration = {
+  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+};
 
 export default function ChatsPage() {
   const { user, token } = useAuth();
-  const [chats, setChats] = useState<Chat[]>([]);
-  const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [inputValue, setInputValue] = useState("");
+  const [maestros, setMaestros] = useState<Maestro[]>([]);
+  const [servicios, setServicios] = useState<Servicio[]>([]);
+  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [peers, setPeers] = useState<Peer[]>([]);
+  const [speaking, setSpeaking] = useState<SpeakingState>(null);
+  const [isHolding, setIsHolding] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [wsConnected, setWsConnected] = useState(false);
-  const [unreadCounts, setUnreadCounts] = useState<Record<number, number>>({});
-  const wsClientRef = useRef(createChatWebSocketClient());
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const wsClientRef = useRef(createWalkieTalkieWebSocketClient());
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const audioElementsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
+
+  const canSeeAll = canAccessAllAulas(user);
+  const allowedAula = getAllowedAula(user, maestros);
+
+  const rooms = useMemo(() => {
+    const activeServices = servicios.filter((servicio) => servicio.estado === "activo");
+    const allRooms = AULAS.flatMap((grupo) => activeServices.map((servicio) => ({ grupo, servicio })));
+    if (canSeeAll) {
+      return allRooms;
+    }
+    return allRooms.filter((room) => room.grupo === allowedAula);
+  }, [allowedAula, canSeeAll, servicios]);
 
   useEffect(() => {
-    async function loadChats() {
+    async function loadMaestros() {
       try {
-        setLoading(true);
-        const response = await fetch("/api/chats", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) throw new Error("No se pudieron cargar los chats");
-        const data = await response.json();
-        setChats(data.chats || []);
-        if (data.chats && data.chats.length > 0) {
-          setSelectedChat(data.chats[0]);
-        }
-      } catch (err) {
-        toast.error("Error al cargar chats");
+        const [maestrosData, serviciosData] = await Promise.all([getMaestros(), getServicios({ estado: "activo" })]);
+        setMaestros(maestrosData);
+        setServicios(serviciosData);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "No se pudieron cargar las aulas.");
       } finally {
         setLoading(false);
       }
     }
-    loadChats();
-  }, [token]);
+
+    loadMaestros();
+  }, []);
 
   useEffect(() => {
-    if (!selectedChat || !token) return;
+    if (!selectedRoom && rooms.length > 0) {
+      setSelectedRoom(rooms[0]);
+    }
+  }, [rooms, selectedRoom]);
 
-    async function loadMessages() {
-      try {
-        const response = await fetch(
-          `/api/chats/${selectedChat.id}/messages?limit=100`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (!response.ok) throw new Error("Error al cargar mensajes");
-        const data = await response.json();
-        setMessages(data.messages || []);
-      } catch (err) {
-        toast.error("Error al cargar mensajes");
+  useEffect(() => {
+    if (!token || !selectedRoom) return;
+
+    const wsClient = wsClientRef.current;
+    setConnected(false);
+    setPeers([]);
+    setSpeaking(null);
+    closePeerConnections();
+
+    function handleConnected(data: { clientId: string; peers: Peer[]; speaking?: SpeakingState }) {
+      setConnected(true);
+      setPeers(data.peers ?? []);
+      setSpeaking(data.speaking ?? null);
+    }
+
+    function handlePeerJoined(data: { peer: Peer }) {
+      setPeers((current) => (current.some((peer) => peer.clientId === data.peer.clientId) ? current : [...current, data.peer]));
+    }
+
+    function handlePeerLeft(data: { clientId: string }) {
+      setPeers((current) => current.filter((peer) => peer.clientId !== data.clientId));
+      closePeerConnection(data.clientId);
+    }
+
+    async function handleOffer(data: { fromClientId: string; offer: RTCSessionDescriptionInit }) {
+      const pc = createPeerConnection(data.fromClientId);
+      await pc.setRemoteDescription(data.offer);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      wsClient.send({ type: "answer", targetClientId: data.fromClientId, answer });
+    }
+
+    async function handleAnswer(data: { fromClientId: string; answer: RTCSessionDescriptionInit }) {
+      const pc = peerConnectionsRef.current.get(data.fromClientId);
+      if (pc) {
+        await pc.setRemoteDescription(data.answer);
       }
     }
 
-    loadMessages();
+    async function handleIceCandidate(data: { fromClientId: string; candidate: RTCIceCandidateInit }) {
+      const pc = peerConnectionsRef.current.get(data.fromClientId);
+      if (pc && data.candidate) {
+        await pc.addIceCandidate(data.candidate);
+      }
+    }
 
-    const wsClient = wsClientRef.current;
-    wsClient
-      .connect(token, selectedChat.grupo, selectedChat.turno)
-      .then(() => {
-        setWsConnected(true);
-      })
-      .catch((error) => {
-        console.error("WebSocket connection failed:", error);
-        toast.error("No se pudo conectar al chat");
-      });
+    function handleSpeakingStart(data: { speaking: SpeakingState }) {
+      setSpeaking(data.speaking);
+    }
 
-    wsClient.on("message", (message: ChatMessage) => {
-      setMessages((prev) => [...prev, message]);
-    });
+    function handleSpeakingEnd(data: { clientId: string }) {
+      setSpeaking((current) => (current?.clientId === data.clientId ? null : current));
+      closePeerConnection(data.clientId);
+    }
 
-    wsClient.on("error", (error) => {
-      toast.error(error.message || "Error en el chat");
+    function handleBusy(data: { speaking: SpeakingState }) {
+      setSpeaking(data.speaking);
+      toast.info("El aula esta ocupada en este momento.");
+      stopTalking();
+    }
+
+    function handleError(data: { message?: string }) {
+      toast.error(data.message || "Error en la conexion del walkie-talkie.");
+    }
+
+    wsClient.on("connected", handleConnected);
+    wsClient.on("peer-joined", handlePeerJoined);
+    wsClient.on("peer-left", handlePeerLeft);
+    wsClient.on("offer", handleOffer);
+    wsClient.on("answer", handleAnswer);
+    wsClient.on("ice-candidate", handleIceCandidate);
+    wsClient.on("speaking-start", handleSpeakingStart);
+    wsClient.on("speaking-end", handleSpeakingEnd);
+    wsClient.on("busy", handleBusy);
+    wsClient.on("error", handleError);
+
+    wsClient.connect(token, selectedRoom.grupo, String(selectedRoom.servicio.id)).catch(() => {
+      toast.error("No se pudo conectar al walkie-talkie.");
     });
 
     return () => {
       wsClient.disconnect();
-      setWsConnected(false);
+      setConnected(false);
+      stopLocalStream();
+      closePeerConnections();
     };
-  }, [selectedChat, token]);
+  }, [selectedRoom, token]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  function createPeerConnection(peerId: string) {
+    const existing = peerConnectionsRef.current.get(peerId);
+    if (existing) {
+      return existing;
+    }
 
-  async function handleSendMessage() {
-    if (!inputValue.trim() || !selectedChat || !wsConnected) return;
+    const pc = new RTCPeerConnection(iceServers);
+    peerConnectionsRef.current.set(peerId, pc);
 
-    const messageText = inputValue;
-    setInputValue("");
-    setSending(true);
+    pc.onicecandidate = (event) => {
+      if (event.candidate) {
+        wsClientRef.current.send({ type: "ice-candidate", targetClientId: peerId, candidate: event.candidate.toJSON() });
+      }
+    };
 
-    try {
-      wsClientRef.current.send(messageText);
-    } catch (error) {
-      toast.error("Error al enviar mensaje");
-      setInputValue(messageText);
-    } finally {
-      setSending(false);
+    pc.ontrack = (event) => {
+      let audio = audioElementsRef.current.get(peerId);
+      if (!audio) {
+        audio = new Audio();
+        audio.autoplay = true;
+        audio.playsInline = true;
+        audioElementsRef.current.set(peerId, audio);
+      }
+      audio.srcObject = event.streams[0];
+      audio.play().catch(() => {
+        toast.info("Toca la pantalla para activar el audio del navegador.");
+      });
+    };
+
+    return pc;
+  }
+
+  function closePeerConnection(peerId: string) {
+    peerConnectionsRef.current.get(peerId)?.close();
+    peerConnectionsRef.current.delete(peerId);
+    const audio = audioElementsRef.current.get(peerId);
+    if (audio) {
+      audio.pause();
+      audio.srcObject = null;
+      audioElementsRef.current.delete(peerId);
     }
   }
 
-  const handleSelectChat = (chat: Chat) => {
-    setSelectedChat(chat);
-    setUnreadCounts((prev) => ({
-      ...prev,
-      [chat.id]: 0,
-    }));
-  };
+  function closePeerConnections() {
+    peerConnectionsRef.current.forEach((pc) => pc.close());
+    peerConnectionsRef.current.clear();
+    audioElementsRef.current.forEach((audio) => {
+      audio.pause();
+      audio.srcObject = null;
+    });
+    audioElementsRef.current.clear();
+  }
+
+  function stopLocalStream() {
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    localStreamRef.current = null;
+  }
+
+  async function startTalking() {
+    if (!connected || !selectedRoom || isHolding) return;
+    if (speaking && speaking.clientId !== "local") {
+      toast.info("El aula esta ocupada en este momento.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      localStreamRef.current = stream;
+      setIsHolding(true);
+      wsClientRef.current.send({ type: "ptt-start" });
+
+      await Promise.all(
+        peers.map(async (peer) => {
+          const pc = createPeerConnection(peer.clientId);
+          stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          wsClientRef.current.send({ type: "offer", targetClientId: peer.clientId, offer });
+        }),
+      );
+    } catch (error) {
+      toast.error("No se pudo activar el microfono. Revisa los permisos del navegador.");
+      stopTalking();
+    }
+  }
+
+  function stopTalking() {
+    if (!isHolding && !localStreamRef.current) return;
+    setIsHolding(false);
+    wsClientRef.current.send({ type: "ptt-end" });
+    stopLocalStream();
+    closePeerConnections();
+  }
+
+  const isBusy = Boolean(speaking) && !isHolding;
 
   if (loading) {
     return (
@@ -132,141 +267,101 @@ export default function ChatsPage() {
   return (
     <AppLayout>
       <PageHeader
-        title="Chats de Coordinación"
-        description="Comunícate con maestros y staff de recepción para coordinar entregas de niños"
+        title="Walkie-Talkie por Aula"
+        description="Audio en vivo para avisar llegadas sin escribir mensajes"
+        actions={
+          <Badge variant={connected ? "default" : "secondary"} className="gap-2 px-3 py-2">
+            <Radio className="h-4 w-4" /> {connected ? "Conectado" : "Conectando"}
+          </Badge>
+        }
       />
 
-      <div className="grid h-[calc(100vh-200px)] grid-cols-1 gap-4 lg:grid-cols-4">
-        {/* Chat List */}
-        <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm lg:col-span-1">
-          <div className="border-b border-border/50 bg-muted/30 px-4 py-3">
-            <h3 className="text-sm font-semibold text-foreground">Grupos</h3>
-          </div>
-          <div className="space-y-2 overflow-y-auto p-2">
-            {chats.length === 0 ? (
-              <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-                No hay chats disponibles
-              </p>
-            ) : (
-              chats.map((chat) => (
-                <button
-                  key={chat.id}
-                  onClick={() => handleSelectChat(chat)}
-                  className={`w-full rounded-lg px-3 py-2 text-left transition-colors ${
-                    selectedChat?.id === chat.id
-                      ? "bg-primary text-primary-foreground"
-                      : "hover:bg-muted/50 text-foreground"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium">{chat.grupo} años</p>
-                      <p className="text-xs opacity-75">{chat.turno}</p>
-                    </div>
-                    {unreadCounts[chat.id] > 0 && (
-                      <span className="inline-flex items-center justify-center rounded-full bg-red-500 w-5 h-5 text-xs font-bold text-white">
-                        {unreadCounts[chat.id]}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
+      {rooms.length === 0 ? (
+        <div className="rounded-lg border border-border/50 bg-card p-6 text-sm text-muted-foreground shadow-sm">
+          No tienes un aula asignada. Pide a un administrador que vincule tu usuario con un maestro activo usando el mismo email.
         </div>
-
-        {/* Messages */}
-        <div className="flex flex-col overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm lg:col-span-3">
-          {selectedChat ? (
-            <>
-              <div className="border-b border-border/50 bg-muted/30 px-5 py-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">
-                      Grupo {selectedChat.grupo} años - {selectedChat.turno}
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      {wsConnected ? "✓ Conectado" : "○ Conectando..."}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex-1 space-y-4 overflow-y-auto p-4">
-                {messages.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center text-center">
-                    <MessageCircle className="h-12 w-12 mb-2 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">
-                      Sin mensajes aún. ¡Comienza la conversación!
-                    </p>
-                  </div>
-                ) : (
-                  messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`flex ${
-                        msg.usuarioId === user?.id ? "justify-end" : "justify-start"
-                      }`}
-                    >
-                      <div
-                        className={`max-w-xs rounded-lg px-4 py-2 ${
-                          msg.usuarioId === user?.id
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-muted text-foreground"
-                        }`}
-                      >
-                        <p className="text-xs font-medium opacity-75">
-                          {msg.usuarioNombre}
-                        </p>
-                        <p className="text-sm">{msg.contenido}</p>
-                        <p className="text-xs opacity-50">
-                          {new Date(msg.creadoEn).toLocaleTimeString()}
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-
-              <div className="border-t border-border/50 bg-muted/10 p-4">
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Escribe un mensaje..."
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSendMessage();
-                      }
-                    }}
-                    disabled={!wsConnected || sending}
-                  />
-                  <Button
-                    onClick={handleSendMessage}
-                    disabled={!wsConnected || sending || !inputValue.trim()}
-                    size="sm"
-                    className="gap-2"
-                  >
-                    {sending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              <p className="text-muted-foreground">
-                Selecciona un grupo para comenzar
-              </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_1fr]">
+          <div className="rounded-lg border border-border/50 bg-card p-3 shadow-sm">
+            <div className="mb-3 flex items-center gap-2 px-2 text-sm font-semibold text-foreground">
+              <Search className="h-4 w-4 text-muted-foreground" /> Aulas disponibles
             </div>
-          )}
+            <div className="grid gap-2">
+              {rooms.map((room) => {
+                const selected = selectedRoom?.grupo === room.grupo && selectedRoom.servicio.id === room.servicio.id;
+                return (
+                  <button
+                    key={`${room.grupo}-${room.servicio.id}`}
+                    onClick={() => setSelectedRoom(room)}
+                    className={`rounded-lg border px-4 py-4 text-left transition-colors ${
+                      selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-muted"
+                    }`}
+                  >
+                    <span className="block text-base font-semibold">Aula {room.grupo}</span>
+                    <span className="text-sm opacity-80">{room.servicio.nombre} - {room.servicio.hora}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border/50 bg-card p-5 shadow-sm">
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-foreground">
+                  Aula {selectedRoom?.grupo} - {selectedRoom?.servicio.nombre}
+                </h2>
+                <p className="text-sm text-muted-foreground">{peers.length} dispositivo(s) escuchando</p>
+              </div>
+              <Badge variant={isBusy ? "destructive" : "secondary"} className="w-fit gap-2 px-3 py-2 text-sm">
+                {isBusy ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                {isBusy ? "Ocupado" : "Libre"}
+              </Badge>
+            </div>
+
+            <div className="mb-6 rounded-lg border border-border/50 bg-muted/30 px-4 py-5">
+              <div className="flex items-center gap-3">
+                <div className={`flex h-11 w-11 items-center justify-center rounded-full ${speaking || isHolding ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"}`}>
+                  <Volume2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {isHolding
+                      ? `${user?.nombre || "Tu"} esta hablando`
+                      : speaking
+                        ? `${speaking.usuarioNombre} esta hablando`
+                        : "Canal libre"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Indicador en vivo para el aula seleccionada</p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!connected || isBusy}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                startTalking();
+              }}
+              onPointerUp={stopTalking}
+              onPointerCancel={stopTalking}
+              onPointerLeave={() => {
+                if (isHolding) stopTalking();
+              }}
+              className={`flex min-h-56 w-full touch-none select-none flex-col items-center justify-center gap-4 rounded-lg border text-center transition-all ${
+                isHolding
+                  ? "border-primary bg-primary text-primary-foreground shadow-lg"
+                  : "border-border bg-background text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+              }`}
+            >
+              {isHolding ? <Mic className="h-16 w-16" /> : <Radio className="h-16 w-16" />}
+              <span className="text-2xl font-bold">{isHolding ? "Hablando..." : "Mantener para hablar"}</span>
+              <span className="max-w-xs text-sm opacity-75">Presiona y manten presionado. Suelta para terminar.</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </AppLayout>
   );
 }

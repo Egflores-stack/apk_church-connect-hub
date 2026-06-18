@@ -71,6 +71,7 @@ function mapAttendance(row) {
     maestroNombre: row.maestro_nombre,
     presente: row.presente,
     maestroPresente: row.maestro_presente,
+    justificacion: row.justificacion,
     registradoPor: row.registrado_por,
     creadoEn: row.creado_en,
   };
@@ -85,8 +86,23 @@ function mapTeacherAttendance(row) {
     maestroNombre: row.maestro_nombre,
     grupo: row.grupo,
     presente: row.presente,
+    justificacion: row.justificacion,
     registradoPor: row.registrado_por,
     creadoEn: row.creado_en,
+  };
+}
+
+function mapServicio(row) {
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    diaSemana: row.dia_semana,
+    hora: typeof row.hora === "string" ? row.hora.slice(0, 5) : row.hora,
+    tipo: row.tipo,
+    fechaEspecial: row.fecha_especial,
+    estado: row.estado,
+    creadoEn: row.creado_en,
+    actualizadoEn: row.actualizado_en,
   };
 }
 
@@ -406,6 +422,95 @@ async function deleteMaestro(id) {
   return result.rowCount > 0;
 }
 
+async function listServicios(filters = {}) {
+  const conditions = [];
+  const params = [];
+  let index = 1;
+
+  if (filters.estado) {
+    conditions.push(`estado = $${index++}`);
+    params.push(filters.estado);
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const result = await query(
+    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en
+     FROM servicios
+     ${whereClause}
+     ORDER BY
+       CASE dia_semana
+         WHEN 'domingo' THEN 1
+         WHEN 'lunes' THEN 2
+         WHEN 'martes' THEN 3
+         WHEN 'miercoles' THEN 4
+         WHEN 'jueves' THEN 5
+         WHEN 'viernes' THEN 6
+         WHEN 'sabado' THEN 7
+         ELSE 8
+       END,
+       hora ASC,
+       nombre ASC`,
+    params,
+  );
+
+  return result.rows.map(mapServicio);
+}
+
+async function getServicioById(id) {
+  const result = await query(
+    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en
+     FROM servicios
+     WHERE id = $1`,
+    [id],
+  );
+
+  return result.rows[0] ? mapServicio(result.rows[0]) : null;
+}
+
+async function createServicio(payload) {
+  const result = await query(
+    `INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, estado)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en`,
+    [
+      payload.nombre,
+      payload.diaSemana,
+      payload.hora,
+      payload.tipo,
+      payload.tipo === "especial" ? payload.fechaEspecial : null,
+      payload.estado || "activo",
+    ],
+  );
+
+  return mapServicio(result.rows[0]);
+}
+
+async function updateServicio(id, payload) {
+  const result = await query(
+    `UPDATE servicios
+     SET nombre = $1,
+         dia_semana = $2,
+         hora = $3,
+         tipo = $4,
+         fecha_especial = $5,
+         estado = $6,
+         actualizado_en = NOW()
+     WHERE id = $7
+     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en`,
+    [
+      payload.nombre,
+      payload.diaSemana,
+      payload.hora,
+      payload.tipo,
+      payload.tipo === "especial" ? payload.fechaEspecial : null,
+      payload.estado || "activo",
+      id,
+    ],
+  );
+
+  return result.rows[0] ? mapServicio(result.rows[0]) : null;
+}
+
 async function listNinos(filters = {}) {
   const conditions = [];
   const params = [];
@@ -591,6 +696,7 @@ async function listAttendances(filters = {}) {
        m.nombre AS maestro_nombre,
        a.presente,
        a.maestro_presente,
+       a.justificacion,
        a.registrado_por,
        a.creado_en
      FROM asistencias a
@@ -629,6 +735,7 @@ async function listTeacherAttendances(filters = {}) {
        m.nombre AS maestro_nombre,
        m.grupo,
        am.presente,
+       am.justificacion,
        am.registrado_por,
        am.creado_en
      FROM asistencias_maestros am
@@ -650,13 +757,15 @@ async function upsertAttendance(payload) {
        maestro_id,
        presente,
        maestro_presente,
+       justificacion,
        registrado_por
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (fecha, turno, nino_id)
      DO UPDATE SET
        maestro_id = EXCLUDED.maestro_id,
        presente = EXCLUDED.presente,
        maestro_presente = EXCLUDED.maestro_presente,
+       justificacion = EXCLUDED.justificacion,
        registrado_por = EXCLUDED.registrado_por
      RETURNING id`,
     [
@@ -666,6 +775,7 @@ async function upsertAttendance(payload) {
       payload.maestroId || null,
       payload.presente,
       payload.maestroPresente,
+      payload.justificacion || null,
       payload.registradoPor,
     ],
   );
@@ -682,6 +792,7 @@ async function upsertAttendance(payload) {
        m.nombre AS maestro_nombre,
        a.presente,
        a.maestro_presente,
+       a.justificacion,
        a.registrado_por,
        a.creado_en
      FROM asistencias a
@@ -701,11 +812,13 @@ async function upsertTeacherAttendance(payload) {
        turno,
        maestro_id,
        presente,
+       justificacion,
        registrado_por
-     ) VALUES ($1, $2, $3, $4, $5)
+     ) VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (fecha, turno, maestro_id)
      DO UPDATE SET
        presente = EXCLUDED.presente,
+       justificacion = EXCLUDED.justificacion,
        registrado_por = EXCLUDED.registrado_por
      RETURNING id`,
     [
@@ -713,6 +826,7 @@ async function upsertTeacherAttendance(payload) {
       payload.turno,
       payload.maestroId,
       payload.presente,
+      payload.justificacion || null,
       payload.registradoPor,
     ],
   );
@@ -726,6 +840,7 @@ async function upsertTeacherAttendance(payload) {
        m.nombre AS maestro_nombre,
        m.grupo,
        am.presente,
+       am.justificacion,
        am.registrado_por,
        am.creado_en
      FROM asistencias_maestros am
@@ -933,6 +1048,10 @@ module.exports = {
   createMaestro,
   updateMaestro,
   deleteMaestro,
+  listServicios,
+  getServicioById,
+  createServicio,
+  updateServicio,
   listNinos,
   getNinoById,
   createNino,

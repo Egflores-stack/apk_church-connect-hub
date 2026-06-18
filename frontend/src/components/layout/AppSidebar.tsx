@@ -6,6 +6,7 @@ import {
   FileBarChart,
   FolderPlus,
   LayoutDashboard,
+  Radio,
   Settings,
   ShieldCheck,
   Users,
@@ -22,6 +23,7 @@ const navItems = [
   { path: "/staff", label: "Staff", icon: Users2 },
   { path: "/ninos", label: "Ninos", icon: Baby },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck },
+  { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio },
   { path: "/reportes", label: "Reportes", icon: FileBarChart },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings },
 ];

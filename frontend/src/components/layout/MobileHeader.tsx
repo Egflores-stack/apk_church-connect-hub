@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Radio,
   Settings,
   ShieldCheck,
   Users,
@@ -35,6 +36,7 @@ const navItems = [
   { path: "/maestros", label: "Maestros", icon: Users },
   { path: "/ninos", label: "Ninos", icon: Baby },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck },
+  { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio },
   { path: "/reportes", label: "Reportes", icon: FileBarChart },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings },
 ];

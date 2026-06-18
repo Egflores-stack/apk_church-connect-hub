@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, CalendarDays, Plus, Save, Settings, Trash2 } from "lucide-react";
+import { Bell, CalendarDays, Pencil, Plus, Save, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -7,15 +7,20 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  createServicio,
   getCatalogSettings,
   getNotificationSettings,
+  getServicios,
   getUpcomingBirthdays,
   syncBirthdayCalendar,
   updateCatalogSettings,
   updateNotificationSettings,
+  updateServicio,
 } from "@/lib/api";
-import type { AgeRangeCatalogItem, CatalogSettings, NotificationSettings, UpcomingBirthday } from "@/types";
+import type { AgeRangeCatalogItem, CatalogSettings, NotificationSettings, Servicio, UpcomingBirthday } from "@/types";
 
 const defaultSettings: NotificationSettings = {
   appEnabled: true,
@@ -35,6 +40,17 @@ const defaultCatalogs: CatalogSettings = {
     { label: "10-12 anos", min: 10, max: 12 },
   ],
 };
+
+const emptyServiceForm: Omit<Servicio, "id"> = {
+  nombre: "",
+  diaSemana: "domingo",
+  hora: "08:00",
+  tipo: "regular",
+  fechaEspecial: null,
+  estado: "activo",
+};
+
+const diasSemana = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 
 function updateCatalogList(list: string[], index: number, value: string) {
   return list.map((item, itemIndex) => (itemIndex === index ? value : item));
@@ -58,6 +74,9 @@ function normalizeCatalogs(value: Partial<CatalogSettings> | null | undefined): 
 export default function ConfiguracionPage() {
   const [settings, setSettings] = useState<NotificationSettings>(defaultSettings);
   const [catalogs, setCatalogs] = useState<CatalogSettings>(defaultCatalogs);
+  const [servicios, setServicios] = useState<Servicio[]>([]);
+  const [serviceForm, setServiceForm] = useState<Omit<Servicio, "id">>(emptyServiceForm);
+  const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
   const [birthdays, setBirthdays] = useState<UpcomingBirthday[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -65,15 +84,17 @@ export default function ConfiguracionPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const [settingsData, birthdaysData, catalogsData] = await Promise.all([
+        const [settingsData, birthdaysData, catalogsData, serviciosData] = await Promise.all([
           getNotificationSettings(),
           getUpcomingBirthdays(30),
           getCatalogSettings(),
+          getServicios({ estado: "todos" }),
         ]);
 
         setSettings({ ...defaultSettings, ...settingsData });
         setBirthdays(birthdaysData);
         setCatalogs(normalizeCatalogs(catalogsData));
+        setServicios(serviciosData);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo cargar la configuracion.");
       } finally {
@@ -104,6 +125,63 @@ export default function ConfiguracionPage() {
     }
   }
 
+  function editService(servicio: Servicio) {
+    setEditingServiceId(servicio.id);
+    setServiceForm({
+      nombre: servicio.nombre,
+      diaSemana: servicio.diaSemana,
+      hora: servicio.hora,
+      tipo: servicio.tipo,
+      fechaEspecial: servicio.fechaEspecial || null,
+      estado: servicio.estado,
+    });
+  }
+
+  function resetServiceForm() {
+    setEditingServiceId(null);
+    setServiceForm(emptyServiceForm);
+  }
+
+  async function handleSaveService() {
+    try {
+      const payload = {
+        ...serviceForm,
+        fechaEspecial: serviceForm.tipo === "especial" ? serviceForm.fechaEspecial : null,
+      };
+
+      if (editingServiceId) {
+        const updated = await updateServicio(editingServiceId, payload);
+        setServicios((current) => current.map((servicio) => (servicio.id === updated.id ? updated : servicio)));
+        toast.success("Servicio actualizado.");
+      } else {
+        const created = await createServicio(payload);
+        setServicios((current) => [...current, created]);
+        toast.success("Servicio agregado.");
+      }
+
+      resetServiceForm();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo guardar el servicio.");
+    }
+  }
+
+  async function toggleService(servicio: Servicio) {
+    try {
+      const updated = await updateServicio(servicio.id, {
+        nombre: servicio.nombre,
+        diaSemana: servicio.diaSemana,
+        hora: servicio.hora,
+        tipo: servicio.tipo,
+        fechaEspecial: servicio.fechaEspecial || null,
+        estado: servicio.estado === "activo" ? "inactivo" : "activo",
+      });
+      setServicios((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      toast.success(updated.estado === "activo" ? "Servicio activado." : "Servicio desactivado.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo actualizar el servicio.");
+    }
+  }
+
   async function handleSyncCalendar() {
     try {
       const result = await syncBirthdayCalendar();
@@ -118,6 +196,96 @@ export default function ConfiguracionPage() {
       <PageHeader title="Parametrizacion" description="Administra catalogos base, recordatorios y sincronizacion con Google Calendar" />
 
       <div className="max-w-5xl space-y-6">
+        <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
+          <div className="mb-4 flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold text-foreground">Servicios</h3>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+            <div className="overflow-hidden rounded-lg border border-border/50">
+              <div className="grid grid-cols-[1.5fr_1fr_0.8fr_0.8fr_auto] gap-3 border-b border-border/50 bg-muted/50 px-4 py-3 text-xs font-semibold uppercase text-muted-foreground">
+                <span>Nombre</span>
+                <span>Dia</span>
+                <span>Hora</span>
+                <span>Estado</span>
+                <span className="text-right">Acciones</span>
+              </div>
+              <div className="divide-y divide-border/30">
+                {servicios.map((servicio) => (
+                  <div key={servicio.id} className="grid grid-cols-[1.5fr_1fr_0.8fr_0.8fr_auto] items-center gap-3 px-4 py-3">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">{servicio.nombre}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {servicio.tipo === "especial" ? `Especial ${servicio.fechaEspecial || ""}` : "Regular"}
+                      </p>
+                    </div>
+                    <span className="text-sm capitalize text-muted-foreground">{servicio.diaSemana}</span>
+                    <span className="text-sm text-muted-foreground">{servicio.hora}</span>
+                    <Badge variant={servicio.estado === "activo" ? "default" : "secondary"}>{servicio.estado}</Badge>
+                    <div className="flex justify-end gap-1">
+                      <Button type="button" variant="ghost" size="icon" onClick={() => editService(servicio)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => toggleService(servicio)}>
+                        {servicio.estado === "activo" ? "Desactivar" : "Activar"}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                {!loading && servicios.length === 0 && (
+                  <p className="px-4 py-8 text-center text-sm text-muted-foreground">No hay servicios registrados.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-border/50 p-4">
+              <Label>{editingServiceId ? "Editar servicio" : "Nuevo servicio"}</Label>
+              <Input value={serviceForm.nombre} onChange={(e) => setServiceForm({ ...serviceForm, nombre: e.target.value })} placeholder="Ej. Domingo 8AM" />
+              <div className="grid grid-cols-2 gap-3">
+                <Select value={serviceForm.diaSemana} onValueChange={(value) => setServiceForm({ ...serviceForm, diaSemana: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {diasSemana.map((dia) => (
+                      <SelectItem key={dia} value={dia} className="capitalize">{dia}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input type="time" value={serviceForm.hora} onChange={(e) => setServiceForm({ ...serviceForm, hora: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Select value={serviceForm.tipo} onValueChange={(value) => setServiceForm({ ...serviceForm, tipo: value as Servicio["tipo"] })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="regular">Regular</SelectItem>
+                    <SelectItem value="especial">Especial</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={serviceForm.estado} onValueChange={(value) => setServiceForm({ ...serviceForm, estado: value as Servicio["estado"] })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="activo">Activo</SelectItem>
+                    <SelectItem value="inactivo">Inactivo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {serviceForm.tipo === "especial" && (
+                <Input type="date" value={serviceForm.fechaEspecial || ""} onChange={(e) => setServiceForm({ ...serviceForm, fechaEspecial: e.target.value })} />
+              )}
+              <div className="flex gap-2">
+                <Button onClick={handleSaveService} className="flex-1 gap-2">
+                  <Save className="h-4 w-4" /> {editingServiceId ? "Guardar" : "Agregar"}
+                </Button>
+                {editingServiceId && (
+                  <Button type="button" variant="outline" onClick={resetServiceForm}>
+                    Cancelar
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
           <div className="mb-4 flex items-center gap-2">
             <Settings className="h-4 w-4 text-primary" />

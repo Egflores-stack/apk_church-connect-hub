@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS asistencias (
   CONSTRAINT asistencias_unicas UNIQUE (fecha, turno, nino_id)
 );
 
+ALTER TABLE asistencias
+ADD COLUMN IF NOT EXISTS justificacion VARCHAR(200);
+
 CREATE TABLE IF NOT EXISTS asistencias_maestros (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
@@ -73,6 +76,9 @@ CREATE TABLE IF NOT EXISTS asistencias_maestros (
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, turno, maestro_id)
 );
+
+ALTER TABLE asistencias_maestros
+ADD COLUMN IF NOT EXISTS justificacion VARCHAR(200);
 
 CREATE TABLE IF NOT EXISTS staff (
   id SERIAL PRIMARY KEY,
@@ -146,6 +152,26 @@ CREATE TABLE IF NOT EXISTS app_notifications (
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT app_notifications_unique UNIQUE (type, entity_type, entity_id, trigger_date)
 );
+
+CREATE TABLE IF NOT EXISTS servicios (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(120) NOT NULL UNIQUE,
+  dia_semana VARCHAR(20) NOT NULL,
+  hora TIME NOT NULL,
+  tipo VARCHAR(20) NOT NULL DEFAULT 'regular' CHECK (tipo IN ('regular', 'especial')),
+  fecha_especial DATE,
+  estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
+  actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, estado)
+VALUES
+  ('Domingo 8AM', 'domingo', '08:00', 'regular', NULL, 'activo'),
+  ('Domingo 10AM', 'domingo', '10:00', 'regular', NULL, 'activo'),
+  ('Domingo 2PM', 'domingo', '14:00', 'regular', NULL, 'activo'),
+  ('Miercoles Noche', 'miercoles', '19:00', 'regular', NULL, 'activo')
+ON CONFLICT (nombre) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS system_catalogs (
   id INTEGER PRIMARY KEY,

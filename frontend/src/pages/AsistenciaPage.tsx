@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Users, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, Search, Users, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -16,6 +16,7 @@ import {
   saveAsistencia,
   saveAsistenciaMaestro,
 } from "@/lib/api";
+import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
 import { useAuth } from "@/context/AuthContext";
 import type { Maestro, Nino, Turno } from "@/types";
 
@@ -33,6 +34,7 @@ export default function AsistenciaPage() {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savingTeacherId, setSavingTeacherId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
   const { user } = useAuth();
 
   useEffect(() => {
@@ -54,11 +56,27 @@ export default function AsistenciaPage() {
 
   const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
   const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
+  const canSeeAll = canAccessAllAulas(user);
+  const allowedAula = getAllowedAula(user, maestrosList);
+  const allowedTurno = getAllowedTurno(user, maestrosList);
 
   const gruposDisponibles = useMemo(
-    () => [...new Set(ninosList.filter((nino) => nino.turno === turno).map((nino) => nino.grupo))].sort(),
-    [ninosList, turno],
+    () =>
+      [...new Set(ninosList.filter((nino) => nino.turno === turno && (canSeeAll || nino.grupo === allowedAula)).map((nino) => nino.grupo))].sort(),
+    [allowedAula, canSeeAll, ninosList, turno],
   );
+
+  useEffect(() => {
+    if (!canSeeAll && allowedTurno && turno !== allowedTurno) {
+      setTurno(allowedTurno);
+    }
+  }, [allowedTurno, canSeeAll, turno]);
+
+  useEffect(() => {
+    if (!canSeeAll && allowedAula && grupo !== allowedAula) {
+      setGrupo(allowedAula);
+    }
+  }, [allowedAula, canSeeAll, grupo]);
 
   useEffect(() => {
     if (!gruposDisponibles.includes(grupo) && gruposDisponibles.length > 0) {
@@ -67,13 +85,35 @@ export default function AsistenciaPage() {
   }, [grupo, gruposDisponibles]);
 
   const ninosDelAula = useMemo(
-    () => ninosList.filter((nino) => nino.turno === turno && nino.grupo === grupo && nino.estado === "activo"),
-    [ninosList, turno, grupo],
+    () =>
+      ninosList.filter(
+        (nino) =>
+          nino.turno === turno &&
+          nino.grupo === grupo &&
+          nino.estado === "activo" &&
+          (canSeeAll || nino.grupo === allowedAula),
+      ),
+    [allowedAula, canSeeAll, ninosList, turno, grupo],
   );
 
+  const ninosFiltrados = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+    if (!normalizedSearch) {
+      return ninosDelAula;
+    }
+
+    return ninosDelAula.filter((nino) => nino.nombre.toLowerCase().includes(normalizedSearch));
+  }, [ninosDelAula, search]);
+
   const maestrosActivosTurno = useMemo(
-    () => maestrosList.filter((maestro) => maestro.turno === turno && maestro.estado === "activo"),
-    [maestrosList, turno],
+    () =>
+      maestrosList.filter(
+        (maestro) =>
+          maestro.turno === turno &&
+          maestro.estado === "activo" &&
+          (canSeeAll || (maestro.grupo || "") === allowedAula),
+      ),
+    [allowedAula, canSeeAll, maestrosList, turno],
   );
 
   const maestrosDelAula = useMemo(() => {
@@ -197,7 +237,7 @@ export default function AsistenciaPage() {
         <div className="space-y-2">
           <Label>Turno</Label>
           <Select value={turno} onValueChange={(value) => setTurno(value as Turno)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="manana">Manana</SelectItem>
               <SelectItem value="tarde">Tarde</SelectItem>
@@ -207,7 +247,7 @@ export default function AsistenciaPage() {
         <div className="space-y-2">
           <Label>Aula</Label>
           <Select value={grupo} onValueChange={setGrupo}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
             <SelectContent>
               {gruposDisponibles.map((item) => (
                 <SelectItem key={item} value={item}>{item} anos</SelectItem>
@@ -234,7 +274,7 @@ export default function AsistenciaPage() {
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-success" />
           <span className="text-sm text-muted-foreground">
-            Ninos presentes en {grupo}: <strong className="text-foreground">{presentesNinos}/{ninosDelAula.length}</strong>
+          Ninos presentes en {grupo}: <strong className="text-foreground">{presentesNinos}/{ninosDelAula.length}</strong>
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -248,12 +288,21 @@ export default function AsistenciaPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in">
-          <div className="border-b border-border/50 bg-muted/30 px-5 py-4">
+          <div className="space-y-4 border-b border-border/50 bg-muted/30 px-5 py-4">
             <h3 className="text-sm font-semibold text-foreground">Ninos del Aula {grupo}</h3>
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar nino por nombre..."
+                className="h-12 rounded-lg pl-12 text-base"
+              />
+            </div>
           </div>
-          {ninosDelAula.length > 0 ? (
+          {ninosFiltrados.length > 0 ? (
             <div className="divide-y divide-border/30">
-              {ninosDelAula.map((nino) => {
+              {ninosFiltrados.map((nino) => {
                 const presente = attendance[nino.id] || false;
                 const isSaving = savingId === nino.id;
 
@@ -291,7 +340,9 @@ export default function AsistenciaPage() {
               })}
             </div>
           ) : (
-            <p className="py-10 text-center text-sm text-muted-foreground">No hay ninos activos en esta aula para el turno seleccionado.</p>
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              {ninosDelAula.length === 0 ? "No hay ninos activos en esta aula para el turno seleccionado." : "No hay ninos que coincidan con la busqueda."}
+            </p>
           )}
         </div>
 

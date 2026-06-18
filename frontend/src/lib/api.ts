@@ -10,6 +10,7 @@ import type {
   Nino,
   NotificationSettings,
   RolePermission,
+  Servicio,
   UpcomingBirthday,
   User,
 } from "@/types";
@@ -185,6 +186,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     if (response.status === 401) {
       clearAuthSession();
+      window.dispatchEvent(new CustomEvent("auth:session-expired"));
     }
     const baseMessage =
       typeof data === "string"
@@ -422,6 +424,29 @@ export async function updateCatalogSettings(payload: CatalogSettings) {
     roles: asArray<string>(data?.roles),
     edades: asArray(data?.edades),
   };
+}
+
+export async function getServicios(filters?: { estado?: string }) {
+  const params = new URLSearchParams();
+  if (filters?.estado && filters.estado !== "todos") {
+    params.set("estado", filters.estado);
+  }
+  const query = params.toString();
+  return asArray<Servicio>(await apiFetch<unknown>(`/api/servicios${query ? `?${query}` : ""}`));
+}
+
+export async function createServicio(payload: Omit<Servicio, "id">) {
+  return apiFetch<Servicio>("/api/servicios", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateServicio(id: number, payload: Omit<Servicio, "id">) {
+  return apiFetch<Servicio>(`/api/servicios/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function getAppNotifications(limit = 6) {

@@ -40,6 +40,17 @@ const defaultPermissions = {
       "chats.send_message",
     ],
   },
+  maestro: {
+    accessLevel: "aula",
+    permissions: [
+      "dashboard.view",
+      "attendance.manage",
+      "ninos.manage",
+      "reports.view",
+      "chats.view",
+      "chats.send_message",
+    ],
+  },
 };
 
 function getPermissionsForRole(role) {

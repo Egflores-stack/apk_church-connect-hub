@@ -15,6 +15,7 @@ import ReportesPage from "./pages/ReportesPage";
 import ConfiguracionPage from "./pages/ConfiguracionPage";
 import UsuariosPage from "./pages/UsuariosPage";
 import StaffPage from "./pages/StaffPage";
+import ChatsPage from "./pages/ChatsPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -57,6 +58,7 @@ function AppRoutes() {
       <Route path="/ninos" element={<RequireAuth><NinosPage /></RequireAuth>} />
       <Route path="/staff" element={<RequireAuth><StaffPage /></RequireAuth>} />
       <Route path="/asistencia" element={<RequireAuth><AsistenciaPage /></RequireAuth>} />
+      <Route path="/walkie-talkie" element={<RequireAuth><ChatsPage /></RequireAuth>} />
       <Route path="/reportes" element={<RequireAuth><ReportesPage /></RequireAuth>} />
       <Route path="/usuarios" element={<RequireAuth><UsuariosPage /></RequireAuth>} />
       <Route path="/parametrizacion" element={<RequireAuth><ConfiguracionPage /></RequireAuth>} />
