@@ -18,8 +18,8 @@ const emptyForm: Omit<Maestro, "id"> = {
   email: "",
   fechaCumpleanos: "",
   genero: "M",
-  grupo: "4-6",
-  turno: "manana",
+  grupo: "3-6",
+  turno: "grupo-a",
   estado: "activo",
 };
 
@@ -72,7 +72,7 @@ export default function MaestrosPage() {
       email: maestro.email,
       fechaCumpleanos: maestro.fechaCumpleanos || "",
       genero: maestro.genero || "M",
-      grupo: maestro.grupo || "4-6",
+      grupo: maestro.grupo || "3-6",
       turno: maestro.turno,
       estado: maestro.estado,
     });
@@ -107,6 +107,14 @@ export default function MaestrosPage() {
     }
   }
 
+  const formatTurno = (turno: string) => {
+    if (turno === "grupo-a") return "Grupo A";
+    if (turno === "grupo-b") return "Grupo B";
+    if (turno === "grupo-c") return "Grupo C";
+    if (turno === "grupo-d") return "Grupo D";
+    return turno;
+  };
+
   return (
     <AppLayout>
       <PageHeader
@@ -140,7 +148,7 @@ export default function MaestrosPage() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-foreground">{maestro.nombre}</p>
-                  <p className="text-xs capitalize text-muted-foreground">Turno {maestro.turno} - Aula {maestro.grupo || "Sin grupo"}</p>
+                  <p className="text-xs capitalize text-muted-foreground">{formatTurno(maestro.turno)} - Aula {maestro.grupo || "Sin grupo"}</p>
                 </div>
               </div>
               <StatusBadge status={maestro.estado} />
@@ -211,22 +219,24 @@ export default function MaestrosPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Aula / Grupo</Label>
-                <Select value={form.grupo || "4-6"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
+                <Select value={form.grupo || "3-6"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="4-6">4-6 anos</SelectItem>
-                    <SelectItem value="7-9">7-9 anos</SelectItem>
-                    <SelectItem value="10-12">10-12 anos</SelectItem>
+                    <SelectItem value="3-6">3-6 años</SelectItem>
+                    <SelectItem value="7-9">7-9 años</SelectItem>
+                    <SelectItem value="10-12">10-12 años</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Turno</Label>
+                <Label>Grupo</Label>
                 <Select value={form.turno} onValueChange={(value) => setForm({ ...form, turno: value as Turno })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="manana">Manana</SelectItem>
-                    <SelectItem value="tarde">Tarde</SelectItem>
+                    <SelectItem value="grupo-a">Grupo A</SelectItem>
+                    <SelectItem value="grupo-b">Grupo B</SelectItem>
+                    <SelectItem value="grupo-c">Grupo C</SelectItem>
+                    <SelectItem value="grupo-d">Grupo D</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

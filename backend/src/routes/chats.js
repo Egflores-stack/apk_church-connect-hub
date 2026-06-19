@@ -1,5 +1,5 @@
 const db = require("../db");
-const { sendJson, sendError } = require("../utils/response");
+const { sendJson, sendError } = require("../http");
 const { validateRequired } = require("../middleware/validator");
 
 async function handleListChats(req, res, user) {

@@ -16,10 +16,16 @@ class WalkieTalkieWebSocketClient {
       this.servicioId = servicioId;
       this.intentionallyClosed = false;
 
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const host = window.location.host;
+      let apiBase = import.meta.env.VITE_API_URL;
+      if (!apiBase || apiBase.trim() === "") {
+        apiBase = window.location.origin;
+      }
+      const wsBase = apiBase
+        .replace(/^https:\/\//, "wss://")
+        .replace(/^http:\/\//, "ws://")
+        .replace(/\/$/, "");
       const params = new URLSearchParams({ token, grupo, servicioId });
-      const wsUrl = `${protocol}//${host}/ws/walkie?${params.toString()}`;
+      const wsUrl = `${wsBase}/ws/walkie?${params.toString()}`;
 
       try {
         this.ws = new WebSocket(wsUrl);

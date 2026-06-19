@@ -28,16 +28,20 @@ const defaultSettings: NotificationSettings = {
   daysBefore: 7,
   googleCalendarId: "",
   googleServiceAccountJson: "",
+  wasenderEnabled: false,
+  wasenderBaseUrl: "https://www.wasenderapi.com",
+  wasenderApiKey: "",
+  coordinatorPhone: "",
 };
 
 const defaultCatalogs: CatalogSettings = {
-  aulas: ["4-6", "7-9", "10-12"],
-  turnos: ["manana", "tarde"],
+  aulas: ["3-6", "7-9", "10-12"],
+  turnos: ["grupo-a", "grupo-b", "grupo-c", "grupo-d"],
   roles: ["admin", "supervisor", "digitador"],
   edades: [
-    { label: "4-6 anos", min: 4, max: 6 },
-    { label: "7-9 anos", min: 7, max: 9 },
-    { label: "10-12 anos", min: 10, max: 12 },
+    { label: "3-6 años", min: 3, max: 6 },
+    { label: "7-9 años", min: 7, max: 9 },
+    { label: "10-12 años", min: 10, max: 12 },
   ],
 };
 
@@ -302,7 +306,7 @@ export default function ConfiguracionPage() {
               </div>
               {catalogs.aulas.map((aula, index) => (
                 <div key={`aula-${index}`} className="flex gap-2">
-                  <Input value={aula} onChange={(e) => setCatalogs({ ...catalogs, aulas: updateCatalogList(catalogs.aulas, index, e.target.value) })} placeholder="Ej. 4-6" />
+                  <Input value={aula} onChange={(e) => setCatalogs({ ...catalogs, aulas: updateCatalogList(catalogs.aulas, index, e.target.value) })} placeholder="Ej. 3-6" />
                   <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, aulas: (Array.isArray(catalogs.aulas) ? catalogs.aulas : []).filter((_, itemIndex) => itemIndex !== index) })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -312,14 +316,14 @@ export default function ConfiguracionPage() {
 
             <div className="space-y-3 rounded-lg border border-border/50 p-4">
               <div className="flex items-center justify-between">
-                <Label>Turnos</Label>
+                <Label>Turnos / Grupos</Label>
                 <Button type="button" variant="outline" size="sm" onClick={() => setCatalogs({ ...catalogs, turnos: [...catalogs.turnos, ""] })}>
                   <Plus className="mr-2 h-4 w-4" /> Agregar
                 </Button>
               </div>
               {catalogs.turnos.map((turno, index) => (
                 <div key={`turno-${index}`} className="flex gap-2">
-                  <Input value={turno} onChange={(e) => setCatalogs({ ...catalogs, turnos: updateCatalogList(catalogs.turnos, index, e.target.value) })} placeholder="Ej. manana" />
+                  <Input value={turno} onChange={(e) => setCatalogs({ ...catalogs, turnos: updateCatalogList(catalogs.turnos, index, e.target.value) })} placeholder="Ej. grupo-a" />
                   <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, turnos: (Array.isArray(catalogs.turnos) ? catalogs.turnos : []).filter((_, itemIndex) => itemIndex !== index) })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -369,7 +373,7 @@ export default function ConfiguracionPage() {
                     <Input
                       value={edad.label}
                       onChange={(e) => setCatalogs({ ...catalogs, edades: updateAgeRange(catalogs.edades, index, { label: e.target.value }) })}
-                      placeholder="Ej. 4-6 anos"
+                      placeholder="Ej. 3-6 años"
                     />
                     <Input
                       type="number"
@@ -438,6 +442,57 @@ export default function ConfiguracionPage() {
           <div className="mt-5">
             <Button onClick={handleSaveNotifications} className="gap-2">
               <Save className="h-4 w-4" /> Guardar Configuracion
+            </Button>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
+          <div className="mb-4 flex items-center gap-2">
+            <Bell className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold text-foreground">Integración WhatsApp (WaSender)</h3>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-foreground">Habilitar WhatsApp</p>
+                <p className="text-xs text-muted-foreground">Enviar notificaciones de cumpleaños y transición de aula vía WhatsApp.</p>
+              </div>
+              <Switch checked={settings.wasenderEnabled} onCheckedChange={(value) => setSettings({ ...settings, wasenderEnabled: value })} />
+            </div>
+
+            <div className="space-y-2 border-t border-border/50 pt-4">
+              <Label>WaSender Base URL</Label>
+              <Input
+                value={settings.wasenderBaseUrl}
+                onChange={(e) => setSettings({ ...settings, wasenderBaseUrl: e.target.value })}
+                placeholder="https://www.wasenderapi.com"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>WaSender API Key</Label>
+              <Input
+                type="password"
+                value={settings.wasenderApiKey}
+                onChange={(e) => setSettings({ ...settings, wasenderApiKey: e.target.value })}
+                placeholder="Tu API Key de WaSender"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Teléfono del Coordinador (Notificaciones de Niños)</Label>
+              <Input
+                value={settings.coordinatorPhone}
+                onChange={(e) => setSettings({ ...settings, coordinatorPhone: e.target.value })}
+                placeholder="Ej. +50212345678"
+              />
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <Button onClick={handleSaveNotifications} className="gap-2">
+              <Save className="h-4 w-4" /> Guardar Configuración de WhatsApp
             </Button>
           </div>
         </div>

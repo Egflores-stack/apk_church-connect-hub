@@ -1,5 +1,5 @@
 export type UserRole = string;
-export type Turno = "manana" | "tarde";
+export type Turno = "manana" | "tarde" | "grupo-a" | "grupo-b" | "grupo-c" | "grupo-d";
 export type Estado = "activo" | "inactivo";
 
 export interface User {
@@ -47,7 +47,9 @@ export interface AsistenciaRegistro {
   maestroNombre?: string | null;
   presente: boolean;
   maestroPresente: boolean;
+  justificacion?: string;
   registradoPor: string;
+  creadoEn: string;
 }
 
 export interface AsistenciaMaestroRegistro {
@@ -58,7 +60,9 @@ export interface AsistenciaMaestroRegistro {
   maestroNombre: string;
   grupo?: string;
   presente: boolean;
+  justificacion?: string;
   registradoPor: string;
+  creadoEn: string;
 }
 
 export interface DashboardSummary {
@@ -178,6 +182,10 @@ export interface NotificationSettings {
   daysBefore: number;
   googleCalendarId: string;
   googleServiceAccountJson: string;
+  wasenderEnabled: boolean;
+  wasenderBaseUrl: string;
+  wasenderApiKey: string;
+  coordinatorPhone: string;
 }
 
 export interface AgeRangeCatalogItem {

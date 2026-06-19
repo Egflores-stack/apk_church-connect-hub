@@ -68,10 +68,14 @@ async function getNotificationSettings() {
 
   return {
     appEnabled: row.app_enabled,
+    wasenderEnabled: row.wasender_enabled,
     googleCalendarEnabled: row.google_calendar_enabled,
     daysBefore: row.days_before,
     googleCalendarId: row.google_calendar_id || "",
     googleServiceAccountJson: row.google_service_account_json || "",
+    wasenderBaseUrl: row.wasender_base_url || "",
+    wasenderApiKey: row.wasender_api_key || "",
+    coordinatorPhone: row.coordinator_phone || "",
   };
 }
 
@@ -84,6 +88,10 @@ async function updateNotificationSettings(payload) {
        days_before = $3,
        google_calendar_id = $4,
        google_service_account_json = $5,
+       wasender_enabled = $6,
+       wasender_base_url = $7,
+       wasender_api_key = $8,
+       coordinator_phone = $9,
        updated_at = NOW()
      WHERE id = 1`,
     [
@@ -92,6 +100,10 @@ async function updateNotificationSettings(payload) {
       Number(payload.daysBefore || 7),
       payload.googleCalendarId || null,
       payload.googleServiceAccountJson || null,
+      Boolean(payload.wasenderEnabled),
+      payload.wasenderBaseUrl || "https://www.wasenderapi.com",
+      payload.wasenderApiKey || null,
+      payload.coordinatorPhone || null,
     ],
   );
 
@@ -102,12 +114,13 @@ async function updateNotificationSettings(payload) {
 async function getBirthdayPeople() {
   const [users, maestros] = await Promise.all([
     query(
-      `SELECT id, nombre, email, fecha_cumpleanos
-       FROM users
-       WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`,
+      `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, s.telefono
+       FROM users u
+       LEFT JOIN staff s ON u.email = s.email OR u.nombre = s.nombre
+       WHERE u.estado = 'activo' AND u.fecha_cumpleanos IS NOT NULL`,
     ),
     query(
-      `SELECT id, nombre, email, fecha_cumpleanos, grupo
+      `SELECT id, nombre, email, fecha_cumpleanos, grupo, telefono
        FROM maestros
        WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`,
     ),
@@ -121,6 +134,7 @@ async function getBirthdayPeople() {
       email: row.email,
       fechaCumpleanos: row.fecha_cumpleanos,
       grupo: null,
+      telefono: row.telefono,
     })),
     ...maestros.rows.map((row) => ({
       entityType: "maestro",
@@ -129,6 +143,7 @@ async function getBirthdayPeople() {
       email: row.email,
       fechaCumpleanos: row.fecha_cumpleanos,
       grupo: row.grupo,
+      telefono: row.telefono,
     })),
   ];
 }
@@ -340,6 +355,148 @@ async function syncBirthdayCalendarEvents() {
   return { synced };
 }
 
+async function checkClassroomTransitions() {
+  try {
+    const settings = await getNotificationSettings();
+    if (!settings.appEnabled) return;
+
+    const result = await query(
+      `SELECT id, nombre, fecha_nacimiento, grupo, turno, responsable, telefono_responsable
+       FROM ninos
+       WHERE estado = 'activo'`
+    );
+    
+    const today = new Date();
+    const todayMonth = today.getMonth();
+    const todayDate = today.getDate();
+
+    for (const nino of result.rows) {
+      const dob = new Date(nino.fecha_nacimiento);
+      if (dob.getMonth() === todayMonth && dob.getDate() === todayDate) {
+        const newAge = today.getFullYear() - dob.getFullYear();
+        let oldClass = nino.grupo;
+        let newClass = null;
+
+        if (newAge === 7 && oldClass === "3-6") {
+          newClass = "7-9";
+        } else if (newAge === 10 && oldClass === "7-9") {
+          newClass = "10-12";
+        } else if (newAge === 13 && oldClass === "10-12") {
+          newClass = "Graduado / Adolescentes";
+        }
+
+        if (newClass) {
+          const title = `Cambio de aula: ${nino.nombre}`;
+          const message = `El niño(a) ${nino.nombre} cumplió ${newAge} años hoy y debe cambiar del aula ${oldClass} al aula ${newClass}.`;
+          
+          await query(
+            `INSERT INTO app_notifications (
+               type,
+               entity_type,
+               entity_id,
+               title,
+               message,
+               trigger_date,
+               birthday_date,
+               days_until,
+               metadata,
+               updated_at
+             ) VALUES ($1, $2, $3, $4, $5, CURRENT_DATE, $6, 0, $7::jsonb, NOW())
+             ON CONFLICT (type, entity_type, entity_id, trigger_date) DO NOTHING`,
+            [
+              "classroom_change",
+              "nino",
+              nino.id,
+              title,
+              message,
+              nino.fecha_nacimiento,
+              JSON.stringify({
+                nombre: nino.nombre,
+                oldClass,
+                newClass,
+                newAge
+              })
+            ]
+          );
+
+          if (settings.wasenderEnabled && settings.coordinatorPhone) {
+            const { notifyClassroomChange } = require("./wasender");
+            await notifyClassroomChange(nino, oldClass, newClass, settings.coordinatorPhone);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[reminders] Error en checkClassroomTransitions:", err.message);
+  }
+}
+
+async function runDailyNotifications() {
+  try {
+    const birthdayResult = await recalculateAppBirthdayNotifications();
+    console.log(`[reminders] Recordatorios de cumpleaños recalculados: ${birthdayResult.created}`);
+
+    await checkClassroomTransitions();
+    console.log(`[reminders] Verificación de cambios de aula completada.`);
+
+    const settings = await getNotificationSettings();
+    if (settings.wasenderEnabled) {
+      const { notifyBirthdayMaestro, notifyBirthdayStaff, notifyBirthdayNino } = require("./wasender");
+      
+      const today = new Date();
+      const todayMonth = today.getMonth();
+      const todayDate = today.getDate();
+
+      const maestrosResult = await query(
+        `SELECT nombre, telefono, email, fecha_cumpleanos, grupo 
+         FROM maestros 
+         WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`
+      );
+      for (const m of maestrosResult.rows) {
+        if (m.fecha_cumpleanos) {
+          const mDob = new Date(m.fecha_cumpleanos);
+          if (mDob.getMonth() === todayMonth && mDob.getDate() === todayDate) {
+            await notifyBirthdayMaestro(m);
+          }
+        }
+      }
+
+      const staffResult = await query(
+        `SELECT u.nombre, s.telefono, u.email, u.fecha_cumpleanos
+         FROM users u
+         LEFT JOIN staff s ON u.email = s.email OR u.nombre = s.nombre
+         WHERE u.estado = 'activo' AND u.fecha_cumpleanos IS NOT NULL`
+      );
+      for (const s of staffResult.rows) {
+        if (s.fecha_cumpleanos) {
+          const sDob = new Date(s.fecha_cumpleanos);
+          if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
+            await notifyBirthdayStaff(s);
+          }
+        }
+      }
+
+      if (settings.coordinatorPhone) {
+        const ninosResult = await query(
+          `SELECT nombre, fecha_nacimiento, grupo
+           FROM ninos
+           WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`
+        );
+        for (const n of ninosResult.rows) {
+          if (n.fecha_nacimiento) {
+            const nDob = new Date(n.fecha_nacimiento);
+            if (nDob.getMonth() === todayMonth && nDob.getDate() === todayDate) {
+              await notifyBirthdayNino(n, settings.coordinatorPhone);
+            }
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error("[reminders] Error en ejecución de notificaciones diarias:", error);
+  }
+}
+
 function getDelayUntilNextRun(now = new Date()) {
   const next = new Date(now);
   next.setHours(DAILY_REFRESH_HOUR, 0, 0, 0);
@@ -356,10 +513,9 @@ function scheduleDailyBirthdayReminderRefresh() {
 
   const runAndSchedule = async () => {
     try {
-      const result = await recalculateAppBirthdayNotifications();
-      console.log(`[reminders] Recordatorios recalculados: ${result.created}`);
+      await runDailyNotifications();
     } catch (error) {
-      console.error("[reminders] No se pudieron recalcular los recordatorios:", error.message);
+      console.error("[reminders] Error en runDailyNotifications:", error.message);
     } finally {
       const delay = getDelayUntilNextRun();
       timeoutId = setTimeout(runAndSchedule, delay);
@@ -383,4 +539,6 @@ module.exports = {
   listAppNotifications,
   syncBirthdayCalendarEvents,
   scheduleDailyBirthdayReminderRefresh,
+  checkClassroomTransitions,
+  runDailyNotifications,
 };

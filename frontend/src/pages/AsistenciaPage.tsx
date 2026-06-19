@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Search, Users, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -8,42 +8,108 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { cn } from "@/lib/utils";
 import {
   getAsistencias,
   getAsistenciasMaestros,
   getMaestros,
   getNinos,
+  getServicios,
   saveAsistencia,
   saveAsistenciaMaestro,
 } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
 import { useAuth } from "@/context/AuthContext";
-import type { Maestro, Nino, Turno } from "@/types";
+import type { Maestro, Nino, Turno, Servicio } from "@/types";
 
-const DEFAULT_GROUP = "4-6";
+const DEFAULT_GROUP = "3-6";
 
 export default function AsistenciaPage() {
-  const [fecha, setFecha] = useState(new Date().toISOString().split("T")[0]);
-  const [turno, setTurno] = useState<Turno>("manana");
+  const [fecha, setFecha] = useState("");
+  const [turno, setTurno] = useState<Turno>("grupo-a");
   const [grupo, setGrupo] = useState(DEFAULT_GROUP);
   const [maestroId, setMaestroId] = useState<string>("");
   const [attendance, setAttendance] = useState<Record<number, boolean>>({});
   const [teacherAttendance, setTeacherAttendance] = useState<Record<number, boolean>>({});
   const [ninos, setNinos] = useState<Nino[]>([]);
   const [maestros, setMaestros] = useState<Maestro[]>([]);
+  const [servicios, setServicios] = useState<Servicio[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savingTeacherId, setSavingTeacherId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const { user } = useAuth();
 
+  const specialServiceDates = useMemo(() => {
+    return servicios
+      .filter((s) => s.tipo === "especial" && s.fechaEspecial)
+      .map((s) => s.fechaEspecial!.slice(0, 10));
+  }, [servicios]);
+
+  const isServiceDate = (date: Date) => {
+    const day = date.getDay();
+    // 0 = Sunday, 3 = Wednesday
+    if (day === 0 || day === 3) {
+      return true;
+    }
+
+    // Format local date as YYYY-MM-DD
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+
+    return specialServiceDates.includes(dateStr);
+  };
+
   useEffect(() => {
     async function loadCatalogs() {
       try {
         setLoading(true);
-        const [ninosData, maestrosData] = await Promise.all([getNinos(), getMaestros()]);
+        const [ninosData, maestrosData, serviciosData] = await Promise.all([
+          getNinos(),
+          getMaestros(),
+          getServicios({ estado: "activo" })
+        ]);
         setNinos(ninosData);
         setMaestros(maestrosData);
+        setServicios(serviciosData);
+
+        // Find initial date (closest valid service date)
+        const specialDates = serviciosData
+          .filter((s) => s.tipo === "especial" && s.fechaEspecial)
+          .map((s) => s.fechaEspecial!.slice(0, 10));
+        
+        let initialDate = "";
+        const today = new Date();
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(today);
+          d.setDate(today.getDate() - i);
+          const day = d.getDay();
+          if (day === 0 || day === 3) {
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, "0");
+            const dd = String(d.getDate()).padStart(2, "0");
+            initialDate = `${yyyy}-${mm}-${dd}`;
+            break;
+          }
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, "0");
+          const dd = String(d.getDate()).padStart(2, "0");
+          const dateStr = `${yyyy}-${mm}-${dd}`;
+          if (specialDates.includes(dateStr)) {
+            initialDate = dateStr;
+            break;
+          }
+        }
+        if (!initialDate) {
+          initialDate = today.toISOString().split("T")[0];
+        }
+        setFecha(initialDate);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo cargar la asistencia.");
       } finally {
@@ -160,7 +226,7 @@ export default function AsistenciaPage() {
       }
     }
 
-    if (grupo) {
+    if (grupo && fecha) {
       loadAttendance();
     }
   }, [fecha, turno, grupo]);
@@ -220,8 +286,8 @@ export default function AsistenciaPage() {
   return (
     <AppLayout>
       <PageHeader
-        title="Asistencia por Aula y Turno"
-        description="El maestro marca ninos por nombre en su aula y staff marca los maestros presentes del turno"
+        title="Asistencia por Aula y Grupo"
+        description="El maestro marca ninos por nombre en su aula y el supervisor marca los maestros presentes del grupo"
         actions={
           <Button disabled className="gap-2">
             <Users className="h-4 w-4" /> Actualizacion inmediata
@@ -230,17 +296,48 @@ export default function AsistenciaPage() {
       />
 
       <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-4">
-        <div className="space-y-2">
-          <Label>Fecha</Label>
-          <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        <div className="space-y-2 flex flex-col">
+          <Label className="mb-1">Fecha de Servicio</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant={"outline"}
+                className={cn(
+                  "w-full justify-start text-left font-normal h-10 border-input",
+                  !fecha && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {fecha ? format(new Date(fecha + "T12:00:00"), "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={fecha ? new Date(fecha + "T12:00:00") : undefined}
+                onSelect={(date) => {
+                  if (date) {
+                    const yyyy = date.getFullYear();
+                    const mm = String(date.getMonth() + 1).padStart(2, "0");
+                    const dd = String(date.getDate()).padStart(2, "0");
+                    setFecha(`${yyyy}-${mm}-${dd}`);
+                  }
+                }}
+                disabled={(date) => !isServiceDate(date)}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
         </div>
         <div className="space-y-2">
-          <Label>Turno</Label>
+          <Label>Grupo</Label>
           <Select value={turno} onValueChange={(value) => setTurno(value as Turno)}>
             <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="manana">Manana</SelectItem>
-              <SelectItem value="tarde">Tarde</SelectItem>
+              <SelectItem value="grupo-a">Grupo A</SelectItem>
+              <SelectItem value="grupo-b">Grupo B</SelectItem>
+              <SelectItem value="grupo-c">Grupo C</SelectItem>
+              <SelectItem value="grupo-d">Grupo D</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -250,7 +347,7 @@ export default function AsistenciaPage() {
             <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
             <SelectContent>
               {gruposDisponibles.map((item) => (
-                <SelectItem key={item} value={item}>{item} anos</SelectItem>
+                <SelectItem key={item} value={item}>{item} años</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -274,13 +371,13 @@ export default function AsistenciaPage() {
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-success" />
           <span className="text-sm text-muted-foreground">
-          Ninos presentes en {grupo}: <strong className="text-foreground">{presentesNinos}/{ninosDelAula.length}</strong>
+            Niños presentes en {grupo}: <strong className="text-foreground">{presentesNinos}/{ninosDelAula.length}</strong>
           </span>
         </div>
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-primary" />
           <span className="text-sm text-muted-foreground">
-            Maestros presentes en turno: <strong className="text-foreground">{presentesMaestros}/{maestrosActivosTurno.length}</strong>
+            Maestros presentes en grupo: <strong className="text-foreground">{presentesMaestros}/{maestrosActivosTurno.length}</strong>
           </span>
         </div>
         <div className="text-sm text-muted-foreground">Cada check se guarda al momento en backend.</div>
@@ -289,13 +386,13 @@ export default function AsistenciaPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in">
           <div className="space-y-4 border-b border-border/50 bg-muted/30 px-5 py-4">
-            <h3 className="text-sm font-semibold text-foreground">Ninos del Aula {grupo}</h3>
+            <h3 className="text-sm font-semibold text-foreground">Niños del Aula {grupo}</h3>
             <div className="relative">
               <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar nino por nombre..."
+                placeholder="Buscar niño por nombre..."
                 className="h-12 rounded-lg pl-12 text-base"
               />
             </div>
@@ -318,7 +415,7 @@ export default function AsistenciaPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-foreground">{nino.nombre}</p>
-                      <p className="text-xs text-muted-foreground">{nino.edad} anos - Aula {nino.grupo}</p>
+                      <p className="text-xs text-muted-foreground">{nino.edad} años - Aula {nino.grupo}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       {isSaving ? (
@@ -341,20 +438,28 @@ export default function AsistenciaPage() {
             </div>
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              {ninosDelAula.length === 0 ? "No hay ninos activos en esta aula para el turno seleccionado." : "No hay ninos que coincidan con la busqueda."}
+              {ninosDelAula.length === 0 ? "No hay niños activos en esta aula para el grupo seleccionado." : "No hay niños que coincidan con la búsqueda."}
             </p>
           )}
         </div>
 
         <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in">
           <div className="border-b border-border/50 bg-muted/30 px-5 py-4">
-            <h3 className="text-sm font-semibold text-foreground">Maestros del Turno</h3>
+            <h3 className="text-sm font-semibold text-foreground">Maestros del Grupo</h3>
           </div>
           {maestrosActivosTurno.length > 0 ? (
             <div className="divide-y divide-border/30">
               {maestrosActivosTurno.map((maestro) => {
                 const presente = teacherAttendance[maestro.id] || false;
                 const isSaving = savingTeacherId === maestro.id;
+
+                const formatTurnoValue = (t: string) => {
+                  if (t === "grupo-a") return "Grupo A";
+                  if (t === "grupo-b") return "Grupo B";
+                  if (t === "grupo-c") return "Grupo C";
+                  if (t === "grupo-d") return "Grupo D";
+                  return t;
+                };
 
                 return (
                   <label key={maestro.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
@@ -365,7 +470,7 @@ export default function AsistenciaPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-foreground">{maestro.nombre}</p>
-                      <p className="text-xs text-muted-foreground">Aula {maestro.grupo || "Sin aula"} - Turno {maestro.turno}</p>
+                      <p className="text-xs text-muted-foreground">Aula {maestro.grupo || "Sin aula"} - {formatTurnoValue(maestro.turno)}</p>
                     </div>
                     {isSaving ? (
                       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -379,7 +484,7 @@ export default function AsistenciaPage() {
               })}
             </div>
           ) : (
-            <p className="py-10 text-center text-sm text-muted-foreground">No hay maestros activos en este turno.</p>
+            <p className="py-10 text-center text-sm text-muted-foreground">No hay maestros activos en este grupo.</p>
           )}
         </div>
       </div>

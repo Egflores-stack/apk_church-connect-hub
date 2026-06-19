@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS maestros (
   fecha_cumpleanos DATE,
   genero VARCHAR(20),
   grupo VARCHAR(20),
-  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
+  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
   creado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS ninos (
   fecha_nacimiento DATE NOT NULL,
   genero VARCHAR(20),
   grupo VARCHAR(20) NOT NULL,
-  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
+  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   responsable VARCHAR(150),
   telefono_responsable VARCHAR(30),
   estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
@@ -53,7 +53,7 @@ ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
 CREATE TABLE IF NOT EXISTS asistencias (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
-  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
+  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   nino_id INTEGER NOT NULL REFERENCES ninos(id) ON DELETE CASCADE,
   maestro_id INTEGER REFERENCES maestros(id) ON DELETE SET NULL,
   presente BOOLEAN NOT NULL DEFAULT FALSE,
@@ -69,7 +69,7 @@ ADD COLUMN IF NOT EXISTS justificacion VARCHAR(200);
 CREATE TABLE IF NOT EXISTS asistencias_maestros (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
-  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
+  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   maestro_id INTEGER NOT NULL REFERENCES maestros(id) ON DELETE CASCADE,
   presente BOOLEAN NOT NULL DEFAULT FALSE,
   registrado_por VARCHAR(150) NOT NULL,
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS staff (
 CREATE TABLE IF NOT EXISTS asistencias_staff (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
-  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde')),
+  turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   staff_id INTEGER NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
   presente BOOLEAN NOT NULL DEFAULT FALSE,
   registrado_por VARCHAR(150) NOT NULL,
@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS notification_settings (
   wasender_api_key TEXT,
   google_calendar_id TEXT,
   google_service_account_json TEXT,
+  coordinator_phone TEXT,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -160,10 +161,14 @@ CREATE TABLE IF NOT EXISTS servicios (
   hora TIME NOT NULL,
   tipo VARCHAR(20) NOT NULL DEFAULT 'regular' CHECK (tipo IN ('regular', 'especial')),
   fecha_especial DATE,
-  estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
+  estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (tipo IN ('regular', 'especial')), -- Fix check constraint to allow regular/especial
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+-- Fix check constraint on servicios
+ALTER TABLE servicios DROP CONSTRAINT IF EXISTS servicios_estado_check;
+ALTER TABLE servicios ADD CONSTRAINT servicios_estado_check CHECK (estado IN ('activo', 'inactivo'));
 
 INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, estado)
 VALUES
@@ -175,10 +180,10 @@ ON CONFLICT (nombre) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS system_catalogs (
   id INTEGER PRIMARY KEY,
-  aulas JSONB NOT NULL DEFAULT '["4-6","7-9","10-12"]'::jsonb,
-  turnos JSONB NOT NULL DEFAULT '["manana","tarde"]'::jsonb,
+  aulas JSONB NOT NULL DEFAULT '["3-6","7-9","10-12"]'::jsonb,
+  turnos JSONB NOT NULL DEFAULT '["grupo-a","grupo-b","grupo-c","grupo-d"]'::jsonb,
   roles JSONB NOT NULL DEFAULT '["admin","supervisor","digitador"]'::jsonb,
-  edades JSONB NOT NULL DEFAULT '[{"label":"4-6 anos","min":4,"max":6},{"label":"7-9 anos","min":7,"max":9},{"label":"10-12 anos","min":10,"max":12}]'::jsonb,
+  edades JSONB NOT NULL DEFAULT '[{"label":"3-6 anos","min":3,"max":6},{"label":"7-9 anos","min":7,"max":9},{"label":"10-12 anos","min":10,"max":12}]'::jsonb,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -189,3 +194,45 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO system_catalogs (id)
 VALUES (1)
 ON CONFLICT (id) DO NOTHING;
+
+-- ── MIGRACIONES DE ACTUALIZACIÓN DE CONSTRAINTS Y DATOS EXISTENTES ──
+
+-- Drop old check constraints if they exist
+ALTER TABLE maestros DROP CONSTRAINT IF EXISTS maestros_turno_check;
+ALTER TABLE maestros ADD CONSTRAINT maestros_turno_check CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d'));
+
+ALTER TABLE ninos DROP CONSTRAINT IF EXISTS ninos_turno_check;
+ALTER TABLE ninos ADD CONSTRAINT ninos_turno_check CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d'));
+
+ALTER TABLE asistencias DROP CONSTRAINT IF EXISTS asistencias_turno_check;
+ALTER TABLE asistencias ADD CONSTRAINT asistencias_turno_check CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d'));
+
+ALTER TABLE asistencias_maestros DROP CONSTRAINT IF EXISTS asistencias_maestros_turno_check;
+ALTER TABLE asistencias_maestros ADD CONSTRAINT asistencias_maestros_turno_check CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d'));
+
+ALTER TABLE asistencias_staff DROP CONSTRAINT IF EXISTS asistencias_staff_turno_check;
+ALTER TABLE asistencias_staff ADD CONSTRAINT asistencias_staff_turno_check CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d'));
+
+-- Actualizar registros existentes a los nuevos grupos
+UPDATE maestros SET turno = 'grupo-a' WHERE turno = 'manana';
+UPDATE maestros SET turno = 'grupo-b' WHERE turno = 'tarde';
+UPDATE ninos SET turno = 'grupo-a' WHERE turno = 'manana';
+UPDATE ninos SET turno = 'grupo-b' WHERE turno = 'tarde';
+UPDATE asistencias SET turno = 'grupo-a' WHERE turno = 'manana';
+UPDATE asistencias SET turno = 'grupo-b' WHERE turno = 'tarde';
+UPDATE asistencias_maestros SET turno = 'grupo-a' WHERE turno = 'manana';
+UPDATE asistencias_maestros SET turno = 'grupo-b' WHERE turno = 'tarde';
+UPDATE asistencias_staff SET turno = 'grupo-a' WHERE turno = 'manana';
+UPDATE asistencias_staff SET turno = 'grupo-b' WHERE turno = 'tarde';
+
+-- Rango de edad 4-6 -> 3-6
+UPDATE ninos SET grupo = '3-6' WHERE grupo = '4-6';
+UPDATE maestros SET grupo = '3-6' WHERE grupo = '4-6';
+UPDATE system_catalogs SET
+  aulas = '["3-6","7-9","10-12"]'::jsonb,
+  turnos = '["grupo-a","grupo-b","grupo-c","grupo-d"]'::jsonb,
+  edades = '[{"label":"3-6 anos","min":3,"max":6},{"label":"7-9 anos","min":7,"max":9},{"label":"10-12 anos","min":10,"max":12}]'::jsonb
+WHERE id = 1;
+
+-- WhatsApp integration - coordinator_phone column
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS coordinator_phone TEXT;

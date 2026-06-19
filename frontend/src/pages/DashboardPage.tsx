@@ -1,10 +1,11 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Baby, Users, ClipboardCheck, Cake, TrendingUp, Calendar, BellRing } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatCard } from "@/components/shared/StatCard";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { getAppNotifications, getDashboard, getNinos } from "@/lib/api";
-import type { AppNotification, DashboardSummary, Nino } from "@/types";
+import { Button } from "@/components/ui/button";
+import { getAppNotifications, getDashboard, getNinos, getMaestros, getUsers } from "@/lib/api";
+import type { AppNotification, DashboardSummary, Nino, Maestro, User } from "@/types";
 
 function getMonthFromIsoDate(value?: string) {
   if (!value || typeof value !== "string") {
@@ -33,21 +34,79 @@ function formatBirthdayDate(value?: string) {
   return date.toLocaleDateString("es-NI");
 }
 
+function formatBirthdayShort(dateStr?: string) {
+  if (!dateStr) return "Fecha no disponible";
+  const parts = dateStr.slice(0, 10).split("-");
+  if (parts.length < 3) return dateStr;
+  const months = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+  ];
+  const day = Number(parts[2]);
+  const monthIndex = Number(parts[1]) - 1;
+  if (monthIndex < 0 || monthIndex > 11) return dateStr;
+  return `${day} de ${months[monthIndex]}`;
+}
+
+function getDaysUntil(dateStr?: string) {
+  if (!dateStr) return undefined;
+  const parts = dateStr.slice(0, 10).split("-");
+  if (parts.length < 3) return undefined;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const birthMonth = Number(parts[1]) - 1;
+  const birthDay = Number(parts[2]);
+
+  const nextBirthday = new Date(today.getFullYear(), birthMonth, birthDay);
+  if (nextBirthday < today) {
+    nextBirthday.setFullYear(today.getFullYear() + 1);
+  }
+
+  const oneDay = 24 * 60 * 60 * 1000;
+  return Math.round((nextBirthday.getTime() - today.getTime()) / oneDay);
+}
+
+interface BirthdayListItem {
+  id: number;
+  nombre: string;
+  dateStr: string;
+  detail: string | null;
+  daysUntil: number;
+}
+
 export default function DashboardPage() {
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [ninos, setNinos] = useState<Nino[]>([]);
+  const [maestros, setMaestros] = useState<Maestro[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [birthdayFilter, setBirthdayFilter] = useState<"mes" | "semana">("mes");
+  const [birthdayTab, setBirthdayTab] = useState<"ninos" | "maestros" | "staff">("ninos");
 
   useEffect(() => {
     let mounted = true;
 
     async function loadData() {
       try {
-        const [dashboardData, ninosData, notificationsData] = await Promise.all([
+        const [dashboardData, ninosData, maestrosData, usersData, notificationsData] = await Promise.all([
           getDashboard(),
           getNinos({ estado: "activo" }),
+          getMaestros(),
+          getUsers(),
           getAppNotifications(4),
         ]);
         if (!mounted) {
@@ -56,6 +115,8 @@ export default function DashboardPage() {
 
         setDashboard(dashboardData);
         setNinos(ninosData);
+        setMaestros(maestrosData);
+        setUsers(usersData);
         setNotifications(notificationsData);
         setError("");
       } catch (err) {
@@ -80,14 +141,81 @@ export default function DashboardPage() {
   }, []);
 
   const ninosList = Array.isArray(ninos) ? ninos : [];
+  const maestrosList = Array.isArray(maestros) ? maestros : [];
+  const usersList = Array.isArray(users) ? users : [];
   const notificationsList = Array.isArray(notifications) ? notifications : [];
-  const currentMonth = new Date().getMonth() + 1;
-  const cumplesMes = ninosList.filter((nino) => {
-    const month = getMonthFromIsoDate(nino.fechaNacimiento);
-    return month === currentMonth;
-  });
 
+  // Filter and format birthdays list
+  const displayList = useMemo(() => {
+    const today = new Date();
+    const currentMonth = today.getMonth() + 1;
+
+    let items: BirthdayListItem[] = [];
+
+    if (birthdayTab === "ninos") {
+      items = ninosList.map((n) => ({
+        id: n.id,
+        nombre: n.nombre,
+        dateStr: n.fechaNacimiento,
+        detail: n.grupo ? `Aula ${n.grupo}` : "Sin aula",
+        daysUntil: getDaysUntil(n.fechaNacimiento) ?? 999,
+      }));
+    } else if (birthdayTab === "maestros") {
+      items = maestrosList.map((m) => ({
+        id: m.id,
+        nombre: m.nombre,
+        dateStr: m.fechaCumpleanos,
+        detail: m.grupo ? `Maestro ${m.grupo}` : "Maestro",
+        daysUntil: getDaysUntil(m.fechaCumpleanos) ?? 999,
+      }));
+    } else {
+      // Staff / Users
+      items = usersList
+        .filter((u) => u.fechaCumpleanos)
+        .map((u) => ({
+          id: u.id,
+          nombre: u.nombre,
+          dateStr: u.fechaCumpleanos!,
+          detail: u.role ? `Rol: ${u.role}` : "Staff",
+          daysUntil: getDaysUntil(u.fechaCumpleanos) ?? 999,
+        }));
+    }
+
+    // Apply Filter (mes vs semana)
+    return items
+      .filter((item) => {
+        if (birthdayFilter === "mes") {
+          const month = getMonthFromIsoDate(item.dateStr);
+          return month === currentMonth;
+        } else {
+          // week (next 7 days)
+          return item.daysUntil >= 0 && item.daysUntil < 7;
+        }
+      })
+      .sort((a, b) => {
+        // Sort by birth day/month ascending (ignoring year)
+        const partsA = a.dateStr.slice(0, 10).split("-");
+        const partsB = b.dateStr.slice(0, 10).split("-");
+        const mA = Number(partsA[1]) || 0;
+        const dA = Number(partsA[2]) || 0;
+        const mB = Number(partsB[1]) || 0;
+        const dB = Number(partsB[2]) || 0;
+
+        if (mA !== mB) {
+          return mA - mB;
+        }
+        return dA - dB;
+      });
+  }, [birthdayTab, birthdayFilter, ninosList, maestrosList, usersList]);
+
+  // Overall birthday highlights in system
   const birthdayHighlights = notificationsList.filter((notification) => notification.type === "birthday");
+
+  // Cumpleanos del mes counter for children stats
+  const cumplesMesNinos = ninosList.filter((nino) => {
+    const month = getMonthFromIsoDate(nino.fechaNacimiento);
+    return month === (new Date().getMonth() + 1);
+  });
 
   return (
     <AppLayout>
@@ -104,14 +232,14 @@ export default function DashboardPage() {
                   <BellRing className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-amber-900">Recordatorios de cumpleanos</p>
-                  <p className="text-xs text-amber-700">La app los recalcula automaticamente todos los dias.</p>
+                  <p className="text-sm font-semibold text-amber-900">Recordatorios de cumpleaños</p>
+                  <p className="text-xs text-amber-700">La app los recalcula automáticamente todos los días.</p>
                 </div>
               </div>
               <p className="text-sm text-muted-foreground">
                 {birthdayHighlights.length === 1
-                  ? "Tienes 1 cumpleanos proximo para revisar."
-                  : `Tienes ${birthdayHighlights.length} cumpleanos proximos para revisar.`}
+                  ? "Tienes 1 cumpleaños próximo para revisar."
+                  : `Tienes ${birthdayHighlights.length} cumpleaños próximos para revisar.`}
               </p>
             </div>
             <div className="grid flex-1 grid-cols-1 gap-3 md:grid-cols-2">
@@ -130,11 +258,11 @@ export default function DashboardPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 mb-8 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Ninos Activos" value={dashboard?.totalNinosActivos ?? 0} subtitle={loading ? "Cargando..." : "Inscritos este periodo"} icon={Baby} variant="primary" />
+        <StatCard title="Niños Activos" value={dashboard?.totalNinosActivos ?? 0} subtitle={loading ? "Cargando..." : "Inscritos este periodo"} icon={Baby} variant="primary" />
         <StatCard
           title="Maestros Hoy"
           value={`${dashboard?.maestrosPresentesHoy ?? 0}/${dashboard?.totalMaestrosActivos ?? 0}`}
-          subtitle={loading ? "Cargando..." : "Presentes en el turno"}
+          subtitle={loading ? "Cargando..." : "Presentes en el grupo"}
           icon={Users}
           variant="success"
         />
@@ -145,7 +273,7 @@ export default function DashboardPage() {
           icon={ClipboardCheck}
           variant="warning"
         />
-        <StatCard title="Cumpleanos del Mes" value={cumplesMes.length} subtitle={`En ${new Date().toLocaleDateString("es", { month: "long" })}`} icon={Cake} />
+        <StatCard title="Niños Cumpleañeros" value={cumplesMesNinos.length} subtitle={`En ${new Date().toLocaleDateString("es", { month: "long" })}`} icon={Cake} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -164,7 +292,7 @@ export default function DashboardPage() {
                   <div>
                     <p className="text-sm font-medium text-foreground">{registro.fecha}</p>
                     <p className="text-xs text-muted-foreground">
-                      {registro.ninoNombre} - Turno {registro.turno}
+                      {registro.ninoNombre} - {registro.turno === "grupo-a" ? "Grupo A" : registro.turno === "grupo-b" ? "Grupo B" : registro.turno === "grupo-c" ? "Grupo C" : registro.turno === "grupo-d" ? "Grupo D" : registro.turno}
                     </p>
                   </div>
                 </div>
@@ -183,25 +311,83 @@ export default function DashboardPage() {
         <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
           <div className="mb-4 flex items-center gap-2">
             <Cake className="h-4 w-4 text-secondary" />
-            <h3 className="font-semibold text-foreground">Cumpleanos del Mes</h3>
+            <h3 className="font-semibold text-foreground">Cumpleaños del Ministerio</h3>
           </div>
-          {cumplesMes.length > 0 ? (
-            <div className="space-y-3">
-              {cumplesMes.map((nino) => (
-                <div key={nino.id} className="flex items-center gap-3 py-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary/10">
-                    <span className="text-xs font-bold text-secondary">{nino.nombre.charAt(0)}</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{nino.nombre}</p>
-                    <p className="text-xs text-muted-foreground">{nino.fechaNacimiento}</p>
-                  </div>
-                </div>
-              ))}
+
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex gap-1.5">
+              <Button
+                variant={birthdayTab === "ninos" ? "default" : "outline"}
+                size="sm"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setBirthdayTab("ninos")}
+              >
+                Niños
+              </Button>
+              <Button
+                variant={birthdayTab === "maestros" ? "default" : "outline"}
+                size="sm"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setBirthdayTab("maestros")}
+              >
+                Maestros
+              </Button>
+              <Button
+                variant={birthdayTab === "staff" ? "default" : "outline"}
+                size="sm"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setBirthdayTab("staff")}
+              >
+                Staff
+              </Button>
             </div>
-          ) : (
-            <p className="py-4 text-center text-sm text-muted-foreground">No hay cumpleanos este mes.</p>
-          )}
+            <div className="flex gap-0.5 rounded-lg border p-0.5 bg-muted">
+              <Button
+                variant={birthdayFilter === "mes" ? "secondary" : "ghost"}
+                size="sm"
+                className="h-6 px-2 text-[10px] font-semibold"
+                onClick={() => setBirthdayFilter("mes")}
+              >
+                Mes
+              </Button>
+              <Button
+                variant={birthdayFilter === "semana" ? "secondary" : "ghost"}
+                size="sm"
+                className="h-6 px-2 text-[10px] font-semibold"
+                onClick={() => setBirthdayFilter("semana")}
+              >
+                Semana
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+            {displayList.length > 0 ? (
+              displayList.map((item) => (
+                <div key={`${birthdayTab}-${item.id}`} className="flex items-center justify-between py-2 border-b border-border/30 last:border-0">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary/10 text-secondary">
+                      <span className="text-xs font-bold">{item.nombre.charAt(0)}</span>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-foreground">{item.nombre}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.detail ? `${item.detail} • ` : ""}
+                        {formatBirthdayShort(item.dateStr)}
+                      </p>
+                    </div>
+                  </div>
+                  {item.daysUntil !== undefined && (
+                    <span className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 rounded bg-muted">
+                      {item.daysUntil === 0 ? "¡Hoy!" : `En ${item.daysUntil} d`}
+                    </span>
+                  )}
+                </div>
+              ))
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-foreground">No hay cumpleaños en este periodo.</p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -213,7 +399,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {(dashboard?.asistenciaPorGrupo ?? []).map((item) => (
             <div key={item.grupo} className="rounded-lg border border-border/50 bg-muted/20 px-4 py-3">
-              <p className="text-sm font-semibold text-foreground">Grupo {item.grupo}</p>
+              <p className="text-sm font-semibold text-foreground">Aula {item.grupo} años</p>
               <p className="text-xs text-muted-foreground">
                 Presentes hoy: <strong className="text-foreground">{item.presentes}/{item.total}</strong>
               </p>
@@ -227,4 +413,3 @@ export default function DashboardPage() {
     </AppLayout>
   );
 }
-

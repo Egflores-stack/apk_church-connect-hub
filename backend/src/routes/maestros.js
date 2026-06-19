@@ -1,4 +1,4 @@
-﻿const {
+const {
   listMaestros,
   getMaestroById,
   createMaestro,
@@ -10,7 +10,10 @@ const { validateRequired, validateEnum } = require("../middleware/validator");
 
 function normalizeTurno(turno) {
   if (!turno) return null;
-  if (turno === "manana" || turno === "tarde") return turno;
+  const t = String(turno).toLowerCase().trim();
+  if (["manana", "tarde", "grupo-a", "grupo-b", "grupo-c", "grupo-d"].includes(t)) {
+    return t;
+  }
   return null;
 }
 
