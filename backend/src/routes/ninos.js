@@ -21,6 +21,7 @@ function buildFilters(url) {
   return {
     estado: url.searchParams.get("estado") || undefined,
     turno: normalizeTurno(url.searchParams.get("turno")) || undefined,
+    servicioId: url.searchParams.get("servicioId") || undefined,
     grupo: url.searchParams.get("grupo") || undefined,
     search: url.searchParams.get("search") || undefined,
     page: url.searchParams.get("page") || undefined,
@@ -49,8 +50,8 @@ async function handleGet(req, res) {
 
 async function handleCreate(req, res) {
   const payload = await readJsonBody(req);
-  payload.turno = normalizeTurno(payload.turno);
-  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "turno"]);
+  payload.turno = normalizeTurno(payload.turno) || "grupo-a";
+  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "servicioId"]);
   if (!required.valid) {
     sendError(res, 400, required.error, { operation: "handleCreateNino", resource: "/api/ninos", fields: required.fields });
     return;
@@ -89,8 +90,8 @@ async function handleUpdate(req, res) {
   }
 
   const payload = await readJsonBody(req);
-  payload.turno = normalizeTurno(payload.turno);
-  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "turno"]);
+  payload.turno = normalizeTurno(payload.turno) || n.turno || "grupo-a";
+  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "servicioId"]);
   if (!required.valid) {
     sendError(res, 400, required.error, {
       operation: "handleUpdateNino",

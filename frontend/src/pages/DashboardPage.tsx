@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Baby, Users, ClipboardCheck, Cake, TrendingUp, Calendar, BellRing } from "lucide-react";
+import { Baby, Users, ClipboardCheck, Cake, BellRing } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatCard } from "@/components/shared/StatCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
-import { getAppNotifications, getDashboard, getNinos, getMaestros, getUsers } from "@/lib/api";
-import type { AppNotification, DashboardSummary, Nino, Maestro, User } from "@/types";
+import { getAppNotifications, getAdvancedReport, getDashboard, getNinos, getMaestros, getStaff } from "@/lib/api";
+import type { AdvancedReportResponse, AppNotification, DashboardSummary, Nino, Maestro, StaffMember } from "@/types";
 
 function getMonthFromIsoDate(value?: string) {
   if (!value || typeof value !== "string") {
@@ -87,9 +87,11 @@ interface BirthdayListItem {
 
 export default function DashboardPage() {
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
+  const [report, setReport] = useState<AdvancedReportResponse | null>(null);
   const [ninos, setNinos] = useState<Nino[]>([]);
   const [maestros, setMaestros] = useState<Maestro[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -102,11 +104,13 @@ export default function DashboardPage() {
 
     async function loadData() {
       try {
-        const [dashboardData, ninosData, maestrosData, usersData, notificationsData] = await Promise.all([
+        const currentMonth = new Date().toISOString().slice(0, 7);
+        const [dashboardData, reportData, ninosData, maestrosData, staffData, notificationsData] = await Promise.all([
           getDashboard(),
+          getAdvancedReport(currentMonth),
           getNinos({ estado: "activo" }),
           getMaestros(),
-          getUsers(),
+          getStaff(),
           getAppNotifications(4),
         ]);
         if (!mounted) {
@@ -114,9 +118,10 @@ export default function DashboardPage() {
         }
 
         setDashboard(dashboardData);
+        setReport(reportData);
         setNinos(ninosData);
         setMaestros(maestrosData);
-        setUsers(usersData);
+        setStaffMembers(staffData);
         setNotifications(notificationsData);
         setError("");
       } catch (err) {
@@ -142,6 +147,7 @@ export default function DashboardPage() {
 
   const ninosList = Array.isArray(ninos) ? ninos : [];
   const maestrosList = Array.isArray(maestros) ? maestros : [];
+  const staffList = Array.isArray(staffMembers) ? staffMembers : [];
   const usersList = Array.isArray(users) ? users : [];
   const notificationsList = Array.isArray(notifications) ? notifications : [];
 
@@ -169,15 +175,14 @@ export default function DashboardPage() {
         daysUntil: getDaysUntil(m.fechaCumpleanos) ?? 999,
       }));
     } else {
-      // Staff / Users
-      items = usersList
-        .filter((u) => u.fechaCumpleanos)
-        .map((u) => ({
-          id: u.id,
-          nombre: u.nombre,
-          dateStr: u.fechaCumpleanos!,
-          detail: u.role ? `Rol: ${u.role}` : "Staff",
-          daysUntil: getDaysUntil(u.fechaCumpleanos) ?? 999,
+      items = staffList
+        .filter((s) => s.fechaCumpleanos)
+        .map((s) => ({
+          id: s.id,
+          nombre: s.nombre,
+          dateStr: s.fechaCumpleanos!,
+          detail: s.cargo ? `${s.cargo}` : "Staff",
+          daysUntil: getDaysUntil(s.fechaCumpleanos) ?? 999,
         }));
     }
 
@@ -206,7 +211,7 @@ export default function DashboardPage() {
         }
         return dA - dB;
       });
-  }, [birthdayTab, birthdayFilter, ninosList, maestrosList, usersList]);
+  }, [birthdayTab, birthdayFilter, ninosList, maestrosList, staffList]);
 
   // Overall birthday highlights in system
   const birthdayHighlights = notificationsList.filter((notification) => notification.type === "birthday");
@@ -276,118 +281,131 @@ export default function DashboardPage() {
         <StatCard title="Niños Cumpleañeros" value={cumplesMesNinos.length} subtitle={`En ${new Date().toLocaleDateString("es", { month: "long" })}`} icon={Cake} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
-          <div className="mb-4 flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold text-foreground">Asistencia Reciente</h3>
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Niños varones (mes)</p>
+          <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosM ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Niñas (mes)</p>
+          <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosH ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Registros del mes</p>
+          <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalRegistros ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Presentes (mes)</p>
+          <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalPresentes ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Asistencia general</p>
+          <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.porcentajeGeneral ?? 0}%</p>
+        </div>
+      </div>
+
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Maestros varones</p>
+          <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosM ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Maestras</p>
+          <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosH ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Total maestros</p>
+          <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosActivos ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Staff presente</p>
+          <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalStaffPresentes ?? 0}</p>
+        </div>
+        <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">Total niños activos</p>
+          <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalNinosActivos ?? 0}</p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
+        <div className="mb-4 flex items-center gap-2">
+          <Cake className="h-4 w-4 text-secondary" />
+          <h3 className="font-semibold text-foreground">Cumpleaños del Ministerio</h3>
+        </div>
+
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex gap-1.5">
+            <Button
+              variant={birthdayTab === "ninos" ? "default" : "outline"}
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setBirthdayTab("ninos")}
+            >
+              Niños
+            </Button>
+            <Button
+              variant={birthdayTab === "maestros" ? "default" : "outline"}
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setBirthdayTab("maestros")}
+            >
+              Maestros
+            </Button>
+            <Button
+              variant={birthdayTab === "staff" ? "default" : "outline"}
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setBirthdayTab("staff")}
+            >
+              Staff
+            </Button>
           </div>
-          <div className="space-y-3">
-            {(dashboard?.recientes ?? []).map((registro) => (
-              <div key={registro.id} className="flex items-center justify-between border-b border-border/50 py-3 last:border-0">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{registro.fecha}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {registro.ninoNombre} - {registro.turno === "grupo-a" ? "Grupo A" : registro.turno === "grupo-b" ? "Grupo B" : registro.turno === "grupo-c" ? "Grupo C" : registro.turno === "grupo-d" ? "Grupo D" : registro.turno}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-foreground">{registro.presente ? "Presente" : "Ausente"}</p>
-                  <p className="text-xs text-muted-foreground">{registro.maestroNombre || "Sin maestro asignado"}</p>
-                </div>
-              </div>
-            ))}
-            {!loading && (dashboard?.recientes?.length ?? 0) === 0 && (
-              <p className="py-4 text-center text-sm text-muted-foreground">Aun no hay registros recientes.</p>
-            )}
+          <div className="flex gap-0.5 rounded-lg border p-0.5 bg-muted">
+            <Button
+              variant={birthdayFilter === "mes" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-6 px-2 text-[10px] font-semibold"
+              onClick={() => setBirthdayFilter("mes")}
+            >
+              Mes
+            </Button>
+            <Button
+              variant={birthdayFilter === "semana" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-6 px-2 text-[10px] font-semibold"
+              onClick={() => setBirthdayFilter("semana")}
+            >
+              Semana
+            </Button>
           </div>
         </div>
 
-        <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
-          <div className="mb-4 flex items-center gap-2">
-            <Cake className="h-4 w-4 text-secondary" />
-            <h3 className="font-semibold text-foreground">Cumpleaños del Ministerio</h3>
-          </div>
-
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex gap-1.5">
-              <Button
-                variant={birthdayTab === "ninos" ? "default" : "outline"}
-                size="sm"
-                className="h-7 px-2.5 text-xs"
-                onClick={() => setBirthdayTab("ninos")}
-              >
-                Niños
-              </Button>
-              <Button
-                variant={birthdayTab === "maestros" ? "default" : "outline"}
-                size="sm"
-                className="h-7 px-2.5 text-xs"
-                onClick={() => setBirthdayTab("maestros")}
-              >
-                Maestros
-              </Button>
-              <Button
-                variant={birthdayTab === "staff" ? "default" : "outline"}
-                size="sm"
-                className="h-7 px-2.5 text-xs"
-                onClick={() => setBirthdayTab("staff")}
-              >
-                Staff
-              </Button>
-            </div>
-            <div className="flex gap-0.5 rounded-lg border p-0.5 bg-muted">
-              <Button
-                variant={birthdayFilter === "mes" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-6 px-2 text-[10px] font-semibold"
-                onClick={() => setBirthdayFilter("mes")}
-              >
-                Mes
-              </Button>
-              <Button
-                variant={birthdayFilter === "semana" ? "secondary" : "ghost"}
-                size="sm"
-                className="h-6 px-2 text-[10px] font-semibold"
-                onClick={() => setBirthdayFilter("semana")}
-              >
-                Semana
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
-            {displayList.length > 0 ? (
-              displayList.map((item) => (
-                <div key={`${birthdayTab}-${item.id}`} className="flex items-center justify-between py-2 border-b border-border/30 last:border-0">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary/10 text-secondary">
-                      <span className="text-xs font-bold">{item.nombre.charAt(0)}</span>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{item.nombre}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.detail ? `${item.detail} • ` : ""}
-                        {formatBirthdayShort(item.dateStr)}
-                      </p>
-                    </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 max-h-[520px] overflow-y-auto pr-1">
+          {displayList.length > 0 ? (
+            displayList.map((item) => (
+              <div key={`${birthdayTab}-${item.id}`} className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary/10 text-secondary">
+                    <span className="text-sm font-bold">{item.nombre.charAt(0)}</span>
                   </div>
-                  {item.daysUntil !== undefined && (
-                    <span className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 rounded bg-muted">
-                      {item.daysUntil === 0 ? "¡Hoy!" : `En ${item.daysUntil} d`}
-                    </span>
-                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">{item.nombre}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.detail ? `${item.detail} • ` : ""}
+                      {formatBirthdayShort(item.dateStr)}
+                    </p>
+                  </div>
                 </div>
-              ))
-            ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">No hay cumpleaños en este periodo.</p>
-            )}
-          </div>
+                {item.daysUntil !== undefined && (
+                  <span className="ml-2 shrink-0 text-xs font-semibold text-muted-foreground px-2 py-1 rounded bg-muted">
+                    {item.daysUntil === 0 ? "¡Hoy!" : `En ${item.daysUntil} d`}
+                  </span>
+                )}
+              </div>
+            ))
+          ) : (
+            <p className="col-span-full py-8 text-center text-sm text-muted-foreground">No hay cumpleaños en este periodo.</p>
+          )}
         </div>
       </div>
 

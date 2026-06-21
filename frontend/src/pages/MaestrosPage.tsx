@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createMaestro, deleteMaestro, getMaestros, updateMaestro } from "@/lib/api";
+import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import type { Estado, Maestro, Turno } from "@/types";
 
 const emptyForm: Omit<Maestro, "id"> = {
@@ -107,14 +108,6 @@ export default function MaestrosPage() {
     }
   }
 
-  const formatTurno = (turno: string) => {
-    if (turno === "grupo-a") return "Grupo A";
-    if (turno === "grupo-b") return "Grupo B";
-    if (turno === "grupo-c") return "Grupo C";
-    if (turno === "grupo-d") return "Grupo D";
-    return turno;
-  };
-
   return (
     <AppLayout>
       <PageHeader
@@ -132,53 +125,62 @@ export default function MaestrosPage() {
         <Input placeholder="Buscar maestro..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((maestro) => (
-          <div key={maestro.id} className="rounded-xl border border-border/50 bg-card p-5 shadow-sm transition-all duration-200 hover:shadow-md animate-fade-in">
-            <div className="mb-3 flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                  <span className="text-sm font-bold text-primary">
-                    {maestro.nombre
-                      .split(" ")
-                      .map((part) => part[0])
-                      .join("")
-                      .slice(0, 2)}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">{maestro.nombre}</p>
-                  <p className="text-xs capitalize text-muted-foreground">{formatTurno(maestro.turno)} - Aula {maestro.grupo || "Sin grupo"}</p>
-                </div>
-              </div>
-              <StatusBadge status={maestro.estado} />
-            </div>
-            <div className="mb-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Phone className="h-3 w-3" /> {maestro.telefono || "Sin telefono"}
-              </div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Mail className="h-3 w-3" /> {maestro.email || "Sin email"}
-              </div>
-            </div>
-            <div className="flex gap-2 border-t border-border/50 pt-3">
-              <Button variant="outline" size="sm" onClick={() => openEdit(maestro)} className="flex-1 gap-1 text-xs">
-                <Pencil className="h-3 w-3" /> Editar
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => handleDelete(maestro.id)} className="gap-1 text-xs text-destructive hover:text-destructive">
-                <Trash2 className="h-3 w-3" /> Eliminar
-              </Button>
-            </div>
+      <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
+        {loading ? (
+          <p className="py-12 text-center text-sm text-muted-foreground">Cargando...</p>
+        ) : filtered.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border/50 bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3">Nombre</th>
+                  <th className="px-4 py-3">Aula</th>
+                  <th className="px-4 py-3">Grupo</th>
+                  <th className="px-4 py-3">Contacto</th>
+                  <th className="px-4 py-3">Estado</th>
+                  <th className="px-4 py-3">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((maestro) => (
+                  <tr key={maestro.id} className="border-b border-border/30 hover:bg-muted/30 transition">
+                    <td className="px-4 py-3 text-sm font-medium">{maestro.nombre}</td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">Aula {maestro.grupo || "—"}</td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">{formatGrupoTrabajo(maestro.turno)}</td>
+                    <td className="px-4 py-3 text-sm">
+                      <div className="space-y-1">
+                        {maestro.email && (
+                          <a href={`mailto:${maestro.email}`} className="flex items-center gap-2 text-primary hover:underline">
+                            <Mail className="h-3 w-3" /> {maestro.email}
+                          </a>
+                        )}
+                        {maestro.telefono && (
+                          <a href={`tel:${maestro.telefono}`} className="flex items-center gap-2 text-primary hover:underline">
+                            <Phone className="h-3 w-3" /> {maestro.telefono}
+                          </a>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3"><StatusBadge status={maestro.estado} /></td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => openEdit(maestro)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleDelete(maestro.id)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
+        ) : (
+          <p className="py-16 text-center text-muted-foreground">No se encontraron maestros</p>
+        )}
       </div>
-
-      {!loading && filtered.length === 0 && (
-        <div className="py-16 text-center text-muted-foreground">
-          <p className="text-lg font-medium">No se encontraron maestros</p>
-          <p className="text-sm">Intenta con otro termino de busqueda</p>
-        </div>
-      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -218,7 +220,7 @@ export default function MaestrosPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Aula / Grupo</Label>
+                <Label>Aula</Label>
                 <Select value={form.grupo || "3-6"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -233,10 +235,9 @@ export default function MaestrosPage() {
                 <Select value={form.turno} onValueChange={(value) => setForm({ ...form, turno: value as Turno })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="grupo-a">Grupo A</SelectItem>
-                    <SelectItem value="grupo-b">Grupo B</SelectItem>
-                    <SelectItem value="grupo-c">Grupo C</SelectItem>
-                    <SelectItem value="grupo-d">Grupo D</SelectItem>
+                    {GRUPO_TRABAJO_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

@@ -236,3 +236,13 @@ WHERE id = 1;
 
 -- WhatsApp integration - coordinator_phone column
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS coordinator_phone TEXT;
+
+-- Niños: servicio de asistencia (Parametrización)
+ALTER TABLE ninos ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id);
+
+UPDATE ninos
+SET servicio_id = (SELECT id FROM servicios WHERE nombre = 'Domingo 8AM' LIMIT 1)
+WHERE servicio_id IS NULL;
+
+-- Staff: grupo de trabajo (A/B/C/D)
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);

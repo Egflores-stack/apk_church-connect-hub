@@ -11,6 +11,7 @@ import type {
   NotificationSettings,
   RolePermission,
   Servicio,
+  StaffMember,
   UpcomingBirthday,
   User,
 } from "@/types";
@@ -297,16 +298,48 @@ export async function deleteMaestro(id: number) {
   });
 }
 
-export async function getNinos(filters?: { search?: string; turno?: string; grupo?: string }) {
+export async function getStaff(search?: string) {
+  const params = new URLSearchParams();
+  if (search) {
+    params.set("search", search);
+  }
+
+  return apiFetchPaginatedArray<StaffMember>("/api/staff", params);
+}
+
+export async function createStaff(payload: Omit<StaffMember, "id">) {
+  return apiFetch<StaffMember>("/api/staff", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateStaff(id: number, payload: Omit<StaffMember, "id">) {
+  return apiFetch<StaffMember>(`/api/staff/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteStaff(id: number) {
+  return apiFetch<{ message: string }>(`/api/staff/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getNinos(filters?: { search?: string; servicioId?: string | number; grupo?: string; estado?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {
     params.set("search", filters.search);
   }
-  if (filters?.turno && filters.turno !== "todos") {
-    params.set("turno", filters.turno);
+  if (filters?.servicioId && filters.servicioId !== "todos") {
+    params.set("servicioId", String(filters.servicioId));
   }
   if (filters?.grupo && filters.grupo !== "todos") {
     params.set("grupo", filters.grupo);
+  }
+  if (filters?.estado) {
+    params.set("estado", filters.estado);
   }
 
   return apiFetchPaginatedArray<Nino>("/api/ninos", params);

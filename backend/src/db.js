@@ -50,10 +50,28 @@ function mapNino(row) {
     nombre: row.nombre,
     edad: Number(row.edad),
     fechaNacimiento: row.fecha_nacimiento,
+    genero: row.genero,
     grupo: row.grupo,
+    servicioId: row.servicio_id,
+    servicioNombre: row.servicio_nombre || null,
     turno: row.turno,
     responsable: row.responsable,
     telefonoResponsable: row.telefono_responsable,
+    estado: row.estado,
+    creadoEn: row.creado_en,
+  };
+}
+
+function mapStaff(row) {
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    telefono: row.telefono,
+    email: row.email,
+    fechaCumpleanos: row.fecha_cumpleanos,
+    genero: row.genero,
+    cargo: row.cargo,
+    grupo: row.grupo,
     estado: row.estado,
     creadoEn: row.creado_en,
   };
@@ -517,22 +535,27 @@ async function listNinos(filters = {}) {
   let index = 1;
 
   if (filters.estado) {
-    conditions.push(`estado = $${index++}`);
+    conditions.push(`n.estado = $${index++}`);
     params.push(filters.estado);
   }
 
   if (filters.turno) {
-    conditions.push(`turno = $${index++}`);
+    conditions.push(`n.turno = $${index++}`);
     params.push(filters.turno);
   }
 
+  if (filters.servicioId) {
+    conditions.push(`n.servicio_id = $${index++}`);
+    params.push(Number(filters.servicioId));
+  }
+
   if (filters.grupo) {
-    conditions.push(`grupo = $${index++}`);
+    conditions.push(`n.grupo = $${index++}`);
     params.push(filters.grupo);
   }
 
   if (filters.search) {
-    conditions.push(`(nombre ILIKE $${index} OR responsable ILIKE $${index})`);
+    conditions.push(`(n.nombre ILIKE $${index} OR n.responsable ILIKE $${index})`);
     params.push(`%${filters.search}%`);
     index += 1;
   }
@@ -540,26 +563,30 @@ async function listNinos(filters = {}) {
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const { limit, offset, page } = buildPagination(filters);
   const countResult = await query(
-    `SELECT COUNT(*)::int AS total FROM ninos ${whereClause}`,
+    `SELECT COUNT(*)::int AS total FROM ninos n ${whereClause}`,
     params,
   );
   const total = countResult.rows[0].total;
 
   const result = await query(
     `SELECT
-       id,
-       nombre,
-       DATE_PART('year', AGE(CURRENT_DATE, fecha_nacimiento))::int AS edad,
-       fecha_nacimiento,
-       grupo,
-       turno,
-       responsable,
-       telefono_responsable,
-       estado,
-       creado_en
-     FROM ninos
+       n.id,
+       n.nombre,
+       DATE_PART('year', AGE(CURRENT_DATE, n.fecha_nacimiento))::int AS edad,
+       n.fecha_nacimiento,
+       n.genero,
+       n.grupo,
+       n.servicio_id,
+       s.nombre AS servicio_nombre,
+       n.turno,
+       n.responsable,
+       n.telefono_responsable,
+       n.estado,
+       n.creado_en
+     FROM ninos n
+     LEFT JOIN servicios s ON s.id = n.servicio_id
      ${whereClause}
-     ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
+     ORDER BY n.nombre ASC LIMIT $${index++} OFFSET $${index++}`,
     [...params, limit, offset],
   );
 
@@ -569,18 +596,22 @@ async function listNinos(filters = {}) {
 async function getNinoById(id) {
   const result = await query(
     `SELECT
-       id,
-       nombre,
-       DATE_PART('year', AGE(CURRENT_DATE, fecha_nacimiento))::int AS edad,
-       fecha_nacimiento,
-       grupo,
-       turno,
-       responsable,
-       telefono_responsable,
-       estado,
-       creado_en
-     FROM ninos
-     WHERE id = $1`,
+       n.id,
+       n.nombre,
+       DATE_PART('year', AGE(CURRENT_DATE, n.fecha_nacimiento))::int AS edad,
+       n.fecha_nacimiento,
+       n.genero,
+       n.grupo,
+       n.servicio_id,
+       s.nombre AS servicio_nombre,
+       n.turno,
+       n.responsable,
+       n.telefono_responsable,
+       n.estado,
+       n.creado_en
+     FROM ninos n
+     LEFT JOIN servicios s ON s.id = n.servicio_id
+     WHERE n.id = $1`,
     [id],
   );
   return result.rows[0] ? mapNino(result.rows[0]) : null;
@@ -591,18 +622,22 @@ async function createNino(payload) {
     `INSERT INTO ninos (
        nombre,
        fecha_nacimiento,
+       genero,
        grupo,
+       servicio_id,
        turno,
        responsable,
        telefono_responsable,
        estado
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING
        id,
        nombre,
        DATE_PART('year', AGE(CURRENT_DATE, fecha_nacimiento))::int AS edad,
        fecha_nacimiento,
+       genero,
        grupo,
+       servicio_id,
        turno,
        responsable,
        telefono_responsable,
@@ -611,14 +646,23 @@ async function createNino(payload) {
     [
       payload.nombre,
       payload.fechaNacimiento,
+      payload.genero || null,
       payload.grupo,
-      payload.turno,
+      payload.servicioId,
+      payload.turno || "grupo-a",
       payload.responsable || "",
       payload.telefonoResponsable || "",
       payload.estado || "activo",
     ],
   );
-  return mapNino(result.rows[0]);
+
+  const created = result.rows[0];
+  if (created?.servicio_id) {
+    const servicioResult = await query("SELECT nombre FROM servicios WHERE id = $1", [created.servicio_id]);
+    created.servicio_nombre = servicioResult.rows[0]?.nombre || null;
+  }
+
+  return mapNino(created);
 }
 
 async function updateNino(id, payload) {
@@ -627,18 +671,22 @@ async function updateNino(id, payload) {
      SET
        nombre = $1,
        fecha_nacimiento = $2,
-       grupo = $3,
-       turno = $4,
-       responsable = $5,
-       telefono_responsable = $6,
-       estado = $7
-     WHERE id = $8
+       genero = $3,
+       grupo = $4,
+       servicio_id = $5,
+       turno = COALESCE($6, turno),
+       responsable = $7,
+       telefono_responsable = $8,
+       estado = $9
+     WHERE id = $10
      RETURNING
        id,
        nombre,
        DATE_PART('year', AGE(CURRENT_DATE, fecha_nacimiento))::int AS edad,
        fecha_nacimiento,
+       genero,
        grupo,
+       servicio_id,
        turno,
        responsable,
        telefono_responsable,
@@ -647,19 +695,125 @@ async function updateNino(id, payload) {
     [
       payload.nombre,
       payload.fechaNacimiento,
+      payload.genero || null,
       payload.grupo,
-      payload.turno,
+      payload.servicioId,
+      payload.turno || null,
       payload.responsable || "",
       payload.telefonoResponsable || "",
       payload.estado || "activo",
       id,
     ],
   );
-  return result.rows[0] ? mapNino(result.rows[0]) : null;
+
+  if (!result.rows[0]) {
+    return null;
+  }
+
+  const updated = result.rows[0];
+  if (updated.servicio_id) {
+    const servicioResult = await query("SELECT nombre FROM servicios WHERE id = $1", [updated.servicio_id]);
+    updated.servicio_nombre = servicioResult.rows[0]?.nombre || null;
+  }
+
+  return mapNino(updated);
 }
 
 async function deleteNino(id) {
   const result = await query("DELETE FROM ninos WHERE id = $1", [id]);
+  return result.rowCount > 0;
+}
+
+async function listStaff(filters = {}) {
+  const conditions = [];
+  const params = [];
+  let index = 1;
+
+  if (filters.estado) {
+    conditions.push(`estado = $${index++}`);
+    params.push(filters.estado);
+  }
+
+  if (filters.grupo) {
+    conditions.push(`grupo = $${index++}`);
+    params.push(filters.grupo);
+  }
+
+  if (filters.search) {
+    conditions.push(`(nombre ILIKE $${index} OR email ILIKE $${index} OR telefono ILIKE $${index})`);
+    params.push(`%${filters.search}%`);
+    index += 1;
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const { limit, offset, page } = buildPagination(filters);
+  const countResult = await query(
+    `SELECT COUNT(*)::int AS total FROM staff ${whereClause}`,
+    params,
+  );
+  const total = countResult.rows[0].total;
+
+  const result = await query(
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en
+     FROM staff
+     ${whereClause}
+     ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
+    [...params, limit, offset],
+  );
+
+  return paginate(result.rows.map(mapStaff), page, limit, total);
+}
+
+async function getStaffById(id) {
+  const result = await query(
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en FROM staff WHERE id = $1",
+    [id],
+  );
+  return result.rows[0] ? mapStaff(result.rows[0]) : null;
+}
+
+async function createStaff(payload) {
+  const result = await query(
+    `INSERT INTO staff (nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en`,
+    [
+      payload.nombre,
+      payload.telefono || "",
+      payload.email || null,
+      payload.fechaCumpleanos || null,
+      payload.genero || null,
+      payload.cargo,
+      payload.grupo || null,
+      payload.estado || "activo",
+    ],
+  );
+  return mapStaff(result.rows[0]);
+}
+
+async function updateStaff(id, payload) {
+  const result = await query(
+    `UPDATE staff
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, cargo = $6, grupo = $7, estado = $8
+     WHERE id = $9
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en`,
+    [
+      payload.nombre,
+      payload.telefono || "",
+      payload.email || null,
+      payload.fechaCumpleanos || null,
+      payload.genero || null,
+      payload.cargo,
+      payload.grupo || null,
+      payload.estado || "activo",
+      id,
+    ],
+  );
+  return result.rows[0] ? mapStaff(result.rows[0]) : null;
+}
+
+async function deleteStaff(id) {
+  const result = await query("DELETE FROM staff WHERE id = $1", [id]);
   return result.rowCount > 0;
 }
 
@@ -1057,6 +1211,11 @@ module.exports = {
   createNino,
   updateNino,
   deleteNino,
+  listStaff,
+  getStaffById,
+  createStaff,
+  updateStaff,
+  deleteStaff,
   listAttendances,
   listTeacherAttendances,
   upsertAttendance,

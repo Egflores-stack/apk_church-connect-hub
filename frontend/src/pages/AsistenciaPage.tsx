@@ -42,6 +42,7 @@ export default function AsistenciaPage() {
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savingTeacherId, setSavingTeacherId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const { user } = useAuth();
 
   const specialServiceDates = useMemo(() => {
@@ -298,7 +299,7 @@ export default function AsistenciaPage() {
       <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-4">
         <div className="space-y-2 flex flex-col">
           <Label className="mb-1">Fecha de Servicio</Label>
-          <Popover>
+          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
             <PopoverTrigger asChild>
               <Button
                 variant={"outline"}
@@ -321,6 +322,7 @@ export default function AsistenciaPage() {
                     const mm = String(date.getMonth() + 1).padStart(2, "0");
                     const dd = String(date.getDate()).padStart(2, "0");
                     setFecha(`${yyyy}-${mm}-${dd}`);
+                    setCalendarOpen(false);
                   }
                 }}
                 disabled={(date) => !isServiceDate(date)}

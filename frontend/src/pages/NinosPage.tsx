@@ -9,17 +9,18 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { createNino, deleteNino, getMaestros, getNinos, updateNino } from "@/lib/api";
-import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
+import { createNino, deleteNino, getMaestros, getNinos, getServicios, updateNino } from "@/lib/api";
+import { canAccessAllAulas, getAllowedAula } from "@/lib/aulas";
+import { formatServicioOption } from "@/lib/servicios";
 import { useAuth } from "@/context/AuthContext";
-import type { Estado, Maestro, Nino, Turno } from "@/types";
+import type { Estado, Maestro, Nino, Servicio } from "@/types";
 
 const emptyForm = {
   nombre: "",
   fechaNacimiento: "",
   genero: "M" as string,
-  grupo: "4-6",
-  turno: "manana" as Turno,
+  grupo: "3-6",
+  servicioId: "" as string,
   responsable: "",
   telefonoResponsable: "",
   estado: "activo" as Estado,
@@ -29,22 +30,28 @@ export default function NinosPage() {
   const { user } = useAuth();
   const [ninos, setNinos] = useState<Nino[]>([]);
   const [maestros, setMaestros] = useState<Maestro[]>([]);
+  const [servicios, setServicios] = useState<Servicio[]>([]);
   const [search, setSearch] = useState("");
-  const [filterTurno, setFilterTurno] = useState("todos");
+  const [filterServicio, setFilterServicio] = useState("todos");
   const [filterGrupo, setFilterGrupo] = useState("todos");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingNino, setEditingNino] = useState<Nino | null>(null);
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
-    loadNinos();
+    loadData();
   }, []);
 
-  async function loadNinos() {
+  async function loadData() {
     try {
-      const [ninosData, maestrosData] = await Promise.all([getNinos(), getMaestros()]);
+      const [ninosData, maestrosData, serviciosData] = await Promise.all([
+        getNinos(),
+        getMaestros(),
+        getServicios({ estado: "activo" }),
+      ]);
       setNinos(ninosData);
       setMaestros(maestrosData);
+      setServicios(serviciosData);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudieron cargar los ninos.");
     }
@@ -52,9 +59,12 @@ export default function NinosPage() {
 
   const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
   const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
+  const serviciosActivos = useMemo(
+    () => (Array.isArray(servicios) ? servicios.filter((s) => s.estado === "activo") : []),
+    [servicios],
+  );
   const canSeeAll = canAccessAllAulas(user);
   const allowedAula = getAllowedAula(user, maestrosList);
-  const allowedTurno = getAllowedTurno(user, maestrosList);
 
   useEffect(() => {
     if (!canSeeAll && allowedAula) {
@@ -62,23 +72,16 @@ export default function NinosPage() {
     }
   }, [allowedAula, canSeeAll]);
 
-  useEffect(() => {
-    if (!canSeeAll && allowedTurno) {
-      setFilterTurno(allowedTurno);
-    }
-  }, [allowedTurno, canSeeAll]);
-
   const filtered = useMemo(
     () =>
       ninosList.filter((nino) => {
         const matchSearch = nino.nombre.toLowerCase().includes(search.toLowerCase());
-        const matchTurno = filterTurno === "todos" || nino.turno === filterTurno;
+        const matchServicio = filterServicio === "todos" || String(nino.servicioId) === filterServicio;
         const matchGrupo = filterGrupo === "todos" || nino.grupo === filterGrupo;
         const matchAssignedAula = canSeeAll || nino.grupo === allowedAula;
-        const matchAssignedTurno = canSeeAll || nino.turno === allowedTurno;
-        return matchSearch && matchTurno && matchGrupo && matchAssignedAula && matchAssignedTurno;
+        return matchSearch && matchServicio && matchGrupo && matchAssignedAula;
       }),
-    [allowedAula, allowedTurno, canSeeAll, ninosList, search, filterTurno, filterGrupo],
+    [allowedAula, canSeeAll, ninosList, search, filterServicio, filterGrupo],
   );
 
   const grupos = [...new Set(ninosList.filter((nino) => canSeeAll || nino.grupo === allowedAula).map((nino) => nino.grupo))].sort();
@@ -88,7 +91,7 @@ export default function NinosPage() {
     setForm({
       ...emptyForm,
       grupo: !canSeeAll && allowedAula ? allowedAula : emptyForm.grupo,
-      turno: !canSeeAll && allowedTurno ? allowedTurno : emptyForm.turno,
+      servicioId: serviciosActivos[0] ? String(serviciosActivos[0].id) : "",
     });
     setDialogOpen(true);
   }
@@ -100,7 +103,7 @@ export default function NinosPage() {
       fechaNacimiento: nino.fechaNacimiento,
       genero: nino.genero || "M",
       grupo: nino.grupo,
-      turno: nino.turno,
+      servicioId: nino.servicioId ? String(nino.servicioId) : "",
       responsable: nino.responsable || "",
       telefonoResponsable: nino.telefonoResponsable || "",
       estado: nino.estado,
@@ -109,13 +112,23 @@ export default function NinosPage() {
   }
 
   async function handleSave() {
+    if (!form.servicioId) {
+      toast.error("Selecciona un servicio.");
+      return;
+    }
+
+    const payload = {
+      ...form,
+      servicioId: Number(form.servicioId),
+    };
+
     try {
       if (editingNino) {
-        const updated = await updateNino(editingNino.id, form);
+        const updated = await updateNino(editingNino.id, payload);
         setNinos((current) => (Array.isArray(current) ? current : []).map((item) => (item.id === updated.id ? updated : item)));
         toast.success("Nino actualizado.");
       } else {
-        const created = await createNino(form);
+        const created = await createNino(payload);
         setNinos((current) => [created, ...(Array.isArray(current) ? current : [])]);
         toast.success("Nino registrado.");
       }
@@ -153,20 +166,23 @@ export default function NinosPage() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Buscar nino..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
-        <Select value={filterTurno} onValueChange={setFilterTurno}>
-          <SelectTrigger className="w-[140px]" disabled={!canSeeAll}><SelectValue placeholder="Turno" /></SelectTrigger>
+        <Select value={filterServicio} onValueChange={setFilterServicio}>
+          <SelectTrigger className="w-[180px]"><SelectValue placeholder="Servicio" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="todos">Todos</SelectItem>
-            <SelectItem value="manana">Manana</SelectItem>
-            <SelectItem value="tarde">Tarde</SelectItem>
+            <SelectItem value="todos">Todos los servicios</SelectItem>
+            {serviciosActivos.map((servicio) => (
+              <SelectItem key={servicio.id} value={String(servicio.id)}>
+                {formatServicioOption(servicio)} — {servicio.nombre}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={filterGrupo} onValueChange={setFilterGrupo}>
-          <SelectTrigger className="w-[140px]" disabled={!canSeeAll}><SelectValue placeholder="Grupo" /></SelectTrigger>
+          <SelectTrigger className="w-[140px]" disabled={!canSeeAll}><SelectValue placeholder="Aula" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="todos">Todos</SelectItem>
+            <SelectItem value="todos">Todas</SelectItem>
             {grupos.map((grupo) => (
-              <SelectItem key={grupo} value={grupo}>Grupo {grupo}</SelectItem>
+              <SelectItem key={grupo} value={grupo}>Aula {grupo}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -179,8 +195,8 @@ export default function NinosPage() {
               <tr className="border-b border-border/50 bg-muted/50">
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nombre</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Edad</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Grupo</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Turno</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Aula</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Servicio</th>
                 <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:table-cell">Responsable</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Estado</th>
                 <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Acciones</th>
@@ -198,8 +214,8 @@ export default function NinosPage() {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-sm text-muted-foreground">{nino.edad} anos</td>
-                  <td className="hidden px-4 py-3 text-sm text-muted-foreground md:table-cell">Grupo {nino.grupo}</td>
-                  <td className="hidden px-4 py-3 text-sm capitalize text-muted-foreground md:table-cell">{nino.turno}</td>
+                  <td className="hidden px-4 py-3 text-sm text-muted-foreground md:table-cell">Aula {nino.grupo}</td>
+                  <td className="hidden px-4 py-3 text-sm text-muted-foreground md:table-cell">{nino.servicioNombre || "—"}</td>
                   <td className="hidden px-4 py-3 text-sm text-muted-foreground lg:table-cell">{nino.responsable || "-"}</td>
                   <td className="px-4 py-3"><StatusBadge status={nino.estado} /></td>
                   <td className="px-4 py-3 text-right">
@@ -253,23 +269,26 @@ export default function NinosPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Grupo</Label>
+                <Label>Aula</Label>
                 <Select value={form.grupo} onValueChange={(value) => setForm({ ...form, grupo: value })}>
                   <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="4-6">4-6 anos</SelectItem>
+                    <SelectItem value="3-6">3-6 anos</SelectItem>
                     <SelectItem value="7-9">7-9 anos</SelectItem>
                     <SelectItem value="10-12">10-12 anos</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Turno</Label>
-                <Select value={form.turno} onValueChange={(value) => setForm({ ...form, turno: value as Turno })}>
-                  <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
+                <Label>Servicio</Label>
+                <Select value={form.servicioId} onValueChange={(value) => setForm({ ...form, servicioId: value })}>
+                  <SelectTrigger><SelectValue placeholder="Seleccionar servicio" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="manana">Manana</SelectItem>
-                    <SelectItem value="tarde">Tarde</SelectItem>
+                    {serviciosActivos.map((servicio) => (
+                      <SelectItem key={servicio.id} value={String(servicio.id)}>
+                        {formatServicioOption(servicio)} — {servicio.nombre}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

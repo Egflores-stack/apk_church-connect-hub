@@ -30,7 +30,10 @@ export interface Nino {
   fechaNacimiento: string;
   genero?: string;
   grupo: string;
-  turno: Turno;
+  servicioId?: number | null;
+  servicioNombre?: string | null;
+  /** @deprecated Solo uso interno de asistencia legacy */
+  turno?: Turno;
   responsable?: string;
   telefonoResponsable?: string;
   estado: Estado;
@@ -125,6 +128,7 @@ export interface StaffMember {
   fechaCumpleanos?: string;
   genero?: string;
   cargo: string;
+  grupo?: string;
   estado: Estado;
 }
 

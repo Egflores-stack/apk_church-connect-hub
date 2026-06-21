@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { createStaff, deleteStaff, getStaff, updateStaff } from "@/lib/api";
+import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import type { Estado, StaffMember } from "@/types";
 
 const emptyForm: Omit<StaffMember, "id"> = {
@@ -18,6 +20,7 @@ const emptyForm: Omit<StaffMember, "id"> = {
   fechaCumpleanos: "",
   genero: "M",
   cargo: "Asistente",
+  grupo: "grupo-a",
   estado: "activo",
 };
 
@@ -36,8 +39,7 @@ export default function StaffPage() {
   async function loadStaff() {
     try {
       setLoading(true);
-      // TODO: Implement getStaff API call
-      setStaff([]);
+      setStaff(await getStaff());
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo cargar el staff.");
     } finally {
@@ -72,6 +74,7 @@ export default function StaffPage() {
       fechaCumpleanos: member.fechaCumpleanos || "",
       genero: member.genero || "M",
       cargo: member.cargo,
+      grupo: member.grupo || "grupo-a",
       estado: member.estado,
     });
     setDialogOpen(true);
@@ -79,10 +82,13 @@ export default function StaffPage() {
 
   async function handleSave() {
     try {
-      // TODO: Implement save logic
       if (editingStaff) {
+        const updated = await updateStaff(editingStaff.id, form);
+        setStaff((current) => (Array.isArray(current) ? current : []).map((item) => (item.id === updated.id ? updated : item)));
         toast.success("Staff actualizado.");
       } else {
+        const created = await createStaff(form);
+        setStaff((current) => [created, ...(Array.isArray(current) ? current : [])]);
         toast.success("Staff creado.");
       }
       setDialogOpen(false);
@@ -93,7 +99,7 @@ export default function StaffPage() {
 
   async function handleDelete(id: number) {
     try {
-      // TODO: Implement delete logic
+      await deleteStaff(id);
       setStaff((current) => (Array.isArray(current) ? current : []).filter((s) => s.id !== id));
       toast.success("Staff eliminado.");
     } catch (err) {
@@ -136,6 +142,7 @@ export default function StaffPage() {
                   <th className="px-4 py-3">Nombre</th>
                   <th className="px-4 py-3">Genero</th>
                   <th className="px-4 py-3">Cargo</th>
+                  <th className="px-4 py-3">Grupo</th>
                   <th className="px-4 py-3">Contacto</th>
                   <th className="px-4 py-3">Cumpleanos</th>
                   <th className="px-4 py-3">Estado</th>
@@ -148,6 +155,7 @@ export default function StaffPage() {
                     <td className="px-4 py-3 text-sm font-medium">{member.nombre}</td>
                     <td className="px-4 py-3 text-sm capitalize">{member.genero || "—"}</td>
                     <td className="px-4 py-3 text-sm">{member.cargo}</td>
+                    <td className="px-4 py-3 text-sm">{formatGrupoTrabajo(member.grupo)}</td>
                     <td className="px-4 py-3 text-sm">
                       <div className="space-y-1">
                         {member.email && (
@@ -221,6 +229,17 @@ export default function StaffPage() {
                 value={form.cargo}
                 onChange={(e) => setForm({ ...form, cargo: e.target.value })}
               />
+            </div>
+            <div>
+              <Label>Grupo</Label>
+              <Select value={form.grupo || "grupo-a"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {GRUPO_TRABAJO_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label htmlFor="email">Correo</Label>

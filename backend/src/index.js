@@ -23,6 +23,7 @@ const { logger, isProduction } = require("./middleware/logger");
 const { handleLogin } = require("./routes/auth");
 const { handleGetUsers, handleGetUser, handleCreateUser, handleUpdateUser, handleDeleteUser } = require("./routes/users");
 const { handleList: handleListMaestros, handleGet: handleGetMaestro, handleCreate: handleCreateMaestro, handleUpdate: handleUpdateMaestro, handleDelete: handleDeleteMaestro } = require("./routes/maestros");
+const { handleList: handleListStaff, handleGet: handleGetStaff, handleCreate: handleCreateStaff, handleUpdate: handleUpdateStaff, handleDelete: handleDeleteStaff } = require("./routes/staff");
 const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino } = require("./routes/ninos");
 const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance } = require("./routes/asistencia");
 const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
@@ -222,6 +223,38 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "maestros.manage");
       if (!auth) return;
       await handleDeleteMaestro(req, res, auth);
+      return;
+    }
+
+    // ── Staff ──
+    if (pathname === "/api/staff" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "maestros.manage");
+      if (!auth) return;
+      await handleListStaff(req, res, auth);
+      return;
+    }
+    if (pathname === "/api/staff" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "maestros.manage");
+      if (!auth) return;
+      await handleCreateStaff(req, res, auth);
+      return;
+    }
+    if (pathname.startsWith("/api/staff/") && req.method === "GET") {
+      const auth = await requirePermission(req, res, "maestros.manage");
+      if (!auth) return;
+      await handleGetStaff(req, res, auth);
+      return;
+    }
+    if (pathname.startsWith("/api/staff/") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "maestros.manage");
+      if (!auth) return;
+      await handleUpdateStaff(req, res, auth);
+      return;
+    }
+    if (pathname.startsWith("/api/staff/") && req.method === "DELETE") {
+      const auth = await requirePermission(req, res, "maestros.manage");
+      if (!auth) return;
+      await handleDeleteStaff(req, res, auth);
       return;
     }
 
