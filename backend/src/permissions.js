@@ -28,36 +28,6 @@ const defaultPermissions = {
       "chats.send_message",
       "chats.manage_participants",
     ],
-const defaultPermissions = {
-  admin: {
-    accessLevel: "total",
-    permissions: [
-      "dashboard.view",
-      "attendance.manage",
-      "maestros.manage",
-      "ninos.manage",
-      "reports.view",
-      "reports.export",
-      "settings.manage",
-      "users.manage",
-      "chats.view",
-      "chats.send_message",
-      "chats.manage_participants",
-    ],
-  },
-  supervisor: {
-    accessLevel: "supervision",
-    permissions: [
-      "dashboard.view",
-      "attendance.manage",
-      "maestros.manage",
-      "ninos.manage",
-      "reports.view",
-      "settings.manage",
-      "chats.view",
-      "chats.send_message",
-      "chats.manage_participants",
-    ],
   },
   digitador: {
     accessLevel: "operacion",
