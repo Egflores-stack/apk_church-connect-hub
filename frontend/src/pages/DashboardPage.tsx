@@ -91,7 +91,6 @@ export default function DashboardPage() {
   const [ninos, setNinos] = useState<Nino[]>([]);
   const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -148,7 +147,6 @@ export default function DashboardPage() {
   const ninosList = Array.isArray(ninos) ? ninos : [];
   const maestrosList = Array.isArray(maestros) ? maestros : [];
   const staffList = Array.isArray(staffMembers) ? staffMembers : [];
-  const usersList = Array.isArray(users) ? users : [];
   const notificationsList = Array.isArray(notifications) ? notifications : [];
 
   // Filter and format birthdays list
