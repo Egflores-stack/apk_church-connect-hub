@@ -3,8 +3,25 @@ import type { User } from "@/types";
 const AUTH_USER_KEY = "cch_user";
 const AUTH_TOKEN_KEY = "cch_token";
 
+export function isTokenValid(token: string | null): boolean {
+  if (!token) return false;
+  
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 2) return false;
+    
+    const payload = JSON.parse(atob(parts[0]));
+    if (!payload.exp) return false;
+    
+    // Check if exp timestamp (in milliseconds) is greater than current time
+    return payload.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export function isAuthenticated() {
-  return Boolean(getAuthToken() && getAuthUser());
+  return Boolean(isTokenValid(getAuthToken()) && getAuthUser());
 }
 
 export function setAuthSession(user: User, token: string) {

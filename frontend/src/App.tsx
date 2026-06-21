@@ -1,10 +1,10 @@
-﻿import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { useAuth, AuthProvider } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
 import DashboardPage from "./pages/DashboardPage";
 import IngresoDatosPage from "./pages/IngresoDatosPage";
 import LoginPage from "./pages/LoginPage";
@@ -17,52 +17,26 @@ import UsuariosPage from "./pages/UsuariosPage";
 import StaffPage from "./pages/StaffPage";
 import ChatsPage from "./pages/ChatsPage";
 import NotFound from "./pages/NotFound";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { GuestRoute } from "./components/GuestRoute";
 
 const queryClient = new QueryClient();
-
-function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return null;
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-
-  return <>{children}</>;
-}
-
-function RequireGuest({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return null;
-  }
-
-  if (isAuthenticated) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
-}
 
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<RequireGuest><LoginPage /></RequireGuest>} />
-      <Route path="/" element={<RequireAuth><DashboardPage /></RequireAuth>} />
-      <Route path="/ingreso-datos" element={<RequireAuth><IngresoDatosPage /></RequireAuth>} />
-      <Route path="/maestros" element={<RequireAuth><MaestrosPage /></RequireAuth>} />
-      <Route path="/ninos" element={<RequireAuth><NinosPage /></RequireAuth>} />
-      <Route path="/staff" element={<RequireAuth><StaffPage /></RequireAuth>} />
-      <Route path="/asistencia" element={<RequireAuth><AsistenciaPage /></RequireAuth>} />
-      <Route path="/walkie-talkie" element={<RequireAuth><ChatsPage /></RequireAuth>} />
-      <Route path="/reportes" element={<RequireAuth><ReportesPage /></RequireAuth>} />
-      <Route path="/usuarios" element={<RequireAuth><UsuariosPage /></RequireAuth>} />
-      <Route path="/parametrizacion" element={<RequireAuth><ConfiguracionPage /></RequireAuth>} />
-      <Route path="/configuracion" element={<RequireAuth><ConfiguracionPage /></RequireAuth>} />
+      <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
+      <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/ingreso-datos" element={<ProtectedRoute><IngresoDatosPage /></ProtectedRoute>} />
+      <Route path="/maestros" element={<ProtectedRoute><MaestrosPage /></ProtectedRoute>} />
+      <Route path="/ninos" element={<ProtectedRoute><NinosPage /></ProtectedRoute>} />
+      <Route path="/staff" element={<ProtectedRoute><StaffPage /></ProtectedRoute>} />
+      <Route path="/asistencia" element={<ProtectedRoute><AsistenciaPage /></ProtectedRoute>} />
+      <Route path="/walkie-talkie" element={<ProtectedRoute><ChatsPage /></ProtectedRoute>} />
+      <Route path="/reportes" element={<ProtectedRoute><ReportesPage /></ProtectedRoute>} />
+      <Route path="/usuarios" element={<ProtectedRoute><UsuariosPage /></ProtectedRoute>} />
+      <Route path="/parametrizacion" element={<ProtectedRoute><ConfiguracionPage /></ProtectedRoute>} />
+      <Route path="/configuracion" element={<ProtectedRoute><ConfiguracionPage /></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

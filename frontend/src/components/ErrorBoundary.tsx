@@ -1,5 +1,6 @@
 import { Component, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { clearAuthSession } from "@/lib/auth";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -23,18 +24,39 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     console.error("Frontend runtime error:", error);
   }
 
+  handleGoHome = () => {
+    window.location.assign("/");
+  };
+
+  handleLogout = () => {
+    clearAuthSession();
+    window.location.assign("/login");
+  };
+
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-background px-6">
-          <div className="max-w-md rounded-xl border border-destructive/30 bg-card p-6 text-center shadow-sm">
-            <h1 className="text-2xl font-bold text-foreground">No se pudo cargar la aplicacion</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Ocurrio un error en el frontend. Recarga la pagina y revisa la consola del navegador para ver el detalle.
-            </p>
-            <div className="mt-5 flex justify-center gap-3">
-              <Button type="button" onClick={() => window.location.reload()}>
-                Recargar pagina
+        <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
+          <div className="w-full max-w-md space-y-6 rounded-2xl border border-destructive/20 bg-card p-8 text-center shadow-lg">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+              <span className="text-2xl">⚠️</span>
+            </div>
+            
+            <div className="space-y-2">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                Ups, algo salió mal en esta sección
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Ha ocurrido un error inesperado. Puedes intentar recargar la página, volver al inicio o cerrar sesión si el problema persiste.
+              </p>
+            </div>
+            
+            <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:justify-center">
+              <Button type="button" onClick={this.handleGoHome}>
+                Volver al Inicio
+              </Button>
+              <Button type="button" variant="outline" onClick={this.handleLogout}>
+                Cerrar sesión
               </Button>
             </div>
           </div>
