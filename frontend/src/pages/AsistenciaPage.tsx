@@ -76,8 +76,8 @@ export default function AsistenciaPage() {
       try {
         setLoading(true);
         const [ninosData, maestrosData, serviciosData] = await Promise.all([
-          getNinos(),
-          getMaestros(),
+          getNinos({ estado: "activo" }),
+          getMaestros({ estado: "activo" }),
           getServicios({ estado: "activo" })
         ]);
         setNinos(ninosData);

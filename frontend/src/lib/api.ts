@@ -269,10 +269,13 @@ export async function getRolePermissions() {
   }));
 }
 
-export async function getMaestros(search?: string) {
+export async function getMaestros(filters?: { search?: string; estado?: string }) {
   const params = new URLSearchParams();
-  if (search) {
-    params.set("search", search);
+  if (filters?.search) {
+    params.set("search", filters.search);
+  }
+  if (filters?.estado) {
+    params.set("estado", filters.estado);
   }
 
   return apiFetchPaginatedArray<Maestro>("/api/maestros", params);
@@ -298,10 +301,13 @@ export async function deleteMaestro(id: number) {
   });
 }
 
-export async function getStaff(search?: string) {
+export async function getStaff(filters?: { search?: string; estado?: string }) {
   const params = new URLSearchParams();
-  if (search) {
-    params.set("search", search);
+  if (filters?.search) {
+    params.set("search", filters.search);
+  }
+  if (filters?.estado) {
+    params.set("estado", filters.estado);
   }
 
   return apiFetchPaginatedArray<StaffMember>("/api/staff", params);

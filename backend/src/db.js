@@ -37,6 +37,7 @@ function mapMaestro(row) {
     telefono: row.telefono,
     email: row.email,
     fechaCumpleanos: row.fecha_cumpleanos,
+    genero: row.genero,
     grupo: row.grupo,
     turno: row.turno,
     estado: row.estado,
@@ -385,7 +386,7 @@ async function listMaestros(filters = {}) {
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en
      FROM maestros
      ${whereClause}
      ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
@@ -397,7 +398,7 @@ async function listMaestros(filters = {}) {
 
 async function getMaestroById(id) {
   const result = await query(
-    "SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en FROM maestros WHERE id = $1",
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en FROM maestros WHERE id = $1",
     [id],
   );
   return result.rows[0] ? mapMaestro(result.rows[0]) : null;
@@ -405,14 +406,15 @@ async function getMaestroById(id) {
 
 async function createMaestro(payload) {
   const result = await query(
-    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en`,
+    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
+      payload.genero || null,
       payload.grupo || null,
       payload.turno,
       payload.estado || "activo",
@@ -424,14 +426,15 @@ async function createMaestro(payload) {
 async function updateMaestro(id, payload) {
   const result = await query(
     `UPDATE maestros
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, grupo = $5, turno = $6, estado = $7
-     WHERE id = $8
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en`,
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, turno = $7, estado = $8
+     WHERE id = $9
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
+      payload.genero || null,
       payload.grupo || null,
       payload.turno,
       payload.estado || "activo",

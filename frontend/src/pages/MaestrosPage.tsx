@@ -67,11 +67,12 @@ export default function MaestrosPage() {
 
   function openEdit(maestro: Maestro) {
     setEditingMaestro(maestro);
+    const initialFecha = maestro.fechaCumpleanos ? new Date(maestro.fechaCumpleanos).toISOString().slice(0, 10) : "";
     setForm({
       nombre: maestro.nombre,
       telefono: maestro.telefono,
       email: maestro.email,
-      fechaCumpleanos: maestro.fechaCumpleanos || "",
+      fechaCumpleanos: initialFecha,
       genero: maestro.genero || "M",
       grupo: maestro.grupo || "3-6",
       turno: maestro.turno,
