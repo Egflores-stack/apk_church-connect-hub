@@ -43,6 +43,7 @@ export interface AsistenciaRegistro {
   id: number;
   fecha: string;
   turno: Turno;
+  servicioId: number | null;
   ninoId: number;
   ninoNombre?: string;
   grupo?: string;
@@ -53,12 +54,15 @@ export interface AsistenciaRegistro {
   justificacion?: string;
   registradoPor: string;
   creadoEn: string;
+  cerrada?: boolean;
+  cerradaPor?: string | null;
 }
 
 export interface AsistenciaMaestroRegistro {
   id: number;
   fecha: string;
   turno: Turno;
+  servicioId: number | null;
   maestroId: number;
   maestroNombre: string;
   grupo?: string;
@@ -66,6 +70,8 @@ export interface AsistenciaMaestroRegistro {
   justificacion?: string;
   registradoPor: string;
   creadoEn: string;
+  cerrada?: boolean;
+  cerradaPor?: string | null;
 }
 
 export interface DashboardSummary {

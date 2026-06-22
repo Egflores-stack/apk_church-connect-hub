@@ -246,3 +246,32 @@ WHERE servicio_id IS NULL;
 
 -- Staff: grupo de trabajo (A/B/C/D)
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
+
+-- ── MEJORAS ASISTENCIA ──
+
+-- Agregar columnas de cierre y servicio a asistencias
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
+
+-- Actualizar restriccion unica para incluir servicio_id en lugar de turno
+ALTER TABLE asistencias DROP CONSTRAINT IF EXISTS asistencias_unicas;
+ALTER TABLE asistencias ADD CONSTRAINT asistencias_unicas UNIQUE (fecha, servicio_id, nino_id);
+
+-- Lo mismo para asistencias_maestros
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
+
+ALTER TABLE asistencias_maestros DROP CONSTRAINT IF EXISTS asistencias_maestros_unicas;
+ALTER TABLE asistencias_maestros ADD CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, servicio_id, maestro_id);
+
+-- Migrar datos existentes de turno a servicio_id basandose en el nombre si es posible
+-- Esto es aproximado y depende de que los nombres de los servicios coincidan con los antiguos turnos
+UPDATE asistencias
+SET servicio_id = (SELECT id FROM servicios WHERE nombre ILIKE '%' || asistencias.turno || '%' LIMIT 1)
+WHERE servicio_id IS NULL;
+
+UPDATE asistencias_maestros
+SET servicio_id = (SELECT id FROM servicios WHERE nombre ILIKE '%' || asistencias_maestros.turno || '%' LIMIT 1)
+WHERE servicio_id IS NULL;

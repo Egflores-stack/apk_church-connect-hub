@@ -365,10 +365,13 @@ export async function deleteNino(id: number) {
   });
 }
 
-export async function getAsistencias(fecha: string, turno: string, grupo?: string) {
+export async function getAsistencias(fecha: string, turno: string, filters?: { grupo?: string; servicioId?: number | string }) {
   const params = new URLSearchParams({ fecha, turno });
-  if (grupo) {
-    params.set("grupo", grupo);
+  if (filters?.grupo) {
+    params.set("grupo", filters.grupo);
+  }
+  if (filters?.servicioId) {
+    params.set("servicioId", String(filters.servicioId));
   }
   return asArray<AsistenciaRegistro>(await apiFetch<unknown>(`/api/asistencias?${params.toString()}`));
 }
@@ -376,6 +379,7 @@ export async function getAsistencias(fecha: string, turno: string, grupo?: strin
 export async function saveAsistencia(payload: {
   fecha: string;
   turno: string;
+  servicioId: number;
   ninoId: number;
   maestroId: number | null;
   presente: boolean;
@@ -388,14 +392,18 @@ export async function saveAsistencia(payload: {
   });
 }
 
-export async function getAsistenciasMaestros(fecha: string, turno: string) {
+export async function getAsistenciasMaestros(fecha: string, turno: string, filters?: { servicioId?: number | string }) {
   const params = new URLSearchParams({ fecha, turno });
+  if (filters?.servicioId) {
+    params.set("servicioId", String(filters.servicioId));
+  }
   return asArray<AsistenciaMaestroRegistro>(await apiFetch<unknown>(`/api/asistencias-maestros?${params.toString()}`));
 }
 
 export async function saveAsistenciaMaestro(payload: {
   fecha: string;
   turno: string;
+  servicioId: number;
   maestroId: number;
   presente: boolean;
   registradoPor: string;
@@ -403,6 +411,20 @@ export async function saveAsistenciaMaestro(payload: {
   return apiFetch<AsistenciaMaestroRegistro>("/api/asistencias-maestros", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export async function closeAttendance(fecha: string, servicioId: number) {
+  return apiFetch<{ success: boolean }>("/api/asistencias/close", {
+    method: "POST",
+    body: JSON.stringify({ fecha, servicioId }),
+  });
+}
+
+export async function reopenAttendance(fecha: string, servicioId: number) {
+  return apiFetch<{ success: boolean }>("/api/asistencias/reopen", {
+    method: "POST",
+    body: JSON.stringify({ fecha, servicioId }),
   });
 }
 

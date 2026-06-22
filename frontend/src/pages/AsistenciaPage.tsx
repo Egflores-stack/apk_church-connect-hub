@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon } from "lucide-react";
+import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -14,11 +14,13 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
+  closeAttendance,
   getAsistencias,
   getAsistenciasMaestros,
   getMaestros,
   getNinos,
   getServicios,
+  reopenAttendance,
   saveAsistencia,
   saveAsistenciaMaestro,
 } from "@/lib/api";
@@ -31,6 +33,8 @@ const DEFAULT_GROUP = "3-6";
 export default function AsistenciaPage() {
   const [fecha, setFecha] = useState("");
   const [turno, setTurno] = useState<Turno>("grupo-a");
+  const [servicioId, setServicioId] = useState<string>("");
+  const [isCerrada, setIsCerrada] = useState(false);
   const [grupo, setGrupo] = useState(DEFAULT_GROUP);
   const [maestroId, setMaestroId] = useState<string>("");
   const [attendance, setAttendance] = useState<Record<number, boolean>>({});
@@ -78,7 +82,12 @@ export default function AsistenciaPage() {
         ]);
         setNinos(ninosData);
         setMaestros(maestrosData);
-        setServicios(serviciosData);
+        const activeServicios = serviciosData.filter(s => s.estado === 'activo');
+        setServicios(activeServicios);
+
+        if (activeServicios.length > 0) {
+          setServicioId(String(activeServicios[0].id));
+        }
 
         // Find initial date (closest valid service date)
         const specialDates = serviciosData
@@ -200,39 +209,45 @@ export default function AsistenciaPage() {
 
   useEffect(() => {
     async function loadAttendance() {
+      if (!servicioId) return;
       try {
         const [childRecords, teacherRecords] = await Promise.all([
-          getAsistencias(fecha, turno, grupo),
-          getAsistenciasMaestros(fecha, turno),
+          getAsistencias(fecha, turno, { grupo, servicioId }),
+          getAsistenciasMaestros(fecha, turno, { servicioId }),
         ]);
 
         const nextAttendance: Record<number, boolean> = {};
         const nextTeacherAttendance: Record<number, boolean> = {};
 
+        let cerradaFlag = false;
         for (const record of childRecords) {
           nextAttendance[record.ninoId] = record.presente;
           if (record.maestroId) {
             setMaestroId(String(record.maestroId));
           }
+          if (record.cerrada) cerradaFlag = true;
         }
 
         for (const record of teacherRecords) {
           nextTeacherAttendance[record.maestroId] = record.presente;
+          if (record.cerrada) cerradaFlag = true;
         }
 
         setAttendance(nextAttendance);
         setTeacherAttendance(nextTeacherAttendance);
+        setIsCerrada(cerradaFlag);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo consultar la asistencia.");
       }
     }
 
-    if (grupo && fecha) {
+    if (grupo && fecha && servicioId) {
       loadAttendance();
     }
-  }, [fecha, turno, grupo]);
+  }, [fecha, turno, grupo, servicioId]);
 
   async function marcarAsistenciaNino(ninoId: number, presente: boolean) {
+    if (isCerrada) return;
     const maestroSeleccionado = maestroId ? Number(maestroId) : null;
 
     if (!maestroSeleccionado) {
@@ -247,6 +262,7 @@ export default function AsistenciaPage() {
       await saveAsistencia({
         fecha,
         turno,
+        servicioId: Number(servicioId),
         ninoId,
         maestroId: maestroSeleccionado,
         presente,
@@ -262,6 +278,7 @@ export default function AsistenciaPage() {
   }
 
   async function marcarAsistenciaMaestro(maestroIdValue: number, presente: boolean) {
+    if (isCerrada) return;
     setTeacherAttendance((current) => ({ ...current, [maestroIdValue]: presente }));
     setSavingTeacherId(maestroIdValue);
 
@@ -269,6 +286,7 @@ export default function AsistenciaPage() {
       await saveAsistenciaMaestro({
         fecha,
         turno,
+        servicioId: Number(servicioId),
         maestroId: maestroIdValue,
         presente,
         registradoPor: user?.email ?? "admin@iglesia.com",
@@ -281,8 +299,31 @@ export default function AsistenciaPage() {
     }
   }
 
+  const handleCloseAttendance = async () => {
+    if (!window.confirm("¿Estás seguro de cerrar la asistencia? No podrás modificar los registros después.")) return;
+    try {
+      await closeAttendance(fecha, Number(servicioId));
+      setIsCerrada(true);
+      toast.success("Asistencia cerrada correctamente.");
+    } catch (error) {
+      toast.error("No se pudo cerrar la asistencia.");
+    }
+  };
+
+  const handleReopenAttendance = async () => {
+    try {
+      await reopenAttendance(fecha, Number(servicioId));
+      setIsCerrada(false);
+      toast.success("Asistencia reabierta correctamente.");
+    } catch (error) {
+      toast.error("No se pudo reabrir la asistencia.");
+    }
+  };
+
   const presentesNinos = Object.entries(attendance).filter(([, presente]) => presente).length;
   const presentesMaestros = Object.entries(teacherAttendance).filter(([, presente]) => presente).length;
+
+  const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
 
   return (
     <AppLayout>
@@ -290,15 +331,39 @@ export default function AsistenciaPage() {
         title="Asistencia por Aula y Grupo"
         description="El maestro marca ninos por nombre en su aula y el supervisor marca los maestros presentes del grupo"
         actions={
-          <Button disabled className="gap-2">
-            <Users className="h-4 w-4" /> Actualizacion inmediata
-          </Button>
+          <div className="flex gap-2">
+            {isCerrada ? (
+              isAdminOrSupervisor && (
+                <Button variant="outline" className="gap-2" onClick={handleReopenAttendance}>
+                  <Unlock className="h-4 w-4" /> Reabrir Asistencia
+                </Button>
+              )
+            ) : (
+              <Button variant="destructive" className="gap-2" onClick={handleCloseAttendance}>
+                <Lock className="h-4 w-4" /> Cerrar Asistencia
+              </Button>
+            )}
+            <Button disabled className="gap-2">
+              <Users className="h-4 w-4" /> Actualizacion inmediata
+            </Button>
+          </div>
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-5">
+        <div className="space-y-2">
+          <Label>Servicio</Label>
+          <Select value={servicioId} onValueChange={setServicioId}>
+            <SelectTrigger><SelectValue placeholder="Seleccionar servicio" /></SelectTrigger>
+            <SelectContent>
+              {servicios.map((s) => (
+                <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <div className="space-y-2 flex flex-col">
-          <Label className="mb-1">Fecha de Servicio</Label>
+          <Label className="mb-1">Fecha</Label>
           <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
             <PopoverTrigger asChild>
               <Button
@@ -409,7 +474,7 @@ export default function AsistenciaPage() {
                   <label key={nino.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
                     <Checkbox
                       checked={presente}
-                      disabled={!maestroId || isSaving}
+                      disabled={!maestroId || isSaving || isCerrada}
                       onCheckedChange={(checked) => marcarAsistenciaNino(nino.id, Boolean(checked))}
                     />
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -467,7 +532,7 @@ export default function AsistenciaPage() {
                   <label key={maestro.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
                     <Checkbox
                       checked={presente}
-                      disabled={isSaving}
+                      disabled={isSaving || isCerrada}
                       onCheckedChange={(checked) => marcarAsistenciaMaestro(maestro.id, Boolean(checked))}
                     />
                     <div className="min-w-0 flex-1">

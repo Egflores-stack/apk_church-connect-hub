@@ -1,4 +1,4 @@
-type EventCallback = (data: any) => void;
+type EventCallback = (data: Record<string, unknown>) => void;
 
 class WalkieTalkieWebSocketClient {
   private ws: WebSocket | null = null;
@@ -110,9 +110,9 @@ class WalkieTalkieWebSocketClient {
     }
   }
 
-  private emit(event: string, data?: any): void {
+  private emit(event: string, data?: Record<string, unknown>): void {
     const callbacks = this.listeners.get(event) ?? [];
-    callbacks.forEach((callback) => callback(data));
+    callbacks.forEach((callback) => callback(data || {}));
   }
 
   disconnect(): void {
