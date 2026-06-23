@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, Phone, Mail } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createStaff, deleteStaff, getStaff, updateStaff } from "@/lib/api";
 import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
+import { useAuth } from "@/context/AuthContext";
 import type { Estado, StaffMember } from "@/types";
 
 const emptyForm: Omit<StaffMember, "id"> = {
@@ -25,12 +26,17 @@ const emptyForm: Omit<StaffMember, "id"> = {
 };
 
 export default function StaffPage() {
+  const { user } = useAuth();
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [viewingStaff, setViewingStaff] = useState<StaffMember | null>(null);
   const [form, setForm] = useState<Omit<StaffMember, "id">>(emptyForm);
+
+  const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
   useEffect(() => {
     loadStaff();
@@ -79,6 +85,11 @@ export default function StaffPage() {
       estado: member.estado,
     });
     setDialogOpen(true);
+  }
+
+  function openView(member: StaffMember) {
+    setViewingStaff(member);
+    setViewDialogOpen(true);
   }
 
   async function handleSave() {
@@ -179,12 +190,19 @@ export default function StaffPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => openEdit(member)}>
-                          <Pencil className="h-3.5 w-3.5" />
+                        <Button size="sm" variant="outline" onClick={() => openView(member)} title="Ver detalles">
+                          <Eye className="h-3.5 w-3.5" />
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleDelete(member.id)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {canEdit && (
+                          <>
+                            <Button size="sm" variant="outline" onClick={() => openEdit(member)}>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => handleDelete(member.id)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -198,6 +216,59 @@ export default function StaffPage() {
           </p>
         )}
       </div>
+
+      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">Detalles del Staff</DialogTitle>
+          </DialogHeader>
+          {viewingStaff && (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Nombre</Label>
+                  <p className="text-sm font-medium">{viewingStaff.nombre}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Estado</Label>
+                  <div><StatusBadge status={viewingStaff.estado} /></div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Cargo</Label>
+                  <p className="text-sm">{viewingStaff.cargo}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Grupo</Label>
+                  <p className="text-sm">{formatGrupoTrabajo(viewingStaff.grupo)}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Teléfono</Label>
+                  <p className="text-sm">{viewingStaff.telefono || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Email</Label>
+                  <p className="text-sm">{viewingStaff.email || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Género</Label>
+                  <p className="text-sm">{viewingStaff.genero === "F" ? "Femenino" : "Masculino"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Cumpleaños</Label>
+                  <p className="text-sm">{viewingStaff.fechaCumpleanos ? new Date(viewingStaff.fechaCumpleanos).toLocaleDateString() : "—"}</p>
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-xs text-muted-foreground">Fecha de registro</Label>
+                  <p className="text-sm">{viewingStaff.creadoEn ? new Date(viewingStaff.creadoEn).toLocaleString() : "—"}</p>
+                </div>
+              </div>
+              <Button onClick={() => setViewDialogOpen(false)} className="w-full">
+                Cerrar
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
