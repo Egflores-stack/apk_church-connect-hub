@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, Phone, Mail } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createMaestro, deleteMaestro, getMaestros, updateMaestro } from "@/lib/api";
 import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
+import { useAuth } from "@/context/AuthContext";
 import type { Estado, Maestro, Turno } from "@/types";
 
 const emptyForm: Omit<Maestro, "id"> = {
@@ -25,12 +26,17 @@ const emptyForm: Omit<Maestro, "id"> = {
 };
 
 export default function MaestrosPage() {
+  const { user } = useAuth();
   const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [editingMaestro, setEditingMaestro] = useState<Maestro | null>(null);
+  const [viewingMaestro, setViewingMaestro] = useState<Maestro | null>(null);
   const [form, setForm] = useState<Omit<Maestro, "id">>(emptyForm);
+
+  const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
   useEffect(() => {
     loadMaestros();
@@ -54,7 +60,7 @@ export default function MaestrosPage() {
       maestrosList.filter(
         (maestro) =>
           maestro.nombre.toLowerCase().includes(search.toLowerCase()) ||
-          maestro.email.toLowerCase().includes(search.toLowerCase()),
+          (maestro.email?.toLowerCase() || "").includes(search.toLowerCase()),
       ),
     [maestrosList, search],
   );
@@ -70,8 +76,8 @@ export default function MaestrosPage() {
     const initialFecha = maestro.fechaCumpleanos ? new Date(maestro.fechaCumpleanos).toISOString().slice(0, 10) : "";
     setForm({
       nombre: maestro.nombre,
-      telefono: maestro.telefono,
-      email: maestro.email,
+      telefono: maestro.telefono || "",
+      email: maestro.email || "",
       fechaCumpleanos: initialFecha,
       genero: maestro.genero || "M",
       grupo: maestro.grupo || "3-6",
@@ -79,6 +85,11 @@ export default function MaestrosPage() {
       estado: maestro.estado,
     });
     setDialogOpen(true);
+  }
+
+  function openView(maestro: Maestro) {
+    setViewingMaestro(maestro);
+    setViewDialogOpen(true);
   }
 
   async function handleSave() {
@@ -165,12 +176,19 @@ export default function MaestrosPage() {
                     <td className="px-4 py-3"><StatusBadge status={maestro.estado} /></td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => openEdit(maestro)}>
-                          <Pencil className="h-3.5 w-3.5" />
+                        <Button size="sm" variant="outline" onClick={() => openView(maestro)} title="Ver detalles">
+                          <Eye className="h-3.5 w-3.5" />
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleDelete(maestro.id)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {canEdit && (
+                          <>
+                            <Button size="sm" variant="outline" onClick={() => openEdit(maestro)}>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => handleDelete(maestro.id)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -182,6 +200,59 @@ export default function MaestrosPage() {
           <p className="py-16 text-center text-muted-foreground">No se encontraron maestros</p>
         )}
       </div>
+
+      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">Detalles del Maestro</DialogTitle>
+          </DialogHeader>
+          {viewingMaestro && (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Nombre</Label>
+                  <p className="text-sm font-medium">{viewingMaestro.nombre}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Estado</Label>
+                  <div><StatusBadge status={viewingMaestro.estado} /></div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Teléfono</Label>
+                  <p className="text-sm">{viewingMaestro.telefono || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Email</Label>
+                  <p className="text-sm">{viewingMaestro.email || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Género</Label>
+                  <p className="text-sm">{viewingMaestro.genero === "F" ? "Femenino" : "Masculino"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Cumpleaños</Label>
+                  <p className="text-sm">{viewingMaestro.fechaCumpleanos ? new Date(viewingMaestro.fechaCumpleanos).toLocaleDateString() : "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Aula</Label>
+                  <p className="text-sm">{viewingMaestro.grupo || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Grupo</Label>
+                  <p className="text-sm">{formatGrupoTrabajo(viewingMaestro.turno)}</p>
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-xs text-muted-foreground">Fecha de registro</Label>
+                  <p className="text-sm">{viewingMaestro.creadoEn ? new Date(viewingMaestro.creadoEn).toLocaleString() : "—"}</p>
+                </div>
+              </div>
+              <Button onClick={() => setViewDialogOpen(false)} className="w-full">
+                Cerrar
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">

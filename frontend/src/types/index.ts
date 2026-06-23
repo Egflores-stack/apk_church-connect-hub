@@ -21,6 +21,7 @@ export interface Maestro {
   grupo?: string;
   turno: Turno;
   estado: Estado;
+  creadoEn?: string;
 }
 
 export interface Nino {
@@ -37,6 +38,7 @@ export interface Nino {
   responsable?: string;
   telefonoResponsable?: string;
   estado: Estado;
+  creadoEn?: string;
 }
 
 export interface AsistenciaRegistro {
@@ -136,6 +138,7 @@ export interface StaffMember {
   cargo: string;
   grupo?: string;
   estado: Estado;
+  creadoEn?: string;
 }
 
 export interface StaffReportRow {

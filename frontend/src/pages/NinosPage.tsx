@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, User } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, User, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -35,8 +35,12 @@ export default function NinosPage() {
   const [filterServicio, setFilterServicio] = useState("todos");
   const [filterGrupo, setFilterGrupo] = useState("todos");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [editingNino, setEditingNino] = useState<Nino | null>(null);
+  const [viewingNino, setViewingNino] = useState<Nino | null>(null);
   const [form, setForm] = useState(emptyForm);
+
+  const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
   useEffect(() => {
     loadData();
@@ -98,9 +102,10 @@ export default function NinosPage() {
 
   function openEdit(nino: Nino) {
     setEditingNino(nino);
+    const initialFecha = nino.fechaNacimiento ? new Date(nino.fechaNacimiento).toISOString().slice(0, 10) : "";
     setForm({
       nombre: nino.nombre,
-      fechaNacimiento: nino.fechaNacimiento,
+      fechaNacimiento: initialFecha,
       genero: nino.genero || "M",
       grupo: nino.grupo,
       servicioId: nino.servicioId ? String(nino.servicioId) : "",
@@ -109,6 +114,11 @@ export default function NinosPage() {
       estado: nino.estado,
     });
     setDialogOpen(true);
+  }
+
+  function openView(nino: Nino) {
+    setViewingNino(nino);
+    setViewDialogOpen(true);
   }
 
   async function handleSave() {
@@ -220,12 +230,19 @@ export default function NinosPage() {
                   <td className="px-4 py-3"><StatusBadge status={nino.estado} /></td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(nino)}>
-                        <Pencil className="h-3.5 w-3.5" />
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openView(nino)} title="Ver detalles">
+                        <Eye className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(nino.id)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {canEdit && (
+                        <>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(nino)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(nino.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -240,6 +257,63 @@ export default function NinosPage() {
           </div>
         )}
       </div>
+
+      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">Detalles del Niño</DialogTitle>
+          </DialogHeader>
+          {viewingNino && (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Nombre</Label>
+                  <p className="text-sm font-medium">{viewingNino.nombre}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Estado</Label>
+                  <div><StatusBadge status={viewingNino.estado} /></div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Edad</Label>
+                  <p className="text-sm">{viewingNino.edad} años</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Fecha Nacimiento</Label>
+                  <p className="text-sm">{viewingNino.fechaNacimiento ? new Date(viewingNino.fechaNacimiento).toLocaleDateString() : "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Género</Label>
+                  <p className="text-sm">{viewingNino.genero === "F" ? "Mujer" : "Varón"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Aula</Label>
+                  <p className="text-sm">Aula {viewingNino.grupo}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Servicio</Label>
+                  <p className="text-sm">{viewingNino.servicioNombre || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Responsable</Label>
+                  <p className="text-sm">{viewingNino.responsable || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Teléfono Resp.</Label>
+                  <p className="text-sm">{viewingNino.telefonoResponsable || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Fecha de registro</Label>
+                  <p className="text-sm">{viewingNino.creadoEn ? new Date(viewingNino.creadoEn).toLocaleString() : "—"}</p>
+                </div>
+              </div>
+              <Button onClick={() => setViewDialogOpen(false)} className="w-full">
+                Cerrar
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
