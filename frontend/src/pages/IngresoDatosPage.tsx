@@ -57,7 +57,7 @@ const ninoFormBase = {
 };
 
 function canIngresoNinos(role?: string) {
-  return role === "admin" || role === "digitador" || role === "maestro";
+  return role === "admin" || role === "digitador";
 }
 
 function canIngresoMaestrosStaff(role?: string) {
@@ -212,10 +212,10 @@ export default function IngresoDatosPage() {
       </div>
 
       <Tabs defaultValue={defaultTab} className="space-y-6">
-        <TabsList className="grid w-full max-w-xl grid-cols-3">
-          {allowMaestrosStaff && <TabsTrigger value="maestros">Maestros</TabsTrigger>}
-          {allowMaestrosStaff && <TabsTrigger value="staff">Staff</TabsTrigger>}
-          {allowNinos && <TabsTrigger value="ninos">Ninos</TabsTrigger>}
+        <TabsList className="flex w-full max-w-xl overflow-x-auto bg-muted p-1">
+          {allowMaestrosStaff && <TabsTrigger value="maestros" className="flex-1">Maestros</TabsTrigger>}
+          {allowMaestrosStaff && <TabsTrigger value="staff" className="flex-1">Staff</TabsTrigger>}
+          {allowNinos && <TabsTrigger value="ninos" className="flex-1">Ninos</TabsTrigger>}
         </TabsList>
 
         {allowMaestrosStaff && (

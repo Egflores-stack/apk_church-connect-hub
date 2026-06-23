@@ -25,7 +25,7 @@ const { handleGetUsers, handleGetUser, handleCreateUser, handleUpdateUser, handl
 const { handleList: handleListMaestros, handleGet: handleGetMaestro, handleCreate: handleCreateMaestro, handleUpdate: handleUpdateMaestro, handleDelete: handleDeleteMaestro } = require("./routes/maestros");
 const { handleList: handleListStaff, handleGet: handleGetStaff, handleCreate: handleCreateStaff, handleUpdate: handleUpdateStaff, handleDelete: handleDeleteStaff } = require("./routes/staff");
 const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino } = require("./routes/ninos");
-const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance } = require("./routes/asistencia");
+const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance, handleCloseAttendance, handleReopenAttendance } = require("./routes/asistencia");
 const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
 const { handleList: handleListServicios, handleCreate: handleCreateServicio, handleUpdate: handleUpdateServicio } = require("./routes/servicios");
 
@@ -301,6 +301,20 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "attendance.manage");
       if (!auth) return;
       await handleSaveAttendance(req, res, auth);
+      return;
+    }
+
+    if (pathname === "/api/asistencias/close" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "attendance.manage");
+      if (!auth) return;
+      await handleCloseAttendance(req, res, auth);
+      return;
+    }
+
+    if (pathname === "/api/asistencias/reopen" && req.method === "POST") {
+      const auth = await requireAnyPermission(req, res, ["admin", "supervisor"]);
+      if (!auth) return;
+      await handleReopenAttendance(req, res, auth);
       return;
     }
 

@@ -386,8 +386,26 @@ async function checkClassroomTransitions() {
         }
 
         if (newClass) {
-          const title = `Cambio de aula: ${nino.nombre}`;
-          const message = `El niño(a) ${nino.nombre} cumplió ${newAge} años hoy y debe cambiar del aula ${oldClass} al aula ${newClass}.`;
+          const isGraduated = newAge >= 13;
+
+          if (isGraduated) {
+            // Mark as graduated (inactive with note)
+            await query(
+              "UPDATE ninos SET estado = 'inactivo', grupo = $1 WHERE id = $2",
+              [newClass, nino.id]
+            );
+          } else {
+            // Update classroom
+            await query(
+              "UPDATE ninos SET grupo = $1 WHERE id = $2",
+              [newClass, nino.id]
+            );
+          }
+
+          const title = isGraduated ? `Egreso del ministerio: ${nino.nombre}` : `Cambio de aula: ${nino.nombre}`;
+          const message = isGraduated
+            ? `El niño(a) ${nino.nombre} cumplió ${newAge} años hoy y ha egresado del ministerio.`
+            : `El niño(a) ${nino.nombre} cumplió ${newAge} años hoy y fue movido automáticamente del aula ${oldClass} al aula ${newClass}.`;
           
           await query(
             `INSERT INTO app_notifications (
@@ -414,15 +432,36 @@ async function checkClassroomTransitions() {
                 nombre: nino.nombre,
                 oldClass,
                 newClass,
-                newAge
+                newAge,
+                graduated: isGraduated
               })
             ]
           );
 
           if (settings.wasenderEnabled && settings.coordinatorPhone) {
-            const { notifyClassroomChange } = require("./wasender");
-            await notifyClassroomChange(nino, oldClass, newClass, settings.coordinatorPhone);
+            try {
+              const { notifyClassroomChange } = require("./wasender");
+              await notifyClassroomChange(nino, oldClass, newClass, settings.coordinatorPhone);
+
+              // Also notify teachers if possible (requires fetching their phones)
+              const teachersResult = await query(
+                "SELECT nombre, telefono FROM maestros WHERE grupo IN ($1, $2) AND estado = 'activo'",
+                [oldClass, newClass]
+              );
+              const { wasender } = require("./wasender"); // Assuming wasender.js exports a low level send function
+              if (wasender) {
+                for (const teacher of teachersResult.rows) {
+                  if (teacher.telefono) {
+                    await wasender.sendMessage(teacher.telefono, message);
+                  }
+                }
+              }
+            } catch (notifyErr) {
+              console.error("[reminders] WhatsApp notification failed:", notifyErr.message);
+            }
           }
+
+          console.log(`[reminders] Child ${nino.nombre} (ID: ${nino.id}) moved from ${oldClass} to ${newClass} due to age ${newAge}.`);
         }
       }
     }

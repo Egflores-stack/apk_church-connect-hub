@@ -67,11 +67,12 @@ export default function StaffPage() {
 
   function openEdit(member: StaffMember) {
     setEditingStaff(member);
+    const initialFecha = member.fechaCumpleanos ? new Date(member.fechaCumpleanos).toISOString().slice(0, 10) : "";
     setForm({
       nombre: member.nombre,
       telefono: member.telefono || "",
       email: member.email || "",
-      fechaCumpleanos: member.fechaCumpleanos || "",
+      fechaCumpleanos: initialFecha,
       genero: member.genero || "M",
       cargo: member.cargo,
       grupo: member.grupo || "grupo-a",
