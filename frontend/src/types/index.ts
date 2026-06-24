@@ -19,6 +19,7 @@ export interface Maestro {
   fechaCumpleanos: string;
   genero?: string;
   grupo?: string;
+  grupoTrabajo?: Turno;
   turno: Turno;
   estado: Estado;
   creadoEn?: string;
@@ -31,6 +32,7 @@ export interface Nino {
   fechaNacimiento: string;
   genero?: string;
   grupo: string;
+  grupo_trabajo?: Turno;
   servicioId?: number | null;
   servicioNombre?: string | null;
   /** @deprecated Solo uso interno de asistencia legacy */

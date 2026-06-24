@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS maestros (
   fecha_cumpleanos DATE,
   genero VARCHAR(20),
   grupo VARCHAR(20),
+  grupo_trabajo VARCHAR(20),
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
   creado_en TIMESTAMP NOT NULL DEFAULT NOW()
@@ -37,12 +38,16 @@ ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
 ALTER TABLE maestros
 ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
 
+ALTER TABLE maestros
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
 CREATE TABLE IF NOT EXISTS ninos (
   id SERIAL PRIMARY KEY,
   nombre VARCHAR(150) NOT NULL,
   fecha_nacimiento DATE NOT NULL,
   genero VARCHAR(20),
   grupo VARCHAR(20) NOT NULL,
+  grupo_trabajo VARCHAR(20),
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   responsable VARCHAR(150),
   telefono_responsable VARCHAR(30),
@@ -53,10 +58,14 @@ CREATE TABLE IF NOT EXISTS ninos (
 ALTER TABLE ninos
 ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
 
+ALTER TABLE ninos
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
 CREATE TABLE IF NOT EXISTS asistencias (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
+  grupo_trabajo VARCHAR(20),
   nino_id INTEGER NOT NULL REFERENCES ninos(id) ON DELETE CASCADE,
   maestro_id INTEGER REFERENCES maestros(id) ON DELETE SET NULL,
   presente BOOLEAN NOT NULL DEFAULT FALSE,
@@ -69,16 +78,23 @@ CREATE TABLE IF NOT EXISTS asistencias (
 ALTER TABLE asistencias
 ADD COLUMN IF NOT EXISTS justificacion VARCHAR(200);
 
+ALTER TABLE asistencias
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
 CREATE TABLE IF NOT EXISTS asistencias_maestros (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
+  grupo_trabajo VARCHAR(20),
   maestro_id INTEGER NOT NULL REFERENCES maestros(id) ON DELETE CASCADE,
   presente BOOLEAN NOT NULL DEFAULT FALSE,
   registrado_por VARCHAR(150) NOT NULL,
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, turno, maestro_id)
 );
+
+ALTER TABLE asistencias_maestros
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
 
 ALTER TABLE asistencias_maestros
 ADD COLUMN IF NOT EXISTS justificacion VARCHAR(200);
@@ -249,6 +265,17 @@ WHERE servicio_id IS NULL;
 
 -- Staff: grupo de trabajo (A/B/C/D)
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
+
+-- Migración a grupo_trabajo
+ALTER TABLE maestros ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+ALTER TABLE ninos ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
+UPDATE maestros SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
+UPDATE ninos SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
+UPDATE asistencias SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
+UPDATE asistencias_maestros SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
 
 -- ── MEJORAS ASISTENCIA ──
 

@@ -361,7 +361,7 @@ async function checkClassroomTransitions() {
     if (!settings.appEnabled) return;
 
     const result = await query(
-      `SELECT id, nombre, fecha_nacimiento, grupo, turno, responsable, telefono_responsable
+      `SELECT id, nombre, fecha_nacimiento, grupo, grupo_trabajo, turno, responsable, telefono_responsable
        FROM ninos
        WHERE estado = 'activo'`
     );

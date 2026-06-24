@@ -32,7 +32,7 @@ const DEFAULT_GROUP = "3-6";
 
 export default function AsistenciaPage() {
   const [fecha, setFecha] = useState("");
-  const [turno, setTurno] = useState<Turno>("grupo-a");
+  const [grupoTrabajo, setGrupoTrabajo] = useState<Turno>("grupo-a");
   const [servicioId, setServicioId] = useState<string>("");
   const [isCerrada, setIsCerrada] = useState(false);
   const [grupo, setGrupo] = useState(DEFAULT_GROUP);
@@ -136,17 +136,13 @@ export default function AsistenciaPage() {
   const allowedAula = getAllowedAula(user, maestrosList);
   const allowedTurno = getAllowedTurno(user, maestrosList);
 
-  const gruposDisponibles = useMemo(
-    () =>
-      [...new Set(ninosList.filter((nino) => nino.turno === turno && (canSeeAll || nino.grupo === allowedAula)).map((nino) => nino.grupo))].sort(),
-    [allowedAula, canSeeAll, ninosList, turno],
-  );
+  const aulasStandard = ["3-6", "7-9", "10-12"];
 
   useEffect(() => {
-    if (!canSeeAll && allowedTurno && turno !== allowedTurno) {
-      setTurno(allowedTurno);
+    if (!canSeeAll && allowedTurno && grupoTrabajo !== allowedTurno) {
+      setGrupoTrabajo(allowedTurno);
     }
-  }, [allowedTurno, canSeeAll, turno]);
+  }, [allowedTurno, canSeeAll, grupoTrabajo]);
 
   useEffect(() => {
     if (!canSeeAll && allowedAula && grupo !== allowedAula) {
@@ -154,22 +150,16 @@ export default function AsistenciaPage() {
     }
   }, [allowedAula, canSeeAll, grupo]);
 
-  useEffect(() => {
-    if (!gruposDisponibles.includes(grupo) && gruposDisponibles.length > 0) {
-      setGrupo(gruposDisponibles[0]);
-    }
-  }, [grupo, gruposDisponibles]);
-
   const ninosDelAula = useMemo(
     () =>
       ninosList.filter(
         (nino) =>
-          nino.turno === turno &&
+          (nino.grupoTrabajo === grupoTrabajo || nino.turno === grupoTrabajo) &&
           nino.grupo === grupo &&
           nino.estado === "activo" &&
           (canSeeAll || nino.grupo === allowedAula),
       ),
-    [allowedAula, canSeeAll, ninosList, turno, grupo],
+    [allowedAula, canSeeAll, ninosList, grupoTrabajo, grupo],
   );
 
   const ninosFiltrados = useMemo(() => {
@@ -181,20 +171,19 @@ export default function AsistenciaPage() {
     return ninosDelAula.filter((nino) => nino.nombre.toLowerCase().includes(normalizedSearch));
   }, [ninosDelAula, search]);
 
-  const maestrosActivosTurno = useMemo(
+  const maestrosFiltradosPorGrupoYAula = useMemo(
     () =>
       maestrosList.filter(
         (maestro) =>
-          maestro.turno === turno &&
+          (maestro.grupoTrabajo === grupoTrabajo || maestro.turno === grupoTrabajo) &&
+          (maestro.grupo || "") === grupo &&
           maestro.estado === "activo" &&
           (canSeeAll || (maestro.grupo || "") === allowedAula),
       ),
-    [allowedAula, canSeeAll, maestrosList, turno],
+    [allowedAula, canSeeAll, maestrosList, grupoTrabajo, grupo],
   );
 
-  const maestrosDelAula = useMemo(() => {
-    return maestrosActivosTurno.filter((maestro) => (maestro.grupo || "") === grupo);
-  }, [maestrosActivosTurno, grupo]);
+  const maestrosDelAula = maestrosFiltradosPorGrupoYAula;
 
   useEffect(() => {
     if (maestrosDelAula.length === 1) {
@@ -212,8 +201,8 @@ export default function AsistenciaPage() {
       if (!servicioId) return;
       try {
         const [childRecords, teacherRecords] = await Promise.all([
-          getAsistencias(fecha, turno, { grupo, servicioId }),
-          getAsistenciasMaestros(fecha, turno, { servicioId }),
+          getAsistencias(fecha, grupoTrabajo, { grupo, servicioId }),
+          getAsistenciasMaestros(fecha, grupoTrabajo, { servicioId }),
         ]);
 
         const nextAttendance: Record<number, boolean> = {};
@@ -261,7 +250,7 @@ export default function AsistenciaPage() {
     try {
       await saveAsistencia({
         fecha,
-        turno,
+        turno: grupoTrabajo,
         servicioId: Number(servicioId),
         ninoId,
         maestroId: maestroSeleccionado,
@@ -285,7 +274,7 @@ export default function AsistenciaPage() {
     try {
       await saveAsistenciaMaestro({
         fecha,
-        turno,
+        turno: grupoTrabajo,
         servicioId: Number(servicioId),
         maestroId: maestroIdValue,
         presente,
@@ -398,7 +387,7 @@ export default function AsistenciaPage() {
         </div>
         <div className="space-y-2">
           <Label>Grupo</Label>
-          <Select value={turno} onValueChange={(value) => setTurno(value as Turno)}>
+          <Select value={grupoTrabajo} onValueChange={(value) => setGrupoTrabajo(value as Turno)}>
             <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="grupo-a">Grupo A</SelectItem>
@@ -413,7 +402,7 @@ export default function AsistenciaPage() {
           <Select value={grupo} onValueChange={setGrupo}>
             <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
             <SelectContent>
-              {gruposDisponibles.map((item) => (
+              {aulasStandard.map((item) => (
                 <SelectItem key={item} value={item}>{item} años</SelectItem>
               ))}
             </SelectContent>
@@ -444,7 +433,7 @@ export default function AsistenciaPage() {
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-primary" />
           <span className="text-sm text-muted-foreground">
-            Maestros presentes en grupo: <strong className="text-foreground">{presentesMaestros}/{maestrosActivosTurno.length}</strong>
+            Maestros presentes en grupo: <strong className="text-foreground">{presentesMaestros}/{maestrosFiltradosPorGrupoYAula.length}</strong>
           </span>
         </div>
         <div className="text-sm text-muted-foreground">Cada check se guarda al momento en backend.</div>
@@ -512,11 +501,11 @@ export default function AsistenciaPage() {
 
         <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in">
           <div className="border-b border-border/50 bg-muted/30 px-5 py-4">
-            <h3 className="text-sm font-semibold text-foreground">Maestros del Grupo</h3>
+            <h3 className="text-sm font-semibold text-foreground">Maestros del Grupo {grupoTrabajo === 'grupo-a' ? 'A' : grupoTrabajo === 'grupo-b' ? 'B' : grupoTrabajo === 'grupo-c' ? 'C' : grupoTrabajo === 'grupo-d' ? 'D' : grupoTrabajo} - Aula {grupo}</h3>
           </div>
-          {maestrosActivosTurno.length > 0 ? (
+          {maestrosFiltradosPorGrupoYAula.length > 0 ? (
             <div className="divide-y divide-border/30">
-              {maestrosActivosTurno.map((maestro) => {
+              {maestrosFiltradosPorGrupoYAula.map((maestro) => {
                 const presente = teacherAttendance[maestro.id] || false;
                 const isSaving = savingTeacherId === maestro.id;
 
