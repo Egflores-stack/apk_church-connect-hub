@@ -219,6 +219,16 @@ export default function AsistenciaPage() {
   const maestrosDelAula = maestrosFiltradosPorGrupoYAula;
 
   useEffect(() => {
+    // Si el usuario actual es un maestro de este grupo/aula, seleccionarlo automáticamente
+    const currentUserAsMaestro = maestrosDelAula.find(
+      (m) => m.email?.toLowerCase() === user?.email?.toLowerCase()
+    );
+
+    if (currentUserAsMaestro) {
+      setMaestroId(String(currentUserAsMaestro.id));
+      return;
+    }
+
     if (maestrosDelAula.length === 1) {
       setMaestroId(String(maestrosDelAula[0].id));
       return;
@@ -227,7 +237,7 @@ export default function AsistenciaPage() {
     if (!maestrosDelAula.some((maestro) => String(maestro.id) === maestroId)) {
       setMaestroId("");
     }
-  }, [grupo, maestroId, maestrosDelAula]);
+  }, [grupo, grupoTrabajo, maestrosDelAula, user?.email]);
 
   useEffect(() => {
     async function loadAttendance() {
@@ -280,7 +290,7 @@ export default function AsistenciaPage() {
     if (isCerrada) return;
     const maestroSeleccionado = maestroId ? Number(maestroId) : null;
 
-    if (!maestroSeleccionado) {
+    if (!maestroSeleccionado && !isAdminOrSupervisor) {
       toast.error("Selecciona primero el maestro del aula.");
       return;
     }
@@ -545,7 +555,7 @@ export default function AsistenciaPage() {
                   <label key={nino.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
                     <Checkbox
                       checked={presente}
-                      disabled={!maestroId || isSaving || isCerrada}
+                      disabled={(!maestroId && !isAdminOrSupervisor) || isSaving || isCerrada}
                       onCheckedChange={(checked) => marcarAsistenciaNino(nino.id, Boolean(checked))}
                     />
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
