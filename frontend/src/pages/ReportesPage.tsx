@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, FileBarChart, TriangleAlert, Users, Users2 } from "lucide-react";
+import { Download, FileBarChart, FileSpreadsheet, TriangleAlert, Users, Users2 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -10,13 +11,28 @@ import { hasPermission } from "@/lib/auth";
 import type { AdvancedReportResponse } from "@/types";
 
 function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
-  const csv = [headers.join(","), ...rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const separator = ",";
+  const csvContent = [
+    headers.map(h => `"${String(h).replaceAll('"', '""')}"`).join(separator),
+    ...rows.map((row) =>
+      row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(separator)
+    )
+  ].join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = filename;
   link.click();
   URL.revokeObjectURL(link.href);
+}
+
+function downloadXlsx(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+  const data = [headers, ...rows];
+  const worksheet = XLSX.utils.aoa_to_sheet(data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Reporte");
+  XLSX.writeFile(workbook, filename);
 }
 
 export default function ReportesPage() {
@@ -67,6 +83,34 @@ export default function ReportesPage() {
       ["Nombre", "Aula", "Turno", "Registros", "Presentes", "Ausencias", "Porcentaje"],
       report.childrenAlerts.map((row) => [row.nombre, row.grupo, row.turno, row.total_registros, row.total_presentes, row.total_ausencias, row.porcentaje]),
     );
+  }
+
+  function exportXlsx() {
+    if (!report) {
+      return;
+    }
+
+    const headers = ["Tipo", "Nombre", "Aula/Cargo", "Turno", "Registros", "Presentes/Dias", "Porcentaje"];
+    const rows: Array<Array<string | number>> = [];
+
+    // Maestros
+    report.teachers.forEach((m) => {
+      rows.push(["Maestro", m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
+    });
+
+    // Children alerts
+    report.childrenAlerts.forEach((n) => {
+      rows.push(["Alerta Niño", n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, `${n.porcentaje}%`]);
+    });
+
+    // Staff
+    if (report.staff) {
+      report.staff.forEach((s) => {
+        rows.push(["Staff", s.nombre, s.cargo, "N/A", s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
+      });
+    }
+
+    downloadXlsx(`reporte-consolidado-${currentYear}-${mes}.xlsx`, headers, rows);
   }
 
   if (!hasPermission("reports.view")) {
@@ -121,7 +165,10 @@ export default function ReportesPage() {
               </Select>
             </div>
             <div className="flex flex-col gap-2 pt-2">
-              <Button className="gap-2" onClick={exportTeacherCsv} disabled={!report || !hasPermission("reports.export")}>
+              <Button className="gap-2" onClick={exportXlsx} disabled={!report || !hasPermission("reports.export")}>
+                <FileSpreadsheet className="h-4 w-4" /> Exportar Excel (.xlsx)
+              </Button>
+              <Button variant="outline" className="gap-2" onClick={exportTeacherCsv} disabled={!report || !hasPermission("reports.export")}>
                 <Download className="h-4 w-4" /> Exportar maestros CSV
               </Button>
               <Button variant="outline" className="gap-2" onClick={exportChildrenAlertsCsv} disabled={!report || !hasPermission("reports.export")}>

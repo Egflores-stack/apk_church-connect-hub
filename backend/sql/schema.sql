@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS ninos (
   nombre VARCHAR(150) NOT NULL,
   fecha_nacimiento DATE NOT NULL,
   genero VARCHAR(20),
+  foto_url TEXT,
   grupo VARCHAR(20) NOT NULL,
   grupo_trabajo VARCHAR(20),
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
@@ -60,6 +61,9 @@ ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
 
 ALTER TABLE ninos
 ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
+ALTER TABLE ninos
+ADD COLUMN IF NOT EXISTS foto_url TEXT;
 
 CREATE TABLE IF NOT EXISTS asistencias (
   id SERIAL PRIMARY KEY,

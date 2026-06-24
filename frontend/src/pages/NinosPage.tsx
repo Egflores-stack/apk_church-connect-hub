@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, Pencil, Trash2, User, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { PhotoUpload } from "@/components/shared/PhotoUpload";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -20,6 +21,7 @@ const emptyForm = {
   nombre: "",
   fechaNacimiento: "",
   genero: "M" as string,
+  fotoUrl: "",
   grupo: "3-6",
   servicioId: "" as string,
   responsable: "",
@@ -108,6 +110,7 @@ export default function NinosPage() {
       nombre: nino.nombre,
       fechaNacimiento: initialFecha,
       genero: nino.genero || "M",
+      fotoUrl: nino.fotoUrl || "",
       grupo: nino.grupo,
       servicioId: nino.servicioId ? String(nino.servicioId) : "",
       responsable: nino.responsable || "",
@@ -218,8 +221,12 @@ export default function NinosPage() {
                 <tr key={nino.id} className="border-b border-border/30 transition-colors hover:bg-muted/30">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                        <span className="text-xs font-bold text-primary">{nino.nombre.charAt(0)}</span>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 overflow-hidden">
+                        {nino.fotoUrl ? (
+                          <img src={nino.fotoUrl} alt={nino.nombre} className="h-full w-full object-cover" />
+                        ) : (
+                          <span className="text-xs font-bold text-primary">{nino.nombre.charAt(0)}</span>
+                        )}
                       </div>
                       <span className="text-sm font-medium text-foreground">{nino.nombre}</span>
                     </div>
@@ -266,6 +273,15 @@ export default function NinosPage() {
           </DialogHeader>
           {viewingNino && (
             <div className="space-y-4 py-2">
+              <div className="flex justify-center mb-4">
+                <div className="h-32 w-32 rounded-full overflow-hidden border-2 border-primary/20 bg-muted flex items-center justify-center">
+                  {viewingNino.fotoUrl ? (
+                    <img src={viewingNino.fotoUrl} alt={viewingNino.nombre} className="h-full w-full object-cover" />
+                  ) : (
+                    <User className="h-16 w-16 text-muted-foreground/30" />
+                  )}
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Nombre</Label>
@@ -317,11 +333,19 @@ export default function NinosPage() {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display">{editingNino ? "Editar Nino" : "Nuevo Nino"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr] py-2">
+            <div className="space-y-2">
+              <Label>Foto de perfil</Label>
+              <PhotoUpload
+                value={form.fotoUrl}
+                onChange={(base64) => setForm({ ...form, fotoUrl: base64 })}
+              />
+            </div>
+            <div className="space-y-4">
             <div className="space-y-2">
               <Label>Nombre completo</Label>
               <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
@@ -379,6 +403,7 @@ export default function NinosPage() {
             <Button onClick={handleSave} className="w-full">
               {editingNino ? "Guardar Cambios" : "Registrar Nino"}
             </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

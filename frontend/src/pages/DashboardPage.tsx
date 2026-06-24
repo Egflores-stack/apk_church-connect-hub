@@ -80,6 +80,7 @@ function getDaysUntil(dateStr?: string) {
 interface BirthdayListItem {
   id: number;
   nombre: string;
+  fotoUrl?: string;
   dateStr: string;
   detail: string | null;
   daysUntil: number;
@@ -160,6 +161,7 @@ export default function DashboardPage() {
       items = ninosList.map((n) => ({
         id: n.id,
         nombre: n.nombre,
+        fotoUrl: n.fotoUrl,
         dateStr: n.fechaNacimiento,
         detail: n.grupo ? `Aula ${n.grupo}` : "Sin aula",
         daysUntil: getDaysUntil(n.fechaNacimiento) ?? 999,
@@ -383,8 +385,12 @@ export default function DashboardPage() {
             displayList.map((item) => (
               <div key={`${birthdayTab}-${item.id}`} className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary/10 text-secondary">
-                    <span className="text-sm font-bold">{item.nombre.charAt(0)}</span>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary/10 text-secondary overflow-hidden">
+                    {item.fotoUrl ? (
+                      <img src={item.fotoUrl} alt={item.nombre} className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="text-sm font-bold">{item.nombre.charAt(0)}</span>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">{item.nombre}</p>
