@@ -13,6 +13,7 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const startCamera = async () => {
     setIsCapturing(true);
@@ -120,7 +121,21 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
           </>
         ) : (
           <>
-            <Button type="button" variant="outline" onClick={startCamera} className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                // On mobile we use the native camera input
+                if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+                  cameraInputRef.current?.click();
+                } else {
+                  // On desktop we can still use the web-based capture if desired
+                  // or just fallback to native input which usually shows file picker
+                  startCamera();
+                }
+              }}
+              className="gap-2"
+            >
               <Camera className="h-4 w-4" /> Tomar foto
             </Button>
             <Button
@@ -140,6 +155,14 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
         ref={fileInputRef}
         className="hidden"
         accept="image/*"
+        onChange={handleFileUpload}
+      />
+      <input
+        type="file"
+        ref={cameraInputRef}
+        className="hidden"
+        accept="image/*"
+        capture="environment"
         onChange={handleFileUpload}
       />
       <canvas ref={canvasRef} className="hidden" />
