@@ -39,6 +39,7 @@ function mapMaestro(row) {
     fechaCumpleanos: row.fecha_cumpleanos,
     genero: row.genero,
     grupo: row.grupo,
+    grupoTrabajo: row.grupo_trabajo,
     turno: row.turno,
     estado: row.estado,
     creadoEn: row.creado_en,
@@ -53,6 +54,7 @@ function mapNino(row) {
     fechaNacimiento: row.fecha_nacimiento,
     genero: row.genero,
     grupo: row.grupo,
+    grupoTrabajo: row.grupo_trabajo,
     servicioId: row.servicio_id,
     servicioNombre: row.servicio_nombre || null,
     turno: row.turno,
@@ -83,6 +85,7 @@ function mapAttendance(row) {
     id: row.id,
     fecha: row.fecha,
     turno: row.turno,
+    grupoTrabajo: row.grupo_trabajo,
     servicioId: row.servicio_id,
     ninoId: row.nino_id,
     ninoNombre: row.nino_nombre,
@@ -104,6 +107,7 @@ function mapTeacherAttendance(row) {
     id: row.id,
     fecha: row.fecha,
     turno: row.turno,
+    grupoTrabajo: row.grupo_trabajo,
     servicioId: row.servicio_id,
     maestroId: row.maestro_id,
     maestroNombre: row.maestro_nombre,
@@ -154,13 +158,14 @@ async function seedDatabase() {
   if (maestrosCount.rows[0].total === 0) {
     for (const maestro of seedMaestros) {
       await query(
-        "INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        "INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, grupo, grupo_trabajo, turno, estado) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         [
           maestro.nombre,
           maestro.telefono,
           maestro.email,
           maestro.fechaCumpleanos,
           maestro.grupo || null,
+          maestro.turno, // Migrate turno to grupo_trabajo in seed
           maestro.turno,
           maestro.estado,
         ],
@@ -176,15 +181,17 @@ async function seedDatabase() {
           nombre,
           fecha_nacimiento,
           grupo,
+          grupo_trabajo,
           turno,
           responsable,
           telefono_responsable,
           estado
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           nino.nombre,
           nino.fechaNacimiento,
           nino.grupo,
+          nino.turno, // Migrate turno to grupo_trabajo in seed
           nino.turno,
           nino.responsable,
           nino.telefonoResponsable,
@@ -208,14 +215,16 @@ async function seedDatabase() {
         `INSERT INTO asistencias (
           fecha,
           turno,
+          grupo_trabajo,
           nino_id,
           maestro_id,
           presente,
           maestro_presente,
           registrado_por
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           attendance.fecha,
+          attendance.turno,
           attendance.turno,
           ninoResult.rows[0].id,
           maestroResult.rows[0]?.id || null,
@@ -362,8 +371,13 @@ async function listMaestros(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`turno = $${index++}`);
+    conditions.push(`grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
   }
 
   if (filters.grupo) {
@@ -377,16 +391,21 @@ async function listMaestros(filters = {}) {
     index += 1;
   }
 
+  // Si un maestro no tiene grupo_trabajo asignado, no mostrarlo en el filtro por grupo
+  if (filters.turno || filters.grupo_trabajo) {
+    conditions.push(`grupo_trabajo IS NOT NULL`);
+  }
+
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const { limit, offset, page } = buildPagination(filters);
   const countResult = await query(
-    `SELECT COUNT(*)::int AS total FROM maestros ${whereClause}`,
+    `SELECT COUNT(DISTINCT id)::int AS total FROM maestros ${whereClause}`,
     params,
   );
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en
      FROM maestros
      ${whereClause}
      ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
@@ -398,7 +417,7 @@ async function listMaestros(filters = {}) {
 
 async function getMaestroById(id) {
   const result = await query(
-    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en FROM maestros WHERE id = $1",
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en FROM maestros WHERE id = $1",
     [id],
   );
   return result.rows[0] ? mapMaestro(result.rows[0]) : null;
@@ -406,9 +425,9 @@ async function getMaestroById(id) {
 
 async function createMaestro(payload) {
   const result = await query(
-    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en`,
+    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -416,6 +435,7 @@ async function createMaestro(payload) {
       payload.fechaCumpleanos || null,
       payload.genero || null,
       payload.grupo || null,
+      payload.grupoTrabajo || payload.turno,
       payload.turno,
       payload.estado || "activo",
     ],
@@ -426,9 +446,9 @@ async function createMaestro(payload) {
 async function updateMaestro(id, payload) {
   const result = await query(
     `UPDATE maestros
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, turno = $7, estado = $8
-     WHERE id = $9
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, turno, estado, creado_en`,
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_trabajo = $7, turno = $8, estado = $9
+     WHERE id = $10
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -436,6 +456,7 @@ async function updateMaestro(id, payload) {
       payload.fechaCumpleanos || null,
       payload.genero || null,
       payload.grupo || null,
+      payload.grupoTrabajo || payload.turno,
       payload.turno,
       payload.estado || "activo",
       id,
@@ -549,8 +570,13 @@ async function listNinos(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`n.turno = $${index++}`);
+    conditions.push(`n.grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`n.grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
   }
 
   if (filters.servicioId) {
@@ -585,6 +611,7 @@ async function listNinos(filters = {}) {
        n.fecha_nacimiento,
        n.genero,
        n.grupo,
+       n.grupo_trabajo,
        n.servicio_id,
        s.nombre AS servicio_nombre,
        n.turno,
@@ -611,6 +638,7 @@ async function getNinoById(id) {
        n.fecha_nacimiento,
        n.genero,
        n.grupo,
+       n.grupo_trabajo,
        n.servicio_id,
        s.nombre AS servicio_nombre,
        n.turno,
@@ -633,12 +661,13 @@ async function createNino(payload) {
        fecha_nacimiento,
        genero,
        grupo,
+       grupo_trabajo,
        servicio_id,
        turno,
        responsable,
        telefono_responsable,
        estado
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING
        id,
        nombre,
@@ -646,6 +675,7 @@ async function createNino(payload) {
        fecha_nacimiento,
        genero,
        grupo,
+       grupo_trabajo,
        servicio_id,
        turno,
        responsable,
@@ -657,6 +687,7 @@ async function createNino(payload) {
       payload.fechaNacimiento,
       payload.genero || null,
       payload.grupo,
+      payload.grupoTrabajo || payload.turno || "grupo-a",
       payload.servicioId,
       payload.turno || "grupo-a",
       payload.responsable || "",
@@ -682,12 +713,13 @@ async function updateNino(id, payload) {
        fecha_nacimiento = $2,
        genero = $3,
        grupo = $4,
-       servicio_id = $5,
-       turno = COALESCE($6, turno),
-       responsable = $7,
-       telefono_responsable = $8,
-       estado = $9
-     WHERE id = $10
+       grupo_trabajo = $5,
+       servicio_id = $6,
+       turno = COALESCE($7, turno),
+       responsable = $8,
+       telefono_responsable = $9,
+       estado = $10
+     WHERE id = $11
      RETURNING
        id,
        nombre,
@@ -695,6 +727,7 @@ async function updateNino(id, payload) {
        fecha_nacimiento,
        genero,
        grupo,
+       grupo_trabajo,
        servicio_id,
        turno,
        responsable,
@@ -706,6 +739,7 @@ async function updateNino(id, payload) {
       payload.fechaNacimiento,
       payload.genero || null,
       payload.grupo,
+      payload.grupoTrabajo || payload.turno,
       payload.servicioId,
       payload.turno || null,
       payload.responsable || "",
@@ -837,8 +871,13 @@ async function listAttendances(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`a.turno = $${index++}`);
+    conditions.push(`a.grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`a.grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
   }
 
   if (filters.servicioId) {
@@ -857,6 +896,7 @@ async function listAttendances(filters = {}) {
        a.id,
        a.fecha,
        a.turno,
+       a.grupo_trabajo,
        a.nino_id,
        n.nombre AS nino_nombre,
        n.grupo,
@@ -892,8 +932,13 @@ async function listTeacherAttendances(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`am.turno = $${index++}`);
+    conditions.push(`am.grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`am.grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
   }
 
   if (filters.servicioId) {
@@ -903,10 +948,11 @@ async function listTeacherAttendances(filters = {}) {
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const result = await query(
-    `SELECT
+    `SELECT DISTINCT ON (m.id, am.fecha, am.servicio_id)
        am.id,
        am.fecha,
        am.turno,
+       am.grupo_trabajo,
        am.maestro_id,
        m.nombre AS maestro_nombre,
        m.grupo,
@@ -920,7 +966,7 @@ async function listTeacherAttendances(filters = {}) {
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      ${whereClause}
-     ORDER BY am.fecha DESC, m.nombre ASC`,
+     ORDER BY m.id, am.fecha DESC, m.nombre ASC`,
     params,
   );
 
@@ -940,6 +986,7 @@ async function upsertAttendance(payload) {
     `INSERT INTO asistencias (
        fecha,
        turno,
+       grupo_trabajo,
        servicio_id,
        nino_id,
        maestro_id,
@@ -947,18 +994,20 @@ async function upsertAttendance(payload) {
        maestro_presente,
        justificacion,
        registrado_por
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT (fecha, servicio_id, nino_id)
      DO UPDATE SET
        maestro_id = EXCLUDED.maestro_id,
        presente = EXCLUDED.presente,
        maestro_presente = EXCLUDED.maestro_presente,
        justificacion = EXCLUDED.justificacion,
-       registrado_por = EXCLUDED.registrado_por
+       registrado_por = EXCLUDED.registrado_por,
+       grupo_trabajo = EXCLUDED.grupo_trabajo
      RETURNING id`,
     [
       payload.fecha,
       payload.turno,
+      payload.grupoTrabajo || payload.turno,
       payload.servicioId,
       payload.ninoId,
       payload.maestroId || null,
@@ -974,6 +1023,7 @@ async function upsertAttendance(payload) {
        a.id,
        a.fecha,
        a.turno,
+       a.grupo_trabajo,
        a.servicio_id,
        a.nino_id,
        n.nombre AS nino_nombre,
@@ -1010,21 +1060,24 @@ async function upsertTeacherAttendance(payload) {
     `INSERT INTO asistencias_maestros (
        fecha,
        turno,
+       grupo_trabajo,
        servicio_id,
        maestro_id,
        presente,
        justificacion,
        registrado_por
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (fecha, servicio_id, maestro_id)
      DO UPDATE SET
        presente = EXCLUDED.presente,
        justificacion = EXCLUDED.justificacion,
-       registrado_por = EXCLUDED.registrado_por
+       registrado_por = EXCLUDED.registrado_por,
+       grupo_trabajo = EXCLUDED.grupo_trabajo
      RETURNING id`,
     [
       payload.fecha,
       payload.turno,
+      payload.grupoTrabajo || payload.turno,
       payload.servicioId,
       payload.maestroId,
       payload.presente,
@@ -1038,6 +1091,7 @@ async function upsertTeacherAttendance(payload) {
        am.id,
        am.fecha,
        am.turno,
+       am.grupo_trabajo,
        am.servicio_id,
        am.maestro_id,
        m.nombre AS maestro_nombre,
@@ -1260,7 +1314,10 @@ async function getAdvancedReports(month) {
     daily,
     byTurn: byTurn.rows,
     byGroup: byGroup.rows,
-    teachers: teachers.rows,
+    teachers: teachers.rows.map(row => ({
+      ...row,
+      grupoTrabajo: row.grupo_trabajo
+    })),
     childrenAlerts: childrenAlerts.rows,
   };
 }

@@ -22,6 +22,7 @@ function buildFilters(url) {
   return {
     fecha: url.searchParams.get("fecha") || undefined,
     turno: normalizeTurno(url.searchParams.get("turno")) || undefined,
+    grupo_trabajo: normalizeTurno(url.searchParams.get("grupo_trabajo")) || undefined,
     servicioId: url.searchParams.get("servicioId") || undefined,
     grupo: url.searchParams.get("grupo") || undefined,
   };
@@ -63,6 +64,7 @@ async function handleSaveAttendance(req, res, auth) {
     sendJson(res, 200, await upsertAttendance({
       fecha: payload.fecha,
       turno: payload.turno,
+      grupoTrabajo: payload.grupoTrabajo || payload.turno,
       servicioId: Number(payload.servicioId),
       ninoId: Number(payload.ninoId),
       maestroId: payload.maestroId ? Number(payload.maestroId) : null,
@@ -107,6 +109,7 @@ async function handleSaveTeacherAttendance(req, res, auth) {
     sendJson(res, 200, await upsertTeacherAttendance({
       fecha: payload.fecha,
       turno: payload.turno,
+      grupoTrabajo: payload.grupoTrabajo || payload.turno,
       servicioId: Number(payload.servicioId),
       maestroId: Number(payload.maestroId),
       presente: Boolean(payload.presente),

@@ -30,6 +30,7 @@ const maestroFormBase = {
   fechaCumpleanos: "",
   genero: "M",
   grupo: "3-6",
+  grupoTrabajo: "grupo-a" as Turno,
   turno: "grupo-a" as Turno,
   estado: "activo" as Estado,
 };
@@ -50,6 +51,7 @@ const ninoFormBase = {
   fechaNacimiento: "",
   genero: "M",
   grupo: "3-6",
+  grupoTrabajo: "grupo-a" as Turno,
   servicioId: "",
   responsable: "",
   telefonoResponsable: "",
@@ -252,7 +254,7 @@ export default function IngresoDatosPage() {
                 </div>
                 <div className="space-y-2">
                   <Label>Grupo</Label>
-                  <Select value={maestroForm.turno} onValueChange={(value) => setMaestroForm({ ...maestroForm, turno: value as Turno })}>
+                  <Select value={maestroForm.grupoTrabajo} onValueChange={(value) => setMaestroForm({ ...maestroForm, grupoTrabajo: value as Turno, turno: value as Turno })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {GRUPO_TRABAJO_OPTIONS.map((option) => (
@@ -275,7 +277,7 @@ export default function IngresoDatosPage() {
                     <div>
                       <p className="text-sm font-medium text-foreground">{maestro.nombre}</p>
                       <p className="text-xs text-muted-foreground">
-                        Aula {maestro.grupo || "Sin aula"} - {formatGrupoTrabajo(maestro.turno)}
+                        Aula {maestro.grupo || "Sin aula"} - {formatGrupoTrabajo(maestro.grupoTrabajo || maestro.turno)}
                       </p>
                     </div>
                     <span className="text-xs text-muted-foreground">{maestro.estado}</span>
@@ -314,6 +316,17 @@ export default function IngresoDatosPage() {
                 <div className="space-y-2">
                   <Label>Grupo</Label>
                   <Select value={staffForm.grupo} onValueChange={(value) => setStaffForm({ ...staffForm, grupo: value })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {GRUPO_TRABAJO_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Grupo</Label>
+                  <Select value={ninoForm.grupoTrabajo} onValueChange={(value) => setNinoForm({ ...ninoForm, grupoTrabajo: value as Turno })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {GRUPO_TRABAJO_OPTIONS.map((option) => (
@@ -406,7 +419,7 @@ export default function IngresoDatosPage() {
                     <div>
                       <p className="text-sm font-medium text-foreground">{nino.nombre}</p>
                       <p className="text-xs text-muted-foreground">
-                        Aula {nino.grupo} - {nino.edad} anos - {nino.servicioNombre || "Sin servicio"}
+                        Aula {nino.grupo} - Grupo {formatGrupoTrabajo(nino.grupoTrabajo || nino.turno || '')} - {nino.edad} anos - {nino.servicioNombre || "Sin servicio"}
                       </p>
                     </div>
                     <span className="text-xs text-muted-foreground">{nino.estado}</span>

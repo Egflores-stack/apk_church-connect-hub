@@ -269,13 +269,16 @@ export async function getRolePermissions() {
   }));
 }
 
-export async function getMaestros(filters?: { search?: string; estado?: string }) {
+export async function getMaestros(filters?: { search?: string; estado?: string; grupo_trabajo?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {
     params.set("search", filters.search);
   }
   if (filters?.estado) {
     params.set("estado", filters.estado);
+  }
+  if (filters?.grupo_trabajo) {
+    params.set("grupo_trabajo", filters.grupo_trabajo);
   }
 
   return apiFetchPaginatedArray<Maestro>("/api/maestros", params);
@@ -333,7 +336,7 @@ export async function deleteStaff(id: number) {
   });
 }
 
-export async function getNinos(filters?: { search?: string; servicioId?: string | number; grupo?: string; estado?: string }) {
+export async function getNinos(filters?: { search?: string; servicioId?: string | number; grupo?: string; estado?: string; grupo_trabajo?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {
     params.set("search", filters.search);
@@ -343,6 +346,9 @@ export async function getNinos(filters?: { search?: string; servicioId?: string 
   }
   if (filters?.grupo && filters.grupo !== "todos") {
     params.set("grupo", filters.grupo);
+  }
+  if (filters?.grupo_trabajo) {
+    params.set("grupo_trabajo", filters.grupo_trabajo);
   }
   if (filters?.estado) {
     params.set("estado", filters.estado);

@@ -21,6 +21,7 @@ function buildFilters(url) {
   return {
     estado: url.searchParams.get("estado") || undefined,
     turno: normalizeTurno(url.searchParams.get("turno")) || undefined,
+    grupo_trabajo: normalizeTurno(url.searchParams.get("grupo_trabajo")) || undefined,
     servicioId: url.searchParams.get("servicioId") || undefined,
     grupo: url.searchParams.get("grupo") || undefined,
     search: url.searchParams.get("search") || undefined,
