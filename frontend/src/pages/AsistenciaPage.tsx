@@ -50,12 +50,14 @@ export default function AsistenciaPage() {
   const { user } = useAuth();
 
   const specialServiceDates = useMemo(() => {
+    if (!Array.isArray(servicios)) return [];
     return servicios
-      .filter((s) => s.tipo === "especial" && s.fechaEspecial)
+      .filter((s) => s && s.tipo === "especial" && s.fechaEspecial)
       .map((s) => s.fechaEspecial!.slice(0, 10));
   }, [servicios]);
 
   const isServiceDate = (date: Date) => {
+    if (!date || isNaN(date.getTime())) return false;
     const day = date.getDay();
     // 0 = Sunday, 3 = Wednesday
     if (day === 0 || day === 3) {
@@ -76,13 +78,13 @@ export default function AsistenciaPage() {
       try {
         setLoading(true);
         const [ninosData, maestrosData, serviciosData] = await Promise.all([
-          getNinos({ estado: "activo" }),
-          getMaestros({ estado: "activo" }),
-          getServicios({ estado: "activo" })
+          getNinos({ estado: "activo" }).catch(() => []),
+          getMaestros({ estado: "activo" }).catch(() => []),
+          getServicios({ estado: "activo" }).catch(() => [])
         ]);
-        setNinos(ninosData);
-        setMaestros(maestrosData);
-        const activeServicios = serviciosData.filter(s => s.estado === 'activo');
+        setNinos(Array.isArray(ninosData) ? ninosData : []);
+        setMaestros(Array.isArray(maestrosData) ? maestrosData : []);
+        const activeServicios = Array.isArray(serviciosData) ? serviciosData.filter(s => s.estado === 'activo') : [];
         setServicios(activeServicios);
 
         if (activeServicios.length > 0) {
@@ -90,9 +92,11 @@ export default function AsistenciaPage() {
         }
 
         // Find initial date (closest valid service date)
-        const specialDates = serviciosData
-          .filter((s) => s.tipo === "especial" && s.fechaEspecial)
-          .map((s) => s.fechaEspecial!.slice(0, 10));
+        const specialDates = Array.isArray(serviciosData)
+          ? serviciosData
+              .filter((s) => s.tipo === "especial" && s.fechaEspecial)
+              .map((s) => s.fechaEspecial!.slice(0, 10))
+          : [];
         
         let initialDate = "";
         const today = new Date();
@@ -168,7 +172,7 @@ export default function AsistenciaPage() {
       return ninosDelAula;
     }
 
-    return ninosDelAula.filter((nino) => nino.nombre.toLowerCase().includes(normalizedSearch));
+    return ninosDelAula.filter((nino) => nino.nombre?.toLowerCase().includes(normalizedSearch));
   }, [ninosDelAula, search]);
 
   const maestrosFiltradosPorGrupoYAula = useMemo(
@@ -198,28 +202,36 @@ export default function AsistenciaPage() {
 
   useEffect(() => {
     async function loadAttendance() {
-      if (!servicioId) return;
+      if (!servicioId || !fecha || !grupo) return;
       try {
         const [childRecords, teacherRecords] = await Promise.all([
-          getAsistencias(fecha, grupoTrabajo, { grupo, servicioId }),
-          getAsistenciasMaestros(fecha, grupoTrabajo, { servicioId }),
+          getAsistencias(fecha, grupoTrabajo, { grupo, servicioId }).catch(() => []),
+          getAsistenciasMaestros(fecha, grupoTrabajo, { servicioId }).catch(() => []),
         ]);
 
         const nextAttendance: Record<number, boolean> = {};
         const nextTeacherAttendance: Record<number, boolean> = {};
 
         let cerradaFlag = false;
-        for (const record of childRecords) {
-          nextAttendance[record.ninoId] = record.presente;
-          if (record.maestroId) {
-            setMaestroId(String(record.maestroId));
+        if (Array.isArray(childRecords)) {
+          for (const record of childRecords) {
+            if (record && record.ninoId) {
+              nextAttendance[record.ninoId] = record.presente;
+              if (record.maestroId) {
+                setMaestroId(String(record.maestroId));
+              }
+              if (record.cerrada) cerradaFlag = true;
+            }
           }
-          if (record.cerrada) cerradaFlag = true;
         }
 
-        for (const record of teacherRecords) {
-          nextTeacherAttendance[record.maestroId] = record.presente;
-          if (record.cerrada) cerradaFlag = true;
+        if (Array.isArray(teacherRecords)) {
+          for (const record of teacherRecords) {
+            if (record && record.maestroId) {
+              nextTeacherAttendance[record.maestroId] = record.presente;
+              if (record.cerrada) cerradaFlag = true;
+            }
+          }
         }
 
         setAttendance(nextAttendance);
@@ -233,7 +245,7 @@ export default function AsistenciaPage() {
     if (grupo && fecha && servicioId) {
       loadAttendance();
     }
-  }, [fecha, turno, grupo, servicioId]);
+  }, [fecha, grupoTrabajo, grupo, servicioId]);
 
   async function marcarAsistenciaNino(ninoId: number, presente: boolean) {
     if (isCerrada) return;
@@ -309,8 +321,19 @@ export default function AsistenciaPage() {
     }
   };
 
-  const presentesNinos = Object.entries(attendance).filter(([, presente]) => presente).length;
-  const presentesMaestros = Object.entries(teacherAttendance).filter(([, presente]) => presente).length;
+  const presentesNinos = Object.entries(attendance || {}).filter(([, presente]) => presente).length;
+  const presentesMaestros = Object.entries(teacherAttendance || {}).filter(([, presente]) => presente).length;
+
+  const formattedDate = useMemo(() => {
+    if (!fecha) return "Seleccionar fecha";
+    try {
+      const d = new Date(fecha + "T12:00:00");
+      if (isNaN(d.getTime())) return "Fecha inválida";
+      return format(d, "PPP", { locale: es });
+    } catch (e) {
+      return "Error de fecha";
+    }
+  }, [fecha]);
 
   const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
 
@@ -345,7 +368,7 @@ export default function AsistenciaPage() {
           <Select value={servicioId} onValueChange={setServicioId}>
             <SelectTrigger><SelectValue placeholder="Seleccionar servicio" /></SelectTrigger>
             <SelectContent>
-              {servicios.map((s) => (
+              {(servicios || []).map((s) => (
                 <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>
               ))}
             </SelectContent>
@@ -363,7 +386,7 @@ export default function AsistenciaPage() {
                 )}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {fecha ? format(new Date(fecha + "T12:00:00"), "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                <span>{formattedDate}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -413,7 +436,7 @@ export default function AsistenciaPage() {
           <Select value={maestroId} onValueChange={setMaestroId}>
             <SelectTrigger><SelectValue placeholder="Selecciona un maestro" /></SelectTrigger>
             <SelectContent>
-              {maestrosDelAula.map((maestro) => (
+              {(maestrosDelAula || []).map((maestro) => (
                 <SelectItem key={maestro.id} value={String(maestro.id)}>
                   {maestro.nombre}
                 </SelectItem>
@@ -467,11 +490,11 @@ export default function AsistenciaPage() {
                       onCheckedChange={(checked) => marcarAsistenciaNino(nino.id, Boolean(checked))}
                     />
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                      <span className="text-xs font-bold text-primary">{nino.nombre.charAt(0)}</span>
+                      <span className="text-xs font-bold text-primary">{nino.nombre?.charAt(0) || "?"}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground">{nino.nombre}</p>
-                      <p className="text-xs text-muted-foreground">{nino.edad} años - Aula {nino.grupo}</p>
+                      <p className="text-sm font-medium text-foreground">{nino.nombre || "Sin nombre"}</p>
+                      <p className="text-xs text-muted-foreground">{(nino.edad !== undefined && nino.edad !== null) ? nino.edad : "?"} años - Aula {nino.grupo || "S/A"}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       {isSaving ? (
@@ -525,8 +548,8 @@ export default function AsistenciaPage() {
                       onCheckedChange={(checked) => marcarAsistenciaMaestro(maestro.id, Boolean(checked))}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground">{maestro.nombre}</p>
-                      <p className="text-xs text-muted-foreground">Aula {maestro.grupo || "Sin aula"} - {formatTurnoValue(maestro.turno)}</p>
+                      <p className="text-sm font-medium text-foreground">{maestro.nombre || "Sin nombre"}</p>
+                      <p className="text-xs text-muted-foreground">Aula {maestro.grupo || "Sin aula"} - {formatTurnoValue(maestro.turno || "")}</p>
                     </div>
                     {isSaving ? (
                       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
