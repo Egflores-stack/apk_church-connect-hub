@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { NinoForm } from "@/components/ninos/NinoForm";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format, startOfWeek, differenceInWeeks } from "date-fns";
@@ -60,6 +62,7 @@ export default function AsistenciaPage() {
   const [savingTeacherId, setSavingTeacherId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [ninoDialogOpen, setNinoDialogOpen] = useState(false);
   const { user } = useAuth();
 
   const specialServiceDates = useMemo(() => {
@@ -347,6 +350,12 @@ export default function AsistenciaPage() {
     }
   };
 
+  const handleNinoCreated = (nuevoNino: Nino) => {
+    setNinos((current) => [...(Array.isArray(current) ? current : []), nuevoNino]);
+    setNinoDialogOpen(false);
+    toast.success(`${nuevoNino.nombre} ha sido registrado y agregado a la lista.`);
+  };
+
   const presentesNinos = Object.entries(attendance || {}).filter(([, presente]) => presente).length;
   const presentesMaestros = Object.entries(teacherAttendance || {}).filter(([, presente]) => presente).length;
 
@@ -373,7 +382,7 @@ export default function AsistenciaPage() {
             <Button
               variant="outline"
               className="gap-2 border-primary/50 text-primary hover:bg-primary/5"
-              onClick={() => navigate(`/ingreso-datos?tab=ninos&aula=${grupo}&servicioId=${servicioId}&from=asistencia`)}
+              onClick={() => setNinoDialogOpen(true)}
             >
               <UserPlus className="h-4 w-4" /> Registrar Niño Nuevo
             </Button>
@@ -494,6 +503,23 @@ export default function AsistenciaPage() {
         </div>
         <div className="text-sm text-muted-foreground">Cada check se guarda al momento en backend.</div>
       </div>
+
+      <Dialog open={ninoDialogOpen} onOpenChange={setNinoDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-display">Registrar Niño Nuevo</DialogTitle>
+          </DialogHeader>
+          <NinoForm
+            onSuccess={handleNinoCreated}
+            onCancel={() => setNinoDialogOpen(false)}
+            canSeeAll={canSeeAll}
+            defaultValues={{
+              grupo: grupo,
+              servicioId: servicioId,
+            }}
+          />
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in">
