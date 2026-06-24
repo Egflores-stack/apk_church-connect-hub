@@ -31,6 +31,7 @@ export interface Nino {
   edad: number;
   fechaNacimiento: string;
   genero?: string;
+  fotoUrl?: string;
   grupo: string;
   grupo_trabajo?: Turno;
   servicioId?: number | null;

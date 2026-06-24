@@ -222,7 +222,7 @@ export async function getDashboard() {
 }
 
 export async function getUsers() {
-  return asArray<User>(await apiFetch<unknown>("/api/users"));
+  return apiFetchPaginatedArray<User>("/api/users");
 }
 
 export async function createUser(payload: {

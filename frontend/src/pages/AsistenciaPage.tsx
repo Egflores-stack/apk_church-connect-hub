@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -42,6 +43,7 @@ function calculateCurrentGroup(date: Date): Turno {
 }
 
 export default function AsistenciaPage() {
+  const navigate = useNavigate();
   const [fecha, setFecha] = useState("");
   const [grupoTrabajo, setGrupoTrabajo] = useState<Turno>("grupo-a");
   const [servicioId, setServicioId] = useState<string>("");
@@ -367,7 +369,14 @@ export default function AsistenciaPage() {
         title="Asistencia por Aula y Grupo"
         description="El maestro marca ninos por nombre en su aula y el supervisor marca los maestros presentes del grupo"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="gap-2 border-primary/50 text-primary hover:bg-primary/5"
+              onClick={() => navigate(`/ingreso-datos?tab=ninos&aula=${grupo}&servicioId=${servicioId}&from=asistencia`)}
+            >
+              <UserPlus className="h-4 w-4" /> Registrar Niño Nuevo
+            </Button>
             {isCerrada ? (
               isAdminOrSupervisor && (
                 <Button variant="outline" className="gap-2" onClick={handleReopenAttendance}>

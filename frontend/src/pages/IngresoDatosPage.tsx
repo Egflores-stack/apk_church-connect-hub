@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { BookUser, Save, Users, UserCog } from "lucide-react";
 import { toast } from "sonner";
+import { PhotoUpload } from "@/components/shared/PhotoUpload";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,7 @@ const ninoFormBase = {
   nombre: "",
   fechaNacimiento: "",
   genero: "M",
+  fotoUrl: "",
   grupo: "3-6",
   servicioId: "",
   responsable: "",
@@ -67,6 +70,8 @@ function canIngresoMaestrosStaff(role?: string) {
 
 export default function IngresoDatosPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [ninos, setNinos] = useState<Nino[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
@@ -85,10 +90,15 @@ export default function IngresoDatosPage() {
   const allowMaestrosStaff = canIngresoMaestrosStaff(user?.role);
 
   const defaultTab = useMemo(() => {
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "ninos" && allowNinos) return "ninos";
+    if (tabParam === "maestros" && allowMaestrosStaff) return "maestros";
+    if (tabParam === "staff" && allowMaestrosStaff) return "staff";
+
     if (allowMaestrosStaff) return "maestros";
     if (allowNinos) return "ninos";
     return "maestros";
-  }, [allowMaestrosStaff, allowNinos]);
+  }, [allowMaestrosStaff, allowNinos, searchParams]);
 
   useEffect(() => {
     loadData();
@@ -112,10 +122,13 @@ export default function IngresoDatosPage() {
       const firstAula = catalogsData.aulas[0] || "3-6";
       const firstServicio = serviciosData[0];
       setMaestroForm((current) => ({ ...current, grupo: current.grupo || firstAula }));
+      const aulaParam = searchParams.get("aula");
+      const servicioIdParam = searchParams.get("servicioId");
+
       setNinoForm((current) => ({
         ...current,
-        grupo: current.grupo || firstAula,
-        servicioId: current.servicioId || (firstServicio ? String(firstServicio.id) : ""),
+        grupo: aulaParam || current.grupo || firstAula,
+        servicioId: servicioIdParam || current.servicioId || (firstServicio ? String(firstServicio.id) : ""),
       }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudieron cargar los datos.");
@@ -165,6 +178,12 @@ export default function IngresoDatosPage() {
         servicioId: servicios[0] ? String(servicios[0].id) : "",
       });
       toast.success("Nino registrado correctamente.");
+
+      if (searchParams.get("from") === "asistencia") {
+        setTimeout(() => {
+          navigate("/asistencia");
+        }, 1500);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo registrar el nino.");
     }
@@ -362,7 +381,15 @@ export default function IngresoDatosPage() {
           <TabsContent value="ninos" className="space-y-6">
             <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
               <h3 className="mb-4 text-base font-semibold text-foreground">Registrar Nino</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr]">
+                <div className="space-y-2">
+                  <Label>Foto de perfil</Label>
+                  <PhotoUpload
+                    value={ninoForm.fotoUrl}
+                    onChange={(base64) => setNinoForm({ ...ninoForm, fotoUrl: base64 })}
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Nombre completo</Label>
                   <Input value={ninoForm.nombre} onChange={(e) => setNinoForm({ ...ninoForm, nombre: e.target.value })} />
@@ -402,6 +429,7 @@ export default function IngresoDatosPage() {
                 <div className="space-y-2">
                   <Label>Telefono del responsable</Label>
                   <Input value={ninoForm.telefonoResponsable} onChange={(e) => setNinoForm({ ...ninoForm, telefonoResponsable: e.target.value })} />
+                </div>
                 </div>
               </div>
               <Button onClick={handleCreateNino} className="mt-5 gap-2">
