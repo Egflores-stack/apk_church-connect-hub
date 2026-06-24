@@ -21,7 +21,6 @@ const emptyForm = {
   fechaNacimiento: "",
   genero: "M" as string,
   grupo: "3-6",
-  grupoTrabajo: "grupo-a" as Turno,
   servicioId: "" as string,
   responsable: "",
   telefonoResponsable: "",
@@ -110,7 +109,6 @@ export default function NinosPage() {
       fechaNacimiento: initialFecha,
       genero: nino.genero || "M",
       grupo: nino.grupo,
-      grupoTrabajo: nino.grupoTrabajo || nino.turno || "grupo-a",
       servicioId: nino.servicioId ? String(nino.servicioId) : "",
       responsable: nino.responsable || "",
       telefonoResponsable: nino.telefonoResponsable || "",
@@ -209,7 +207,6 @@ export default function NinosPage() {
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nombre</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Edad</th>
                 <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Aula</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Grupo</th>
                 <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Servicio</th>
                 <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:table-cell">Responsable</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Estado</th>
@@ -229,7 +226,6 @@ export default function NinosPage() {
                   </td>
                   <td className="px-4 py-3 text-sm text-muted-foreground">{nino.edad} anos</td>
                   <td className="hidden px-4 py-3 text-sm text-muted-foreground md:table-cell">Aula {nino.grupo}</td>
-                  <td className="hidden px-4 py-3 text-sm text-muted-foreground md:table-cell">{formatGrupoTrabajo(nino.grupoTrabajo || nino.turno || '')}</td>
                   <td className="hidden px-4 py-3 text-sm text-muted-foreground md:table-cell">{nino.servicioNombre || "—"}</td>
                   <td className="hidden px-4 py-3 text-sm text-muted-foreground lg:table-cell">{nino.responsable || "-"}</td>
                   <td className="px-4 py-3"><StatusBadge status={nino.estado} /></td>
@@ -296,10 +292,6 @@ export default function NinosPage() {
                   <p className="text-sm">Aula {viewingNino.grupo}</p>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Grupo</Label>
-                  <p className="text-sm">{formatGrupoTrabajo(viewingNino.grupoTrabajo || viewingNino.turno || '')}</p>
-                </div>
-                <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Servicio</Label>
                   <p className="text-sm">{viewingNino.servicioNombre || "—"}</p>
                 </div>
@@ -359,17 +351,6 @@ export default function NinosPage() {
                     <SelectItem value="3-6">3-6 anos</SelectItem>
                     <SelectItem value="7-9">7-9 anos</SelectItem>
                     <SelectItem value="10-12">10-12 anos</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Grupo</Label>
-                <Select value={form.grupoTrabajo} onValueChange={(value) => setForm({ ...form, grupoTrabajo: value as Turno })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {GRUPO_TRABAJO_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                    ))}
                   </SelectContent>
                 </Select>
               </div>

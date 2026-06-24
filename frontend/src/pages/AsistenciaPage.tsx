@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
+import { format, startOfWeek, differenceInWeeks } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
@@ -29,6 +29,17 @@ import { useAuth } from "@/context/AuthContext";
 import type { Maestro, Nino, Turno, Servicio } from "@/types";
 
 const DEFAULT_GROUP = "3-6";
+
+const REFERENCE_DATE = new Date("2026-06-22T12:00:00");
+const ROTATION_GROUPS: Turno[] = ["grupo-d", "grupo-a", "grupo-b", "grupo-c"];
+
+function calculateCurrentGroup(date: Date): Turno {
+  const startOfRef = startOfWeek(REFERENCE_DATE, { weekStartsOn: 1 });
+  const startOfSelected = startOfWeek(date, { weekStartsOn: 1 });
+  const weeksDiff = differenceInWeeks(startOfSelected, startOfRef);
+  const index = ((weeksDiff % 4) + 4) % 4;
+  return ROTATION_GROUPS[index];
+}
 
 export default function AsistenciaPage() {
   const [fecha, setFecha] = useState("");
@@ -154,16 +165,29 @@ export default function AsistenciaPage() {
     }
   }, [allowedAula, canSeeAll, grupo]);
 
+  useEffect(() => {
+    if (fecha) {
+      try {
+        const selectedDate = new Date(fecha + "T12:00:00");
+        if (!isNaN(selectedDate.getTime())) {
+          const autoGroup = calculateCurrentGroup(selectedDate);
+          setGrupoTrabajo(autoGroup);
+        }
+      } catch (e) {
+        console.error("Error calculating auto group", e);
+      }
+    }
+  }, [fecha]);
+
   const ninosDelAula = useMemo(
     () =>
       ninosList.filter(
         (nino) =>
-          (nino.grupoTrabajo === grupoTrabajo || nino.turno === grupoTrabajo) &&
           nino.grupo === grupo &&
           nino.estado === "activo" &&
           (canSeeAll || nino.grupo === allowedAula),
       ),
-    [allowedAula, canSeeAll, ninosList, grupoTrabajo, grupo],
+    [allowedAula, canSeeAll, ninosList, grupo],
   );
 
   const ninosFiltrados = useMemo(() => {
