@@ -881,7 +881,7 @@ async function listAttendances(filters = {}) {
   }
 
   if (filters.servicioId) {
-    conditions.push(`a.servicio_id = $${index++}`);
+    conditions.push(`(a.servicio_id = $${index++} OR a.servicio_id IS NULL)`);
     params.push(Number(filters.servicioId));
   }
 
@@ -942,7 +942,7 @@ async function listTeacherAttendances(filters = {}) {
   }
 
   if (filters.servicioId) {
-    conditions.push(`am.servicio_id = $${index++}`);
+    conditions.push(`(am.servicio_id = $${index++} OR am.servicio_id IS NULL)`);
     params.push(Number(filters.servicioId));
   }
 
