@@ -201,7 +201,7 @@ CREATE TABLE IF NOT EXISTS system_catalogs (
   id INTEGER PRIMARY KEY,
   aulas JSONB NOT NULL DEFAULT '["3-6","7-9","10-12"]'::jsonb,
   turnos JSONB NOT NULL DEFAULT '["grupo-a","grupo-b","grupo-c","grupo-d"]'::jsonb,
-  roles JSONB NOT NULL DEFAULT '["admin","supervisor","digitador"]'::jsonb,
+  roles JSONB NOT NULL DEFAULT '["admin","supervisor","digitador","visualizador","maestro"]'::jsonb,
   edades JSONB NOT NULL DEFAULT '[{"label":"3-6 anos","min":3,"max":6},{"label":"7-9 anos","min":7,"max":9},{"label":"10-12 anos","min":10,"max":12}]'::jsonb,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
@@ -250,6 +250,7 @@ UPDATE maestros SET grupo = '3-6' WHERE grupo = '4-6';
 UPDATE system_catalogs SET
   aulas = '["3-6","7-9","10-12"]'::jsonb,
   turnos = '["grupo-a","grupo-b","grupo-c","grupo-d"]'::jsonb,
+  roles = '["admin","supervisor","digitador","visualizador","maestro"]'::jsonb,
   edades = '[{"label":"3-6 anos","min":3,"max":6},{"label":"7-9 anos","min":7,"max":9},{"label":"10-12 anos","min":10,"max":12}]'::jsonb
 WHERE id = 1;
 
@@ -305,3 +306,7 @@ WHERE servicio_id IS NULL;
 UPDATE asistencias_maestros
 SET servicio_id = (SELECT id FROM servicios WHERE nombre ILIKE '%' || asistencias_maestros.turno || '%' LIMIT 1)
 WHERE servicio_id IS NULL;
+
+-- Fix users_role_check constraint to include digitador and visualizador
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'supervisor', 'digitador', 'visualizador', 'maestro'));

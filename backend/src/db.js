@@ -1,6 +1,6 @@
 ﻿const fs = require("fs");
 const { pool } = require("./config/db");
-const { isPasswordHashed } = require("./auth");
+const { isPasswordHashed, createPasswordHash } = require("./auth");
 const {
   seedUsers,
   seedMaestros,
