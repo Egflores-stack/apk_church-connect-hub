@@ -80,13 +80,11 @@ const rolePermissions: Record<string, string[]> = {
     "settings.manage",
   ],
   digitador: [
-    "dashboard.view",
     "attendance.view",
     "attendance.manage",
     "ninos.view",
   ],
   maestro: [
-    "dashboard.view",
     "attendance.view",
     "attendance.manage",
     "ninos.view",

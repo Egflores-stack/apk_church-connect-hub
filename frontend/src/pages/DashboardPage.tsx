@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Baby, Users, ClipboardCheck, Cake, BellRing } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatCard } from "@/components/shared/StatCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { getAppNotifications, getAdvancedReport, getDashboard, getNinos, getMaestros, getStaff } from "@/lib/api";
+import { hasPermission } from "@/lib/auth";
 import type { AdvancedReportResponse, AppNotification, DashboardSummary, Nino, Maestro, StaffMember } from "@/types";
 
 function getMonthFromIsoDate(value?: string) {
@@ -87,6 +89,14 @@ interface BirthdayListItem {
 }
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!hasPermission("dashboard.view")) {
+      navigate("/asistencia", { replace: true });
+    }
+  }, [navigate]);
+
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [report, setReport] = useState<AdvancedReportResponse | null>(null);
   const [ninos, setNinos] = useState<Nino[]>([]);
