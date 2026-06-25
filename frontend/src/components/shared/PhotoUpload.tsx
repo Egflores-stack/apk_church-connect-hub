@@ -137,6 +137,14 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
               className="gap-2"
             >
               <Camera className="h-4 w-4" /> Tomar foto
+              <input
+                type="file"
+                ref={cameraInputRef}
+                className="hidden"
+                accept="image/*"
+                capture="environment"
+                onChange={handleFileUpload}
+              />
             </Button>
             <Button
               type="button"
@@ -155,14 +163,6 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
         ref={fileInputRef}
         className="hidden"
         accept="image/*"
-        onChange={handleFileUpload}
-      />
-      <input
-        type="file"
-        ref={cameraInputRef}
-        className="hidden"
-        accept="image/*"
-        capture="environment"
         onChange={handleFileUpload}
       />
       <canvas ref={canvasRef} className="hidden" />

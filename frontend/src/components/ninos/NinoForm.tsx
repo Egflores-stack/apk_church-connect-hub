@@ -119,28 +119,28 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr] py-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[200px_1fr] md:gap-6 py-2">
       <div className="space-y-2">
-        <Label>Foto de perfil</Label>
+        <Label className="text-xs md:text-sm">Foto de perfil</Label>
         <PhotoUpload
           value={form.fotoUrl}
           onChange={(base64) => setForm({ ...form, fotoUrl: base64 })}
         />
       </div>
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <Label>Nombre completo</Label>
-          <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+      <div className="space-y-3 md:space-y-4">
+        <div className="space-y-1 md:space-y-2">
+          <Label className="text-xs md:text-sm">Nombre completo</Label>
+          <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} className="h-9 md:h-10" />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label>Fecha de nacimiento</Label>
-            <Input type="date" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })} />
+        <div className="grid grid-cols-2 gap-3 md:gap-4">
+          <div className="space-y-1 md:space-y-2">
+            <Label className="text-xs md:text-sm">Fecha de nacimiento</Label>
+            <Input type="date" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })} className="h-9 md:h-10 text-xs md:text-sm" />
           </div>
-          <div className="space-y-2">
-            <Label>Género</Label>
+          <div className="space-y-1 md:space-y-2">
+            <Label className="text-xs md:text-sm">Género</Label>
             <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 md:h-10 text-xs md:text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="M">Varón</SelectItem>
                 <SelectItem value="F">Mujer</SelectItem>
@@ -148,11 +148,11 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
             </Select>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label>Aula</Label>
+        <div className="grid grid-cols-2 gap-3 md:gap-4">
+          <div className="space-y-1 md:space-y-2">
+            <Label className="text-xs md:text-sm">Aula</Label>
             <Select value={form.grupo} onValueChange={(value) => setForm({ ...form, grupo: value })}>
-              <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
+              <SelectTrigger disabled={!canSeeAll} className="h-9 md:h-10 text-xs md:text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="3-6">3-6 años</SelectItem>
                 <SelectItem value="7-9">7-9 años</SelectItem>
@@ -160,36 +160,38 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <Label>Servicio</Label>
+          <div className="space-y-1 md:space-y-2">
+            <Label className="text-xs md:text-sm">Servicio</Label>
             <Select value={form.servicioId} onValueChange={(value) => setForm({ ...form, servicioId: value })}>
-              <SelectTrigger><SelectValue placeholder="Seleccionar servicio" /></SelectTrigger>
+              <SelectTrigger className="h-9 md:h-10 text-xs md:text-sm"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
               <SelectContent>
                 {serviciosActivos.map((servicio) => (
                   <SelectItem key={servicio.id} value={String(servicio.id)}>
-                    {formatServicioOption(servicio)} — {servicio.nombre}
+                    {formatServicioOption(servicio)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
         </div>
-        <div className="space-y-2">
-          <Label>Responsable</Label>
-          <Input value={form.responsable} onChange={(e) => setForm({ ...form, responsable: e.target.value })} />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+          <div className="space-y-1 md:space-y-2">
+            <Label className="text-xs md:text-sm">Responsable</Label>
+            <Input value={form.responsable} onChange={(e) => setForm({ ...form, responsable: e.target.value })} className="h-9 md:h-10" />
+          </div>
+          <div className="space-y-1 md:space-y-2">
+            <Label className="text-xs md:text-sm">Teléfono</Label>
+            <Input value={form.telefonoResponsable} onChange={(e) => setForm({ ...form, telefonoResponsable: e.target.value })} className="h-9 md:h-10" />
+          </div>
         </div>
-        <div className="space-y-2">
-          <Label>Teléfono del responsable</Label>
-          <Input value={form.telefonoResponsable} onChange={(e) => setForm({ ...form, telefonoResponsable: e.target.value })} />
-        </div>
-        <div className="flex gap-3">
+        <div className="sticky bottom-0 bg-background pt-2 flex gap-3">
           {onCancel && (
-            <Button variant="outline" onClick={onCancel} className="flex-1" disabled={loading}>
+            <Button variant="outline" onClick={onCancel} className="flex-1 h-10" disabled={loading}>
               Cancelar
             </Button>
           )}
-          <Button onClick={handleSave} className="flex-1" disabled={loading}>
-            {loading ? "Guardando..." : (editingNino ? "Guardar Cambios" : "Registrar Niño")}
+          <Button onClick={handleSave} className="flex-1 h-10" disabled={loading}>
+            {loading ? "Guardando..." : (editingNino ? "Guardar" : "Registrar Niño")}
           </Button>
         </div>
       </div>
