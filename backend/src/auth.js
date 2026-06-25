@@ -56,6 +56,9 @@ function sanitizeUser(user) {
     role: user.role,
     estado: user.estado,
     fechaCumpleanos: user.fechaCumpleanos || user.fecha_cumpleanos || null,
+    maestroId: user.maestroId || user.maestro_id || null,
+    aula: user.aula || null,
+    grupoTrabajo: user.grupoTrabajo || user.grupo_trabajo || null,
   };
 }
 
@@ -65,6 +68,9 @@ function buildSessionPayload(user) {
     sub: safeUser.id,
     role: safeUser.role,
     email: safeUser.email,
+    maestroId: safeUser.maestroId,
+    aula: safeUser.aula,
+    grupoTrabajo: safeUser.grupoTrabajo,
     permissions: getPermissionsForRole(safeUser.role).permissions,
     exp: Date.now() + TOKEN_TTL_MS,
   };

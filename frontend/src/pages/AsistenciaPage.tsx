@@ -102,13 +102,19 @@ export default function AsistenciaPage() {
         setNinos(Array.isArray(ninosData) ? ninosData : []);
         setMaestros(maestrosListLocal);
 
-        // Bug 2: Pre-select aula and grupo for maestro role
-        if (user?.role === 'maestro' && user.email) {
-          const maestroProfile = maestrosListLocal.find(m => m.email?.toLowerCase() === user.email.toLowerCase());
-          if (maestroProfile) {
-            if (maestroProfile.grupo) setGrupo(maestroProfile.grupo);
-            if (maestroProfile.grupoTrabajo || maestroProfile.turno) {
-              setGrupoTrabajo((maestroProfile.grupoTrabajo || maestroProfile.turno) as Turno);
+        // Bug 2: Pre-select aula and grupo for maestro role using linked maestro_id if available
+        if (user?.role === 'maestro') {
+          if (user.aula) setGrupo(user.aula);
+          if (user.grupoTrabajo) setGrupoTrabajo(user.grupoTrabajo as Turno);
+
+          // Fallback to email matching if link not established
+          if (!user.aula || !user.grupoTrabajo) {
+            const maestroProfile = maestrosListLocal.find(m => m.email?.toLowerCase() === user.email.toLowerCase());
+            if (maestroProfile) {
+              if (!user.aula && maestroProfile.grupo) setGrupo(maestroProfile.grupo);
+              if (!user.grupoTrabajo && (maestroProfile.grupoTrabajo || maestroProfile.turno)) {
+                setGrupoTrabajo((maestroProfile.grupoTrabajo || maestroProfile.turno) as Turno);
+              }
             }
           }
         }
@@ -355,7 +361,7 @@ export default function AsistenciaPage() {
   const handleCloseAttendance = async () => {
     if (!window.confirm("¿Estás seguro de cerrar la asistencia? No podrás modificar los registros después.")) return;
     try {
-      await closeAttendance(fecha, Number(servicioId));
+      await closeAttendance(fecha, Number(servicioId), grupo);
       setIsCerrada(true);
       toast.success("Asistencia cerrada correctamente.");
     } catch (error) {
@@ -365,7 +371,7 @@ export default function AsistenciaPage() {
 
   const handleReopenAttendance = async () => {
     try {
-      await reopenAttendance(fecha, Number(servicioId));
+      await reopenAttendance(fecha, Number(servicioId), grupo);
       setIsCerrada(false);
       toast.success("Asistencia reabierta correctamente.");
     } catch (error) {

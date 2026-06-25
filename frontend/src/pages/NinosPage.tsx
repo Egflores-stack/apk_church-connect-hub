@@ -61,10 +61,14 @@ export default function NinosPage() {
   const allowedAula = getAllowedAula(user, maestrosList);
 
   useEffect(() => {
-    if (!canSeeAll && allowedAula) {
-      setFilterGrupo(allowedAula);
+    if (!canSeeAll) {
+      if (user?.role === 'maestro' && user.aula) {
+        setFilterGrupo(user.aula);
+      } else if (allowedAula) {
+        setFilterGrupo(allowedAula);
+      }
     }
-  }, [allowedAula, canSeeAll]);
+  }, [allowedAula, canSeeAll, user]);
 
   const filtered = useMemo(
     () =>
