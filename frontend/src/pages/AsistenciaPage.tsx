@@ -98,8 +98,21 @@ export default function AsistenciaPage() {
           getMaestros({ estado: "activo" }).catch(() => []),
           getServicios({ estado: "activo" }).catch(() => [])
         ]);
+        const maestrosListLocal = Array.isArray(maestrosData) ? maestrosData : [];
         setNinos(Array.isArray(ninosData) ? ninosData : []);
-        setMaestros(Array.isArray(maestrosData) ? maestrosData : []);
+        setMaestros(maestrosListLocal);
+
+        // Bug 2: Pre-select aula and grupo for maestro role
+        if (user?.role === 'maestro' && user.email) {
+          const maestroProfile = maestrosListLocal.find(m => m.email?.toLowerCase() === user.email.toLowerCase());
+          if (maestroProfile) {
+            if (maestroProfile.grupo) setGrupo(maestroProfile.grupo);
+            if (maestroProfile.grupoTrabajo || maestroProfile.turno) {
+              setGrupoTrabajo((maestroProfile.grupoTrabajo || maestroProfile.turno) as Turno);
+            }
+          }
+        }
+
         const activeServicios = Array.isArray(serviciosData) ? serviciosData.filter(s => s.estado === 'activo') : [];
         setServicios(activeServicios);
 
@@ -171,7 +184,7 @@ export default function AsistenciaPage() {
   }, [allowedAula, canSeeAll]);
 
   useEffect(() => {
-    if (fecha) {
+    if (fecha && canSeeAll) {
       try {
         const selectedDate = new Date(fecha + "T12:00:00");
         if (!isNaN(selectedDate.getTime())) {
@@ -182,7 +195,7 @@ export default function AsistenciaPage() {
         console.error("Error calculating auto group", e);
       }
     }
-  }, [fecha]);
+  }, [fecha, canSeeAll]);
 
   const ninosDelAula = useMemo(
     () =>
@@ -219,7 +232,7 @@ export default function AsistenciaPage() {
   const maestrosDelAula = maestrosFiltradosPorGrupoYAula;
 
   useEffect(() => {
-    // Si el usuario actual es un maestro de este grupo/aula, seleccionarlo automáticamente
+    // Bug 3: Si el usuario actual es un maestro de este grupo/aula, seleccionarlo automáticamente
     const currentUserAsMaestro = maestrosDelAula.find(
       (m) => m.email?.toLowerCase() === user?.email?.toLowerCase()
     );
@@ -237,7 +250,7 @@ export default function AsistenciaPage() {
     if (!maestrosDelAula.some((maestro) => String(maestro.id) === maestroId)) {
       setMaestroId("");
     }
-  }, [grupo, grupoTrabajo, maestrosDelAula, user?.email]);
+  }, [grupo, grupoTrabajo, maestrosDelAula, user?.email, maestroId]);
 
   useEffect(() => {
     async function loadAttendance() {
