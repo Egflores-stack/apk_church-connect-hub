@@ -9,6 +9,9 @@ export interface User {
   fechaCumpleanos?: string;
   role: UserRole;
   estado?: Estado;
+  maestroId?: number | null;
+  aula?: string | null;
+  grupoTrabajo?: Turno | null;
 }
 
 export interface Maestro {

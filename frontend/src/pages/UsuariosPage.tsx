@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { createUser, deleteUser, getRolePermissions, getUsers, updateUser } from "@/lib/api";
+import { createUser, deleteUser, getMaestros, getRolePermissions, getUsers, updateUser } from "@/lib/api";
 import { hasPermission } from "@/lib/auth";
-import type { Estado, RolePermission, User } from "@/types";
+import type { Estado, RolePermission, User, Maestro } from "@/types";
 
 const formBase = {
   nombre: "",
@@ -19,11 +19,13 @@ const formBase = {
   fechaCumpleanos: "",
   role: "digitador",
   estado: "activo" as Estado,
+  maestroId: null as number | null,
 };
 
 export default function UsuariosPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<RolePermission[]>([]);
+  const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [form, setForm] = useState(formBase);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -31,9 +33,14 @@ export default function UsuariosPage() {
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const [usersData, permissionsData] = await Promise.all([getUsers(), getRolePermissions()]);
+        const [usersData, permissionsData, maestrosData] = await Promise.all([
+          getUsers(),
+          getRolePermissions(),
+          getMaestros({ estado: 'activo' })
+        ]);
         setUsers(usersData);
         setPermissions(permissionsData);
+        setMaestros(maestrosData);
         if (permissionsData[0] && !formBase.role) {
           setForm((current) => ({ ...current, role: permissionsData[0].role }));
         }
@@ -54,6 +61,7 @@ export default function UsuariosPage() {
       fechaCumpleanos: user.fechaCumpleanos || "",
       role: user.role,
       estado: (user.estado || "activo") as Estado,
+      maestroId: user.maestroId || null,
     });
     setDialogOpen(true);
   }
@@ -174,6 +182,24 @@ export default function UsuariosPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            {form.role === 'maestro' && (
+              <div className="space-y-2">
+                <Label>Maestro asociado</Label>
+                <Select
+                  value={form.maestroId ? String(form.maestroId) : "ninguno"}
+                  onValueChange={(value) => setForm({ ...form, maestroId: value === "ninguno" ? null : Number(value) })}
+                >
+                  <SelectTrigger><SelectValue placeholder="Seleccionar maestro" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ninguno">Ninguno</SelectItem>
+                    {maestros.map((m) => (
+                      <SelectItem key={m.id} value={String(m.id)}>{m.nombre} ({m.grupo})</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={resetForm}>

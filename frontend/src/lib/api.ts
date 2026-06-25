@@ -232,6 +232,7 @@ export async function createUser(payload: {
   fechaCumpleanos?: string;
   role: string;
   estado?: string;
+  maestroId?: number | null;
 }) {
   return apiFetch<User>("/api/users", {
     method: "POST",
@@ -248,6 +249,7 @@ export async function updateUser(
     fechaCumpleanos?: string;
     role: string;
     estado?: string;
+    maestroId?: number | null;
   },
 ) {
   return apiFetch<User>(`/api/users/${id}`, {
@@ -426,17 +428,17 @@ export async function saveAsistenciaMaestro(payload: {
   });
 }
 
-export async function closeAttendance(fecha: string, servicioId: number) {
+export async function closeAttendance(fecha: string, servicioId: number, grupo?: string) {
   return apiFetch<{ success: boolean }>("/api/asistencias/close", {
     method: "POST",
-    body: JSON.stringify({ fecha, servicioId }),
+    body: JSON.stringify({ fecha, servicioId, grupo }),
   });
 }
 
-export async function reopenAttendance(fecha: string, servicioId: number) {
+export async function reopenAttendance(fecha: string, servicioId: number, grupo?: string) {
   return apiFetch<{ success: boolean }>("/api/asistencias/reopen", {
     method: "POST",
-    body: JSON.stringify({ fecha, servicioId }),
+    body: JSON.stringify({ fecha, servicioId, grupo }),
   });
 }
 

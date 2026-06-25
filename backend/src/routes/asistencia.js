@@ -129,7 +129,7 @@ async function handleCloseAttendance(req, res, auth) {
     return;
   }
 
-  sendJson(res, 200, await closeAttendance(payload.fecha, payload.servicioId, auth.user.email));
+  sendJson(res, 200, await closeAttendance(payload.fecha, payload.servicioId, auth.user.email, payload.grupo));
 }
 
 async function handleReopenAttendance(req, res, auth) {
@@ -145,7 +145,7 @@ async function handleReopenAttendance(req, res, auth) {
     return;
   }
 
-  sendJson(res, 200, await reopenAttendance(payload.fecha, payload.servicioId));
+  sendJson(res, 200, await reopenAttendance(payload.fecha, payload.servicioId, payload.grupo));
 }
 
 module.exports = {

@@ -44,7 +44,7 @@ ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
 CREATE TABLE IF NOT EXISTS ninos (
   id SERIAL PRIMARY KEY,
   nombre VARCHAR(150) NOT NULL,
-  fecha_nacimiento DATE NOT NULL,
+  fecha_nacimiento DATE,
   genero VARCHAR(20),
   foto_url TEXT,
   grupo VARCHAR(20) NOT NULL,
@@ -314,3 +314,7 @@ WHERE servicio_id IS NULL;
 -- Fix users_role_check constraint to include digitador and visualizador
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'supervisor', 'digitador', 'visualizador', 'maestro'));
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS maestro_id INTEGER REFERENCES maestros(id);
+
+ALTER TABLE ninos ALTER COLUMN fecha_nacimiento DROP NOT NULL;

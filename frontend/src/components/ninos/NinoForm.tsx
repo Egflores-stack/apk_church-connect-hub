@@ -86,10 +86,6 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
         toast.error("El nombre es obligatorio.");
         return;
     }
-    if (!form.fechaNacimiento) {
-        toast.error("La fecha de nacimiento es obligatoria.");
-        return;
-    }
     if (!form.servicioId) {
       toast.error("Selecciona un servicio.");
       return;
@@ -152,7 +148,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
           <div className="space-y-1 md:space-y-2">
             <Label className="text-xs md:text-sm">Aula</Label>
             <Select value={form.grupo} onValueChange={(value) => setForm({ ...form, grupo: value })}>
-              <SelectTrigger disabled={!canSeeAll} className="h-9 md:h-10 text-xs md:text-sm"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 md:h-10 text-xs md:text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="3-6">3-6 años</SelectItem>
                 <SelectItem value="7-9">7-9 años</SelectItem>

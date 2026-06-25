@@ -125,12 +125,11 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
               type="button"
               variant="outline"
               onClick={() => {
-                // On mobile we use the native camera input
-                if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-                  cameraInputRef.current?.click();
+                // Prioritize native camera input with capture="environment" for all devices if possible
+                // but keep startCamera as fallback for desktop webcams
+                if (cameraInputRef.current) {
+                  cameraInputRef.current.click();
                 } else {
-                  // On desktop we can still use the web-based capture if desired
-                  // or just fallback to native input which usually shows file picker
                   startCamera();
                 }
               }}
