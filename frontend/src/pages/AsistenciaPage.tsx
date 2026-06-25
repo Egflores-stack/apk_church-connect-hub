@@ -153,22 +153,22 @@ export default function AsistenciaPage() {
   const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
   const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
   const canSeeAll = canAccessAllAulas(user);
-  const allowedAula = getAllowedAula(user, maestrosList);
-  const allowedTurno = getAllowedTurno(user, maestrosList);
+  const allowedAula = useMemo(() => getAllowedAula(user, maestrosList), [user, maestrosList]);
+  const allowedTurno = useMemo(() => getAllowedTurno(user, maestrosList), [user, maestrosList]);
 
   const aulasStandard = ["3-6", "7-9", "10-12"];
 
   useEffect(() => {
     if (!canSeeAll && allowedTurno && grupoTrabajo !== allowedTurno) {
-      setGrupoTrabajo(allowedTurno);
+      setGrupoTrabajo(allowedTurno as Turno);
     }
-  }, [allowedTurno, canSeeAll, grupoTrabajo]);
+  }, [allowedTurno, canSeeAll]);
 
   useEffect(() => {
     if (!canSeeAll && allowedAula && grupo !== allowedAula) {
       setGrupo(allowedAula);
     }
-  }, [allowedAula, canSeeAll, grupo]);
+  }, [allowedAula, canSeeAll]);
 
   useEffect(() => {
     if (fecha) {
@@ -290,7 +290,7 @@ export default function AsistenciaPage() {
     if (isCerrada) return;
     const maestroSeleccionado = maestroId ? Number(maestroId) : null;
 
-    if (!maestroSeleccionado && !isAdminOrSupervisor) {
+    if (!maestroSeleccionado && !isAdminOrSupervisor && user?.role !== "maestro") {
       toast.error("Selecciona primero el maestro del aula.");
       return;
     }
@@ -463,7 +463,7 @@ export default function AsistenciaPage() {
         <div className="space-y-2">
           <Label>Grupo</Label>
           <Select value={grupoTrabajo} onValueChange={(value) => setGrupoTrabajo(value as Turno)}>
-            <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
+            <SelectTrigger disabled={!isAdminOrSupervisor}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="grupo-a">Grupo A</SelectItem>
               <SelectItem value="grupo-b">Grupo B</SelectItem>
@@ -475,7 +475,7 @@ export default function AsistenciaPage() {
         <div className="space-y-2">
           <Label>Aula</Label>
           <Select value={grupo} onValueChange={setGrupo}>
-            <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
+            <SelectTrigger disabled={!isAdminOrSupervisor}><SelectValue /></SelectTrigger>
             <SelectContent>
               {aulasStandard.map((item) => (
                 <SelectItem key={item} value={item}>{item} años</SelectItem>
@@ -486,7 +486,9 @@ export default function AsistenciaPage() {
         <div className="space-y-2">
           <Label>Maestro del Aula</Label>
           <Select value={maestroId} onValueChange={setMaestroId}>
-            <SelectTrigger><SelectValue placeholder="Selecciona un maestro" /></SelectTrigger>
+            <SelectTrigger disabled={!isAdminOrSupervisor && user?.role === "maestro"}>
+              <SelectValue placeholder="Selecciona un maestro" />
+            </SelectTrigger>
             <SelectContent>
               {(maestrosDelAula || []).map((maestro) => (
                 <SelectItem key={maestro.id} value={String(maestro.id)}>
@@ -515,7 +517,7 @@ export default function AsistenciaPage() {
       </div>
 
       <Dialog open={ninoDialogOpen} onOpenChange={setNinoDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">Registrar Niño Nuevo</DialogTitle>
           </DialogHeader>
@@ -555,7 +557,7 @@ export default function AsistenciaPage() {
                   <label key={nino.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
                     <Checkbox
                       checked={presente}
-                      disabled={(!maestroId && !isAdminOrSupervisor) || isSaving || isCerrada}
+                      disabled={(!maestroId && !isAdminOrSupervisor && user?.role !== "maestro") || isSaving || isCerrada || !hasPermission("attendance.manage")}
                       onCheckedChange={(checked) => marcarAsistenciaNino(nino.id, Boolean(checked))}
                     />
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -613,7 +615,7 @@ export default function AsistenciaPage() {
                   <label key={maestro.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
                     <Checkbox
                       checked={presente}
-                      disabled={isSaving || isCerrada}
+                      disabled={isSaving || isCerrada || !hasPermission("attendance.manage")}
                       onCheckedChange={(checked) => marcarAsistenciaMaestro(maestro.id, Boolean(checked))}
                     />
                     <div className="min-w-0 flex-1">
