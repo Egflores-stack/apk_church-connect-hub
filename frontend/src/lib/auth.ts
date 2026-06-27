@@ -25,21 +25,21 @@ export function isAuthenticated() {
 }
 
 export function setAuthSession(user: User, token: string) {
-  localStorage.setItem(AUTH_TOKEN_KEY, token);
-  localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+  sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+  sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
 }
 
 export function clearAuthSession() {
-  localStorage.removeItem(AUTH_TOKEN_KEY);
-  localStorage.removeItem(AUTH_USER_KEY);
+  sessionStorage.removeItem(AUTH_TOKEN_KEY);
+  sessionStorage.removeItem(AUTH_USER_KEY);
 }
 
 export function getAuthToken() {
-  return localStorage.getItem(AUTH_TOKEN_KEY);
+  return sessionStorage.getItem(AUTH_TOKEN_KEY);
 }
 
 export function getAuthUser(): User | null {
-  const raw = localStorage.getItem(AUTH_USER_KEY);
+  const raw = sessionStorage.getItem(AUTH_USER_KEY);
   if (!raw) {
     return null;
   }
@@ -64,6 +64,7 @@ const rolePermissions: Record<string, string[]> = {
     "attendance.manage",
     "walkie-talkie.view",
     "reports.view",
+    "reports.export",
     "settings.manage",
   ],
   supervisor: [
@@ -77,6 +78,7 @@ const rolePermissions: Record<string, string[]> = {
     "attendance.manage",
     "walkie-talkie.view",
     "reports.view",
+    "reports.export",
     "settings.manage",
   ],
   digitador: [
