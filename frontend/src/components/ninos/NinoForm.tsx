@@ -86,6 +86,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
         toast.error("El nombre es obligatorio.");
         return;
     }
+    // Bug 4: Date of birth is now optional in frontend.
     if (!form.servicioId) {
       toast.error("Selecciona un servicio.");
       return;
