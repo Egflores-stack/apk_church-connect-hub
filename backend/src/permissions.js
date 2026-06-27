@@ -23,6 +23,7 @@ const defaultPermissions = {
       "maestros.manage",
       "ninos.manage",
       "reports.view",
+      "reports.export",
       "settings.manage",
       "chats.view",
       "chats.send_message",

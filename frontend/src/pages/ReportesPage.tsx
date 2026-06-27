@@ -21,18 +21,33 @@ function downloadCsv(filename: string, headers: string[], rows: Array<Array<stri
 
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  link.href = url;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(link.href);
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 100);
 }
 
-function downloadXlsx(filename: string, headers: string[], rows: Array<Array<string | number>>) {
-  const data = [headers, ...rows];
-  const worksheet = XLSX.utils.aoa_to_sheet(data);
+function downloadXlsx(filename: string, sheets: Record<string, Array<Array<string | number>>>) {
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Reporte");
-  XLSX.writeFile(workbook, filename);
+
+  Object.entries(sheets).forEach(([name, rows]) => {
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(workbook, worksheet, name);
+  });
+
+  const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([excelBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 100);
 }
 
 export default function ReportesPage() {
@@ -90,27 +105,47 @@ export default function ReportesPage() {
       return;
     }
 
-    const headers = ["Tipo", "Nombre", "Aula/Cargo", "Turno", "Registros", "Presentes/Dias", "Porcentaje"];
-    const rows: Array<Array<string | number>> = [];
+    const sheets: Record<string, Array<Array<string | number>>> = {};
 
-    // Maestros
+    // Hoja: Resumen Consolidado
+    const consolidatedHeaders = ["Tipo", "Nombre", "Aula/Cargo", "Turno", "Registros", "Presentes/Dias", "Porcentaje"];
+    const consolidatedRows: Array<Array<string | number>> = [];
     report.teachers.forEach((m) => {
-      rows.push(["Maestro", m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
+      consolidatedRows.push(["Maestro", m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
     });
-
-    // Children alerts
     report.childrenAlerts.forEach((n) => {
-      rows.push(["Alerta Niño", n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, `${n.porcentaje}%`]);
+      consolidatedRows.push(["Alerta Niño", n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, `${n.porcentaje}%`]);
     });
-
-    // Staff
     if (report.staff) {
       report.staff.forEach((s) => {
-        rows.push(["Staff", s.nombre, s.cargo, "N/A", s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
+        consolidatedRows.push(["Staff", s.nombre, s.cargo, "N/A", s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
       });
     }
+    sheets["Resumen Consolidado"] = [consolidatedHeaders, ...consolidatedRows];
 
-    downloadXlsx(`reporte-consolidado-${currentYear}-${mes}.xlsx`, headers, rows);
+    // Hoja: Histórico de Asistencia Diaria
+    const historyHeaders = ["Fecha", "Turno", "Registros", "Presentes", "Porcentaje %"];
+    const historyRows = report.daily.map(d => [d.fecha, d.turno, d.total_registros, d.total_presentes, `${d.porcentaje}%`]);
+    sheets["Histórico Diaria"] = [historyHeaders, ...historyRows];
+
+    // Hoja: Maestros
+    const teachersHeaders = ["Nombre", "Aula", "Turno", "Registros", "Días Presente", "Porcentaje %"];
+    const teachersRows = report.teachers.map(m => [m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
+    sheets["Maestros"] = [teachersHeaders, ...teachersRows];
+
+    // Hoja: Alertas Niños
+    const alertsHeaders = ["Nombre", "Aula", "Turno", "Registros", "Presentes", "Ausencias", "Porcentaje %"];
+    const alertsRows = report.childrenAlerts.map(n => [n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, n.total_ausencias, `${n.porcentaje}%`]);
+    sheets["Alertas Niños"] = [alertsHeaders, ...alertsRows];
+
+    // Hoja: Staff
+    if (report.staff && report.staff.length > 0) {
+      const staffHeaders = ["Nombre", "Cargo", "Registros", "Días Presente", "Porcentaje %"];
+      const staffRows = report.staff.map(s => [s.nombre, s.cargo, s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
+      sheets["Staff"] = [staffHeaders, ...staffRows];
+    }
+
+    downloadXlsx(`reporte-consolidado-${currentYear}-${mes}.xlsx`, sheets);
   }
 
   if (!hasPermission("reports.view")) {
