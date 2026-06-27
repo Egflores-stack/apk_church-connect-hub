@@ -974,6 +974,11 @@ async function listTeacherAttendances(filters = {}) {
     params.push(Number(filters.servicioId));
   }
 
+  if (filters.grupo) {
+    conditions.push(`m.grupo = $${index++}`);
+    params.push(filters.grupo);
+  }
+
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const result = await query(
     `SELECT DISTINCT ON (m.id, am.fecha, am.servicio_id)

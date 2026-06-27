@@ -52,12 +52,12 @@ async function handleGet(req, res) {
 async function handleCreate(req, res) {
   const payload = await readJsonBody(req);
   payload.turno = normalizeTurno(payload.turno) || "grupo-a";
-  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "servicioId"]);
+  const required = validateRequired(payload, ["nombre", "grupo", "servicioId"]);
   if (!required.valid) {
     sendError(res, 400, required.error, { operation: "handleCreateNino", resource: "/api/ninos", fields: required.fields });
     return;
   }
-  if (!validateDate(payload.fechaNacimiento)) {
+  if (payload.fechaNacimiento && !validateDate(payload.fechaNacimiento)) {
     sendError(res, 400, "Fecha de nacimiento invalida (YYYY-MM-DD)", {
       operation: "handleCreateNino",
       resource: "/api/ninos",
@@ -92,7 +92,7 @@ async function handleUpdate(req, res) {
 
   const payload = await readJsonBody(req);
   payload.turno = normalizeTurno(payload.turno) || n.turno || "grupo-a";
-  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "servicioId"]);
+  const required = validateRequired(payload, ["nombre", "grupo", "servicioId"]);
   if (!required.valid) {
     sendError(res, 400, required.error, {
       operation: "handleUpdateNino",
@@ -103,7 +103,7 @@ async function handleUpdate(req, res) {
     });
     return;
   }
-  if (!validateDate(payload.fechaNacimiento)) {
+  if (payload.fechaNacimiento && !validateDate(payload.fechaNacimiento)) {
     sendError(res, 400, "Fecha de nacimiento invalida (YYYY-MM-DD)", {
       operation: "handleUpdateNino",
       resource: "/api/ninos/:id",

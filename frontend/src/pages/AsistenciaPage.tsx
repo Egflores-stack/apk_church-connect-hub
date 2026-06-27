@@ -28,6 +28,7 @@ import {
   saveAsistenciaMaestro,
 } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
+import { hasPermission } from "@/lib/auth";
 import { useAuth } from "@/context/AuthContext";
 import type { Maestro, Nino, Turno, Servicio } from "@/types";
 
@@ -264,7 +265,7 @@ export default function AsistenciaPage() {
       try {
         const [childRecords, teacherRecords] = await Promise.all([
           getAsistencias(fecha, grupoTrabajo, { grupo, servicioId }).catch(() => []),
-          getAsistenciasMaestros(fecha, grupoTrabajo, { servicioId }).catch(() => []),
+          getAsistenciasMaestros(fecha, grupoTrabajo, { servicioId, grupo }).catch(() => []),
         ]);
 
         const nextAttendance: Record<number, boolean> = {};
