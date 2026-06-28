@@ -1184,6 +1184,58 @@ async function getDashboardSummary() {
 
   const recent = await listAttendances();
 
+  const ninosPorAula = await query(
+    `SELECT
+       grupo,
+       SUM(CASE WHEN genero = 'M' THEN 1 ELSE 0 END)::int AS ninos,
+       SUM(CASE WHEN genero = 'F' THEN 1 ELSE 0 END)::int AS ninas,
+       COUNT(*)::int AS total
+     FROM ninos
+     WHERE estado = 'activo'
+     GROUP BY grupo
+     ORDER BY grupo ASC`,
+  );
+
+  const lastServiceInfo = await query(
+    `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
+     FROM asistencias a
+     LEFT JOIN servicios s ON s.id = a.servicio_id
+     ORDER BY a.fecha DESC, a.creado_en DESC
+     LIMIT 1`,
+  );
+
+  let ultimoServicio = null;
+  if (lastServiceInfo.rows.length > 0) {
+    const { fecha, servicio_id, servicio_nombre } = lastServiceInfo.rows[0];
+    const stats = await query(
+      `SELECT
+         n.grupo,
+         SUM(CASE WHEN n.genero = 'M' AND a.presente = TRUE THEN 1 ELSE 0 END)::int AS ninos_presentes,
+         SUM(CASE WHEN n.genero = 'F' AND a.presente = TRUE THEN 1 ELSE 0 END)::int AS ninas_presentes,
+         COUNT(a.id)::int AS total_registrados,
+         SUM(CASE WHEN a.presente = TRUE THEN 1 ELSE 0 END)::int AS total_presentes
+       FROM asistencias a
+       INNER JOIN ninos n ON n.id = a.nino_id
+       WHERE a.fecha = $1 AND a.servicio_id = $2
+       GROUP BY n.grupo
+       ORDER BY n.grupo ASC`,
+      [fecha, servicio_id],
+    );
+
+    ultimoServicio = {
+      fecha,
+      servicioId: servicio_id,
+      servicioNombre: servicio_nombre,
+      stats: stats.rows.map((row) => ({
+        grupo: row.grupo,
+        ninosPresentes: row.ninos_presentes,
+        ninasPresentes: row.ninas_presentes,
+        totalRegistrados: row.total_registrados,
+        totalPresentes: row.total_presentes,
+      })),
+    };
+  }
+
   return {
     totalNinosActivos: totals.rows[0].total_ninos_activos,
     totalMaestrosActivos: totals.rows[0].total_maestros_activos,
@@ -1200,6 +1252,13 @@ async function getDashboardSummary() {
       total: row.total,
       presentes: row.presentes || 0,
     })),
+    ninosPorAula: ninosPorAula.rows.map((row) => ({
+      grupo: row.grupo,
+      ninos: row.ninos,
+      ninas: row.ninas,
+      total: row.total,
+    })),
+    ultimoServicio,
     recientes: recent.slice(0, 10),
   };
 }
