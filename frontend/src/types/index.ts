@@ -98,6 +98,24 @@ export interface DashboardSummary {
     total: number;
     presentes: number;
   }>;
+  ninosPorAula: Array<{
+    grupo: string;
+    ninos: number;
+    ninas: number;
+    total: number;
+  }>;
+  ultimoServicio: {
+    fecha: string;
+    servicioId: number;
+    servicioNombre: string;
+    stats: Array<{
+      grupo: string;
+      ninosPresentes: number;
+      ninasPresentes: number;
+      totalRegistrados: number;
+      totalPresentes: number;
+    }>;
+  } | null;
   recientes: AsistenciaRegistro[];
 }
 
