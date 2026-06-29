@@ -4,6 +4,7 @@ const {
   createNino,
   updateNino,
   deleteNino,
+  findNinoByNombre,
 } = require("../db");
 const { readJsonBody, sendJson, sendError, parseId } = require("../http");
 const { validateRequired, validateEnum, validateDate } = require("../middleware/validator");
@@ -138,4 +139,15 @@ async function handleDelete(req, res) {
   sendJson(res, 200, { message: "Nino eliminado" });
 }
 
-module.exports = { handleList, handleGet, handleCreate, handleUpdate, handleDelete };
+async function handleSearch(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const nombre = url.searchParams.get("nombre");
+  if (!nombre) {
+    sendJson(res, 200, null);
+    return;
+  }
+  const result = await findNinoByNombre(nombre);
+  sendJson(res, 200, result);
+}
+
+module.exports = { handleList, handleGet, handleCreate, handleUpdate, handleDelete, handleSearch };

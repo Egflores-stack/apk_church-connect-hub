@@ -795,6 +795,16 @@ async function deleteNino(id) {
   return result.rowCount > 0;
 }
 
+async function findNinoByNombre(nombre) {
+  const result = await query(
+    `SELECT id, nombre, grupo, estado
+     FROM ninos
+     WHERE nombre ILIKE $1 LIMIT 1`,
+    [nombre]
+  );
+  return result.rows[0] ? mapNino(result.rows[0]) : null;
+}
+
 async function listStaff(filters = {}) {
   const conditions = [];
   const params = [];
@@ -1477,6 +1487,7 @@ module.exports = {
   createNino,
   updateNino,
   deleteNino,
+  findNinoByNombre,
   listStaff,
   getStaffById,
   createStaff,

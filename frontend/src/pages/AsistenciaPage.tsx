@@ -34,12 +34,12 @@ import type { Maestro, Nino, Turno, Servicio } from "@/types";
 
 const DEFAULT_GROUP = "3-6";
 
-const REFERENCE_DATE = new Date("2026-06-22T12:00:00");
+const REFERENCE_DATE = new Date("2026-06-24T12:00:00");
 const ROTATION_GROUPS: Turno[] = ["grupo-d", "grupo-a", "grupo-b", "grupo-c"];
 
 function calculateCurrentGroup(date: Date): Turno {
-  const startOfRef = startOfWeek(REFERENCE_DATE, { weekStartsOn: 1 });
-  const startOfSelected = startOfWeek(date, { weekStartsOn: 1 });
+  const startOfRef = startOfWeek(REFERENCE_DATE, { weekStartsOn: 3 });
+  const startOfSelected = startOfWeek(date, { weekStartsOn: 3 });
   const weeksDiff = differenceInWeeks(startOfSelected, startOfRef);
   const index = ((weeksDiff % 4) + 4) % 4;
   return ROTATION_GROUPS[index];
@@ -179,19 +179,13 @@ export default function AsistenciaPage() {
   const aulasStandard = ["3-6", "7-9", "10-12"];
 
   useEffect(() => {
-    if (!canSeeAll && allowedTurno && grupoTrabajo !== allowedTurno) {
-      setGrupoTrabajo(allowedTurno as Turno);
-    }
-  }, [allowedTurno, canSeeAll]);
-
-  useEffect(() => {
     if (!canSeeAll && allowedAula && grupo !== allowedAula) {
       setGrupo(allowedAula);
     }
-  }, [allowedAula, canSeeAll]);
+  }, [allowedAula, canSeeAll, grupo]);
 
   useEffect(() => {
-    if (fecha && canSeeAll) {
+    if (fecha) {
       try {
         const selectedDate = new Date(fecha + "T12:00:00");
         if (!isNaN(selectedDate.getTime())) {
@@ -202,7 +196,7 @@ export default function AsistenciaPage() {
         console.error("Error calculating auto group", e);
       }
     }
-  }, [fecha, canSeeAll]);
+  }, [fecha]);
 
   const ninosDelAula = useMemo(
     () =>
