@@ -264,6 +264,10 @@ export async function deleteUser(id: number) {
   });
 }
 
+export async function findNinoByName(nombre: string) {
+  return apiFetch<Nino | null>(`/api/ninos/buscar?nombre=${encodeURIComponent(nombre)}`);
+}
+
 export async function getRolePermissions() {
   return asArray<RolePermission>(await apiFetch<unknown>("/api/permisos/roles")).map((item) => ({
     ...item,

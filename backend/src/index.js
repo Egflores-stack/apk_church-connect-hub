@@ -24,7 +24,7 @@ const { handleLogin } = require("./routes/auth");
 const { handleGetUsers, handleGetUser, handleCreateUser, handleUpdateUser, handleDeleteUser } = require("./routes/users");
 const { handleList: handleListMaestros, handleGet: handleGetMaestro, handleCreate: handleCreateMaestro, handleUpdate: handleUpdateMaestro, handleDelete: handleDeleteMaestro } = require("./routes/maestros");
 const { handleList: handleListStaff, handleGet: handleGetStaff, handleCreate: handleCreateStaff, handleUpdate: handleUpdateStaff, handleDelete: handleDeleteStaff } = require("./routes/staff");
-const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino } = require("./routes/ninos");
+const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino, handleSearch: handleSearchNinos } = require("./routes/ninos");
 const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance, handleCloseAttendance, handleReopenAttendance } = require("./routes/asistencia");
 const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
 const { handleList: handleListServicios, handleCreate: handleCreateServicio, handleUpdate: handleUpdateServicio } = require("./routes/servicios");
@@ -259,6 +259,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ── Ninos ──
+    if (pathname === "/api/ninos/buscar" && req.method === "GET") {
+      const auth = await requireAnyPermission(req, res, ["ninos.manage", "attendance.manage"]);
+      if (!auth) return;
+      await handleSearchNinos(req, res, auth);
+      return;
+    }
     if (pathname === "/api/ninos" && req.method === "GET") {
       const auth = await requireAnyPermission(req, res, ["ninos.manage", "attendance.manage"]);
       if (!auth) return;

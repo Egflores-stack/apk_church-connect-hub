@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createNino, updateNino, getServicios } from "@/lib/api";
+import { createNino, updateNino, getServicios, findNinoByName } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { formatServicioOption } from "@/lib/servicios";
 import type { Estado, Nino, Servicio } from "@/types";
@@ -34,6 +34,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
   const [form, setForm] = useState(emptyForm);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [loading, setLoading] = useState(false);
+  const [duplicateNino, setDuplicateNino] = useState<Nino | null>(null);
 
   const serviciosActivos = useMemo(
     () => (Array.isArray(servicios) ? servicios.filter((s) => s.estado === "activo") : []),
@@ -58,6 +59,24 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
     }
     loadServicios();
   }, [editingNino]);
+
+  useEffect(() => {
+    if (editingNino || !form.nombre.trim() || form.nombre.length < 3) {
+      setDuplicateNino(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const found = await findNinoByName(form.nombre.trim());
+        setDuplicateNino(found);
+      } catch (err) {
+        console.error("Error checking duplicate name", err);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [form.nombre, editingNino]);
 
   useEffect(() => {
     if (editingNino) {
@@ -85,6 +104,13 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
     if (!form.nombre.trim()) {
         toast.error("El nombre es obligatorio.");
         return;
+    }
+
+    if (!editingNino && duplicateNino) {
+      const confirm = window.confirm(
+        `Ya existe un niño registrado con el nombre ${duplicateNino.nombre}. ¿Deseas continuar de todas formas?`
+      );
+      if (!confirm) return;
     }
     // Bug 4: Date of birth is now optional in frontend.
     if (!form.servicioId) {
