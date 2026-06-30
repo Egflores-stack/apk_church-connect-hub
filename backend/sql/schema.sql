@@ -13,6 +13,9 @@ ALTER TABLE users
 DROP CONSTRAINT IF EXISTS users_role_check;
 
 ALTER TABLE users
+ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'supervisor', 'digitador', 'visualizador', 'maestro'));
+
+ALTER TABLE users
 ADD COLUMN IF NOT EXISTS fecha_cumpleanos DATE;
 
 CREATE TABLE IF NOT EXISTS maestros (
@@ -23,6 +26,7 @@ CREATE TABLE IF NOT EXISTS maestros (
   fecha_cumpleanos DATE,
   genero VARCHAR(20),
   grupo VARCHAR(20),
+  grupo_trabajo VARCHAR(20),
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
   creado_en TIMESTAMP NOT NULL DEFAULT NOW()
@@ -34,12 +38,17 @@ ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
 ALTER TABLE maestros
 ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
 
+ALTER TABLE maestros
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
 CREATE TABLE IF NOT EXISTS ninos (
   id SERIAL PRIMARY KEY,
   nombre VARCHAR(150) NOT NULL,
-  fecha_nacimiento DATE NOT NULL,
+  fecha_nacimiento DATE,
   genero VARCHAR(20),
+  foto_url TEXT,
   grupo VARCHAR(20) NOT NULL,
+  grupo_trabajo VARCHAR(20),
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
   responsable VARCHAR(150),
   telefono_responsable VARCHAR(30),
@@ -50,10 +59,17 @@ CREATE TABLE IF NOT EXISTS ninos (
 ALTER TABLE ninos
 ADD COLUMN IF NOT EXISTS genero VARCHAR(20);
 
+ALTER TABLE ninos
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
+ALTER TABLE ninos
+ADD COLUMN IF NOT EXISTS foto_url TEXT;
+
 CREATE TABLE IF NOT EXISTS asistencias (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
+  grupo_trabajo VARCHAR(20),
   nino_id INTEGER NOT NULL REFERENCES ninos(id) ON DELETE CASCADE,
   maestro_id INTEGER REFERENCES maestros(id) ON DELETE SET NULL,
   presente BOOLEAN NOT NULL DEFAULT FALSE,
@@ -66,16 +82,23 @@ CREATE TABLE IF NOT EXISTS asistencias (
 ALTER TABLE asistencias
 ADD COLUMN IF NOT EXISTS justificacion VARCHAR(200);
 
+ALTER TABLE asistencias
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
 CREATE TABLE IF NOT EXISTS asistencias_maestros (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
   turno VARCHAR(20) NOT NULL CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d')),
+  grupo_trabajo VARCHAR(20),
   maestro_id INTEGER NOT NULL REFERENCES maestros(id) ON DELETE CASCADE,
   presente BOOLEAN NOT NULL DEFAULT FALSE,
   registrado_por VARCHAR(150) NOT NULL,
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, turno, maestro_id)
 );
+
+ALTER TABLE asistencias_maestros
+ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
 
 ALTER TABLE asistencias_maestros
 ADD COLUMN IF NOT EXISTS justificacion VARCHAR(200);
@@ -182,7 +205,7 @@ CREATE TABLE IF NOT EXISTS system_catalogs (
   id INTEGER PRIMARY KEY,
   aulas JSONB NOT NULL DEFAULT '["3-6","7-9","10-12"]'::jsonb,
   turnos JSONB NOT NULL DEFAULT '["grupo-a","grupo-b","grupo-c","grupo-d"]'::jsonb,
-  roles JSONB NOT NULL DEFAULT '["admin","supervisor","digitador"]'::jsonb,
+  roles JSONB NOT NULL DEFAULT '["admin","supervisor","digitador","visualizador","maestro"]'::jsonb,
   edades JSONB NOT NULL DEFAULT '[{"label":"3-6 anos","min":3,"max":6},{"label":"7-9 anos","min":7,"max":9},{"label":"10-12 anos","min":10,"max":12}]'::jsonb,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
@@ -231,6 +254,7 @@ UPDATE maestros SET grupo = '3-6' WHERE grupo = '4-6';
 UPDATE system_catalogs SET
   aulas = '["3-6","7-9","10-12"]'::jsonb,
   turnos = '["grupo-a","grupo-b","grupo-c","grupo-d"]'::jsonb,
+  roles = '["admin","supervisor","digitador","visualizador","maestro"]'::jsonb,
   edades = '[{"label":"3-6 anos","min":3,"max":6},{"label":"7-9 anos","min":7,"max":9},{"label":"10-12 anos","min":10,"max":12}]'::jsonb
 WHERE id = 1;
 
@@ -246,3 +270,56 @@ WHERE servicio_id IS NULL;
 
 -- Staff: grupo de trabajo (A/B/C/D)
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
+
+-- Migración a grupo_trabajo
+ALTER TABLE maestros ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+ALTER TABLE ninos ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
+
+UPDATE maestros SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
+UPDATE ninos SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
+UPDATE asistencias SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
+UPDATE asistencias_maestros SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
+
+-- ── MEJORAS ASISTENCIA ──
+
+-- Agregar columnas de cierre y servicio a asistencias
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
+
+-- Actualizar restriccion unica para incluir servicio_id en lugar de turno
+ALTER TABLE asistencias DROP CONSTRAINT IF EXISTS asistencias_unicas;
+ALTER TABLE asistencias ADD CONSTRAINT asistencias_unicas UNIQUE (fecha, servicio_id, nino_id);
+
+-- Lo mismo para asistencias_maestros
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
+
+ALTER TABLE asistencias_maestros DROP CONSTRAINT IF EXISTS asistencias_maestros_unicas;
+ALTER TABLE asistencias_maestros ADD CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, servicio_id, maestro_id);
+
+-- Migrar datos existentes de turno a servicio_id basandose en el nombre si es posible
+-- Esto es aproximado y depende de que los nombres de los servicios coincidan con los antiguos turnos
+UPDATE asistencias
+SET servicio_id = (SELECT id FROM servicios WHERE nombre ILIKE '%' || asistencias.turno || '%' LIMIT 1)
+WHERE servicio_id IS NULL;
+
+UPDATE asistencias_maestros
+SET servicio_id = (SELECT id FROM servicios WHERE nombre ILIKE '%' || asistencias_maestros.turno || '%' LIMIT 1)
+WHERE servicio_id IS NULL;
+
+-- Fix users_role_check constraint to include digitador and visualizador
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'supervisor', 'digitador', 'visualizador', 'maestro'));
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS maestro_id INTEGER REFERENCES maestros(id);
+
+ALTER TABLE ninos ALTER COLUMN fecha_nacimiento DROP NOT NULL;
+
+-- ── PERFORMANCE INDEXES ──
+CREATE INDEX IF NOT EXISTS idx_ninos_estado_grupo ON ninos(estado, grupo);
+CREATE INDEX IF NOT EXISTS idx_maestros_estado_grupo ON maestros(estado, grupo);
+CREATE INDEX IF NOT EXISTS idx_maestros_grupo_trabajo ON maestros(grupo_trabajo);

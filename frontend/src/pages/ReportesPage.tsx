@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, FileBarChart, TriangleAlert, Users, Users2 } from "lucide-react";
+import { Download, FileBarChart, FileSpreadsheet, TriangleAlert, Users, Users2 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -10,13 +11,43 @@ import { hasPermission } from "@/lib/auth";
 import type { AdvancedReportResponse } from "@/types";
 
 function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
-  const csv = [headers.join(","), ...rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const separator = ",";
+  const csvContent = [
+    headers.map(h => `"${String(h).replaceAll('"', '""')}"`).join(separator),
+    ...rows.map((row) =>
+      row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(separator)
+    )
+  ].join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  link.href = url;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(link.href);
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 100);
+}
+
+function downloadXlsx(filename: string, sheets: Record<string, Array<Array<string | number>>>) {
+  const workbook = XLSX.utils.book_new();
+
+  Object.entries(sheets).forEach(([name, rows]) => {
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(workbook, worksheet, name);
+  });
+
+  const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([excelBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 100);
 }
 
 export default function ReportesPage() {
@@ -67,6 +98,54 @@ export default function ReportesPage() {
       ["Nombre", "Aula", "Turno", "Registros", "Presentes", "Ausencias", "Porcentaje"],
       report.childrenAlerts.map((row) => [row.nombre, row.grupo, row.turno, row.total_registros, row.total_presentes, row.total_ausencias, row.porcentaje]),
     );
+  }
+
+  function exportXlsx() {
+    if (!report) {
+      return;
+    }
+
+    const sheets: Record<string, Array<Array<string | number>>> = {};
+
+    // Hoja: Resumen Consolidado
+    const consolidatedHeaders = ["Tipo", "Nombre", "Aula/Cargo", "Turno", "Registros", "Presentes/Dias", "Porcentaje"];
+    const consolidatedRows: Array<Array<string | number>> = [];
+    report.teachers.forEach((m) => {
+      consolidatedRows.push(["Maestro", m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
+    });
+    report.childrenAlerts.forEach((n) => {
+      consolidatedRows.push(["Alerta Niño", n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, `${n.porcentaje}%`]);
+    });
+    if (report.staff) {
+      report.staff.forEach((s) => {
+        consolidatedRows.push(["Staff", s.nombre, s.cargo, "N/A", s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
+      });
+    }
+    sheets["Resumen Consolidado"] = [consolidatedHeaders, ...consolidatedRows];
+
+    // Hoja: Histórico de Asistencia Diaria
+    const historyHeaders = ["Fecha", "Turno", "Registros", "Presentes", "Porcentaje %"];
+    const historyRows = report.daily.map(d => [d.fecha, d.turno, d.total_registros, d.total_presentes, `${d.porcentaje}%`]);
+    sheets["Histórico Diaria"] = [historyHeaders, ...historyRows];
+
+    // Hoja: Maestros
+    const teachersHeaders = ["Nombre", "Aula", "Turno", "Registros", "Días Presente", "Porcentaje %"];
+    const teachersRows = report.teachers.map(m => [m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
+    sheets["Maestros"] = [teachersHeaders, ...teachersRows];
+
+    // Hoja: Alertas Niños
+    const alertsHeaders = ["Nombre", "Aula", "Turno", "Registros", "Presentes", "Ausencias", "Porcentaje %"];
+    const alertsRows = report.childrenAlerts.map(n => [n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, n.total_ausencias, `${n.porcentaje}%`]);
+    sheets["Alertas Niños"] = [alertsHeaders, ...alertsRows];
+
+    // Hoja: Staff
+    if (report.staff && report.staff.length > 0) {
+      const staffHeaders = ["Nombre", "Cargo", "Registros", "Días Presente", "Porcentaje %"];
+      const staffRows = report.staff.map(s => [s.nombre, s.cargo, s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
+      sheets["Staff"] = [staffHeaders, ...staffRows];
+    }
+
+    downloadXlsx(`reporte-consolidado-${currentYear}-${mes}.xlsx`, sheets);
   }
 
   if (!hasPermission("reports.view")) {
@@ -121,7 +200,10 @@ export default function ReportesPage() {
               </Select>
             </div>
             <div className="flex flex-col gap-2 pt-2">
-              <Button className="gap-2" onClick={exportTeacherCsv} disabled={!report || !hasPermission("reports.export")}>
+              <Button className="gap-2" onClick={exportXlsx} disabled={!report || !hasPermission("reports.export")}>
+                <FileSpreadsheet className="h-4 w-4" /> Exportar Excel (.xlsx)
+              </Button>
+              <Button variant="outline" className="gap-2" onClick={exportTeacherCsv} disabled={!report || !hasPermission("reports.export")}>
                 <Download className="h-4 w-4" /> Exportar maestros CSV
               </Button>
               <Button variant="outline" className="gap-2" onClick={exportChildrenAlertsCsv} disabled={!report || !hasPermission("reports.export")}>

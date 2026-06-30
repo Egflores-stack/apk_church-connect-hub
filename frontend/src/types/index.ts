@@ -9,6 +9,9 @@ export interface User {
   fechaCumpleanos?: string;
   role: UserRole;
   estado?: Estado;
+  maestroId?: number | null;
+  aula?: string | null;
+  grupoTrabajo?: Turno | null;
 }
 
 export interface Maestro {
@@ -19,8 +22,10 @@ export interface Maestro {
   fechaCumpleanos: string;
   genero?: string;
   grupo?: string;
+  grupoTrabajo?: Turno;
   turno: Turno;
   estado: Estado;
+  creadoEn?: string;
 }
 
 export interface Nino {
@@ -29,7 +34,9 @@ export interface Nino {
   edad: number;
   fechaNacimiento: string;
   genero?: string;
+  fotoUrl?: string;
   grupo: string;
+  grupo_trabajo?: Turno;
   servicioId?: number | null;
   servicioNombre?: string | null;
   /** @deprecated Solo uso interno de asistencia legacy */
@@ -37,12 +44,14 @@ export interface Nino {
   responsable?: string;
   telefonoResponsable?: string;
   estado: Estado;
+  creadoEn?: string;
 }
 
 export interface AsistenciaRegistro {
   id: number;
   fecha: string;
   turno: Turno;
+  servicioId: number | null;
   ninoId: number;
   ninoNombre?: string;
   grupo?: string;
@@ -53,12 +62,15 @@ export interface AsistenciaRegistro {
   justificacion?: string;
   registradoPor: string;
   creadoEn: string;
+  cerrada?: boolean;
+  cerradaPor?: string | null;
 }
 
 export interface AsistenciaMaestroRegistro {
   id: number;
   fecha: string;
   turno: Turno;
+  servicioId: number | null;
   maestroId: number;
   maestroNombre: string;
   grupo?: string;
@@ -66,6 +78,8 @@ export interface AsistenciaMaestroRegistro {
   justificacion?: string;
   registradoPor: string;
   creadoEn: string;
+  cerrada?: boolean;
+  cerradaPor?: string | null;
 }
 
 export interface DashboardSummary {
@@ -84,6 +98,24 @@ export interface DashboardSummary {
     total: number;
     presentes: number;
   }>;
+  ninosPorAula: Array<{
+    grupo: string;
+    ninos: number;
+    ninas: number;
+    total: number;
+  }>;
+  ultimoServicio: {
+    fecha: string;
+    servicioId: number;
+    servicioNombre: string;
+    stats: Array<{
+      grupo: string;
+      ninosPresentes: number;
+      ninasPresentes: number;
+      totalRegistrados: number;
+      totalPresentes: number;
+    }>;
+  } | null;
   recientes: AsistenciaRegistro[];
 }
 
@@ -130,6 +162,7 @@ export interface StaffMember {
   cargo: string;
   grupo?: string;
   estado: Estado;
+  creadoEn?: string;
 }
 
 export interface StaffReportRow {

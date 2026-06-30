@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Save, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { KeyRound, Save, ShieldCheck, Trash2, UserCog, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createUser, deleteUser, getRolePermissions, getUsers, updateUser } from "@/lib/api";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { createUser, deleteUser, getMaestros, getRolePermissions, getUsers, updateUser } from "@/lib/api";
 import { hasPermission } from "@/lib/auth";
-import type { Estado, RolePermission, User } from "@/types";
+import type { Estado, RolePermission, User, Maestro } from "@/types";
 
 const formBase = {
   nombre: "",
@@ -18,20 +19,28 @@ const formBase = {
   fechaCumpleanos: "",
   role: "digitador",
   estado: "activo" as Estado,
+  maestroId: null as number | null,
 };
 
 export default function UsuariosPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<RolePermission[]>([]);
+  const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [form, setForm] = useState(formBase);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const [usersData, permissionsData] = await Promise.all([getUsers(), getRolePermissions()]);
+        const [usersData, permissionsData, maestrosData] = await Promise.all([
+          getUsers(),
+          getRolePermissions(),
+          getMaestros({ estado: 'activo' })
+        ]);
         setUsers(usersData);
         setPermissions(permissionsData);
+        setMaestros(maestrosData);
         if (permissionsData[0] && !formBase.role) {
           setForm((current) => ({ ...current, role: permissionsData[0].role }));
         }
@@ -52,7 +61,9 @@ export default function UsuariosPage() {
       fechaCumpleanos: user.fechaCumpleanos || "",
       role: user.role,
       estado: (user.estado || "activo") as Estado,
+      maestroId: user.maestroId || null,
     });
+    setDialogOpen(true);
   }
 
   function resetForm() {
@@ -61,6 +72,7 @@ export default function UsuariosPage() {
       ...formBase,
       role: permissions[0]?.role || formBase.role,
     });
+    setDialogOpen(false);
   }
 
   async function handleSubmit() {
@@ -115,68 +127,93 @@ export default function UsuariosPage() {
 
   return (
     <AppLayout>
-      <PageHeader title="Usuarios y Permisos" description="Administra cuentas del sistema y revisa el alcance de cada rol" />
+      <PageHeader
+        title="Usuarios y Permisos"
+        description="Administra cuentas del sistema y revisa el alcance de cada rol"
+        actions={
+          <Button onClick={() => setDialogOpen(true)} className="gap-2">
+            <UserPlus className="h-4 w-4" /> Nuevo Usuario
+          </Button>
+        }
+      />
 
-      <div className="grid gap-6 xl:grid-cols-[1.1fr_1.4fr]">
-        <div className="space-y-6">
-          <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2">
-              <UserCog className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-foreground">{editingId ? "Editar usuario" : "Nuevo usuario"}</h3>
+      <Dialog open={dialogOpen} onOpenChange={(open) => {
+        if (!open) resetForm();
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">{editingId ? "Editar usuario" : "Nuevo usuario"}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>Nombre</Label>
+              <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Correo</Label>
+              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>{editingId ? "Nueva contraseña opcional" : "Contraseña"}</Label>
+              <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Fecha de cumpleaños</Label>
+              <Input type="date" value={form.fechaCumpleanos} onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Rol</Label>
+              <Select value={form.role} onValueChange={(value) => setForm({ ...form, role: value })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {permissionsList.map((item) => (
+                    <SelectItem key={item.role} value={item.role}>{item.role}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Estado</Label>
+              <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="activo">Activo</SelectItem>
+                  <SelectItem value="inactivo">Inactivo</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
-            <div className="grid gap-4">
+            {form.role === 'maestro' && (
               <div className="space-y-2">
-                <Label>Nombre</Label>
-                <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Correo</Label>
-                <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>{editingId ? "Nueva contrasena opcional" : "Contrasena"}</Label>
-                <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Fecha de cumpleanos</Label>
-                <Input type="date" value={form.fechaCumpleanos} onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Rol</Label>
-                <Select value={form.role} onValueChange={(value) => setForm({ ...form, role: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Label>Maestro asociado</Label>
+                <Select
+                  value={form.maestroId ? String(form.maestroId) : "ninguno"}
+                  onValueChange={(value) => setForm({ ...form, maestroId: value === "ninguno" ? null : Number(value) })}
+                >
+                  <SelectTrigger><SelectValue placeholder="Seleccionar maestro" /></SelectTrigger>
                   <SelectContent>
-                    {permissionsList.map((item) => (
-                      <SelectItem key={item.role} value={item.role}>{item.role}</SelectItem>
+                    <SelectItem value="ninguno">Ninguno</SelectItem>
+                    {maestros.map((m) => (
+                      <SelectItem key={m.id} value={String(m.id)}>{m.nombre} ({m.grupo})</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Estado</Label>
-                <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="activo">Activo</SelectItem>
-                    <SelectItem value="inactivo">Inactivo</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Button onClick={handleSubmit} className="gap-2">
-                <Save className="h-4 w-4" /> {editingId ? "Actualizar" : "Guardar"}
-              </Button>
-              {editingId && (
-                <Button variant="outline" onClick={resetForm}>
-                  Cancelar edicion
-                </Button>
-              )}
-            </div>
+            )}
           </div>
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={resetForm}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSubmit} className="gap-2">
+              <Save className="h-4 w-4" /> {editingId ? "Actualizar" : "Guardar"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
+      <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">
+        <div className="space-y-6">
           <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
             <div className="mb-4 flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-primary" />

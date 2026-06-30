@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { NinoForm } from "@/components/ninos/NinoForm";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -8,30 +10,55 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
+import { format, startOfWeek, differenceInWeeks } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
+  closeAttendance,
   getAsistencias,
   getAsistenciasMaestros,
   getMaestros,
   getNinos,
   getServicios,
+  reopenAttendance,
   saveAsistencia,
   saveAsistenciaMaestro,
 } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
+import { hasPermission } from "@/lib/auth";
 import { useAuth } from "@/context/AuthContext";
 import type { Maestro, Nino, Turno, Servicio } from "@/types";
 
 const DEFAULT_GROUP = "3-6";
 
+const REFERENCE_DATE = new Date("2026-06-24T12:00:00");
+const ROTATION_GROUPS: Turno[] = ["grupo-d", "grupo-a", "grupo-b", "grupo-c"];
+
+function calculateCurrentGroup(date: Date): Turno {
+  const startOfRef = startOfWeek(REFERENCE_DATE, { weekStartsOn: 3 });
+  const startOfSelected = startOfWeek(date, { weekStartsOn: 3 });
+  const weeksDiff = differenceInWeeks(startOfSelected, startOfRef);
+  const index = ((weeksDiff % 4) + 4) % 4;
+  return ROTATION_GROUPS[index];
+}
+
 export default function AsistenciaPage() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [fecha, setFecha] = useState("");
-  const [turno, setTurno] = useState<Turno>("grupo-a");
-  const [grupo, setGrupo] = useState(DEFAULT_GROUP);
+  const [grupoTrabajo, setGrupoTrabajo] = useState<Turno>(() => {
+    if (user?.role === 'maestro' && user.grupoTrabajo) return user.grupoTrabajo as Turno;
+    return "grupo-a";
+  });
+  const [servicioId, setServicioId] = useState<string>("");
+  const [isCerrada, setIsCerrada] = useState(false);
+  const [grupo, setGrupo] = useState(() => {
+    if (user?.role === 'maestro' && user.aula) return user.aula;
+    return DEFAULT_GROUP;
+  });
   const [maestroId, setMaestroId] = useState<string>("");
   const [attendance, setAttendance] = useState<Record<number, boolean>>({});
   const [teacherAttendance, setTeacherAttendance] = useState<Record<number, boolean>>({});
@@ -43,15 +70,17 @@ export default function AsistenciaPage() {
   const [savingTeacherId, setSavingTeacherId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const { user } = useAuth();
+  const [ninoDialogOpen, setNinoDialogOpen] = useState(false);
 
   const specialServiceDates = useMemo(() => {
+    if (!Array.isArray(servicios)) return [];
     return servicios
-      .filter((s) => s.tipo === "especial" && s.fechaEspecial)
+      .filter((s) => s && s.tipo === "especial" && s.fechaEspecial)
       .map((s) => s.fechaEspecial!.slice(0, 10));
   }, [servicios]);
 
   const isServiceDate = (date: Date) => {
+    if (!date || isNaN(date.getTime())) return false;
     const day = date.getDay();
     // 0 = Sunday, 3 = Wednesday
     if (day === 0 || day === 3) {
@@ -68,22 +97,24 @@ export default function AsistenciaPage() {
   };
 
   useEffect(() => {
-    async function loadCatalogs() {
+    async function loadInitialData() {
       try {
         setLoading(true);
-        const [ninosData, maestrosData, serviciosData] = await Promise.all([
-          getNinos(),
-          getMaestros(),
-          getServicios({ estado: "activo" })
-        ]);
-        setNinos(ninosData);
-        setMaestros(maestrosData);
-        setServicios(serviciosData);
+        const serviciosData = await getServicios({ estado: "activo" }).catch(() => []);
+
+        const activeServicios = Array.isArray(serviciosData) ? serviciosData.filter(s => s.estado === 'activo') : [];
+        setServicios(activeServicios);
+
+        if (activeServicios.length > 0) {
+          setServicioId(String(activeServicios[0].id));
+        }
 
         // Find initial date (closest valid service date)
-        const specialDates = serviciosData
-          .filter((s) => s.tipo === "especial" && s.fechaEspecial)
-          .map((s) => s.fechaEspecial!.slice(0, 10));
+        const specialDates = Array.isArray(serviciosData)
+          ? serviciosData
+              .filter((s) => s.tipo === "especial" && s.fechaEspecial)
+              .map((s) => s.fechaEspecial!.slice(0, 10))
+          : [];
         
         let initialDate = "";
         const today = new Date();
@@ -113,31 +144,53 @@ export default function AsistenciaPage() {
         setFecha(initialDate);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo cargar la asistencia.");
+      }
+    }
+
+    loadInitialData();
+  }, []);
+
+  useEffect(() => {
+    async function loadParticipants() {
+      if (!grupo) return;
+      try {
+        setLoading(true);
+        const [ninosData, maestrosData] = await Promise.all([
+          getNinos({ estado: "activo", grupo }).catch(() => []),
+          getMaestros({ estado: "activo", grupo }).catch(() => []),
+        ]);
+        const ninosListLocal = Array.isArray(ninosData) ? ninosData : [];
+        const maestrosListLocal = Array.isArray(maestrosData) ? maestrosData : [];
+        setNinos(ninosListLocal);
+        setMaestros(maestrosListLocal);
+
+        // Fallback: If maestro user doesn't have aula/grupoTrabajo in session,
+        // use the loaded maestros list to find their profile by email.
+        if (user?.role === 'maestro' && (!user.aula || !user.grupoTrabajo)) {
+          const maestroProfile = maestrosListLocal.find(m => m.email?.toLowerCase() === user.email.toLowerCase());
+          if (maestroProfile) {
+            if (!user.aula && maestroProfile.grupo) setGrupo(maestroProfile.grupo);
+            if (!user.grupoTrabajo && (maestroProfile.grupoTrabajo || maestroProfile.turno)) {
+              setGrupoTrabajo((maestroProfile.grupoTrabajo || maestroProfile.turno) as Turno);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Error loading participants", err);
       } finally {
         setLoading(false);
       }
     }
-
-    loadCatalogs();
-  }, []);
+    loadParticipants();
+  }, [grupo, user?.email, user?.role, user?.aula, user?.grupoTrabajo]);
 
   const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
   const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
   const canSeeAll = canAccessAllAulas(user);
-  const allowedAula = getAllowedAula(user, maestrosList);
-  const allowedTurno = getAllowedTurno(user, maestrosList);
+  const allowedAula = useMemo(() => getAllowedAula(user, maestrosList), [user, maestrosList]);
+  const allowedTurno = useMemo(() => getAllowedTurno(user, maestrosList), [user, maestrosList]);
 
-  const gruposDisponibles = useMemo(
-    () =>
-      [...new Set(ninosList.filter((nino) => nino.turno === turno && (canSeeAll || nino.grupo === allowedAula)).map((nino) => nino.grupo))].sort(),
-    [allowedAula, canSeeAll, ninosList, turno],
-  );
-
-  useEffect(() => {
-    if (!canSeeAll && allowedTurno && turno !== allowedTurno) {
-      setTurno(allowedTurno);
-    }
-  }, [allowedTurno, canSeeAll, turno]);
+  const aulasStandard = ["3-6", "7-9", "10-12"];
 
   useEffect(() => {
     if (!canSeeAll && allowedAula && grupo !== allowedAula) {
@@ -146,21 +199,28 @@ export default function AsistenciaPage() {
   }, [allowedAula, canSeeAll, grupo]);
 
   useEffect(() => {
-    if (!gruposDisponibles.includes(grupo) && gruposDisponibles.length > 0) {
-      setGrupo(gruposDisponibles[0]);
+    if (fecha) {
+      try {
+        const selectedDate = new Date(fecha + "T12:00:00");
+        if (!isNaN(selectedDate.getTime())) {
+          const autoGroup = calculateCurrentGroup(selectedDate);
+          setGrupoTrabajo(autoGroup);
+        }
+      } catch (e) {
+        console.error("Error calculating auto group", e);
+      }
     }
-  }, [grupo, gruposDisponibles]);
+  }, [fecha]);
 
   const ninosDelAula = useMemo(
     () =>
       ninosList.filter(
         (nino) =>
-          nino.turno === turno &&
           nino.grupo === grupo &&
           nino.estado === "activo" &&
           (canSeeAll || nino.grupo === allowedAula),
       ),
-    [allowedAula, canSeeAll, ninosList, turno, grupo],
+    [allowedAula, canSeeAll, ninosList, grupo],
   );
 
   const ninosFiltrados = useMemo(() => {
@@ -169,25 +229,34 @@ export default function AsistenciaPage() {
       return ninosDelAula;
     }
 
-    return ninosDelAula.filter((nino) => nino.nombre.toLowerCase().includes(normalizedSearch));
+    return ninosDelAula.filter((nino) => nino.nombre?.toLowerCase().includes(normalizedSearch));
   }, [ninosDelAula, search]);
 
-  const maestrosActivosTurno = useMemo(
+  const maestrosFiltradosPorGrupoYAula = useMemo(
     () =>
       maestrosList.filter(
         (maestro) =>
-          maestro.turno === turno &&
+          (maestro.grupoTrabajo === grupoTrabajo || maestro.turno === grupoTrabajo) &&
+          (maestro.grupo || "") === grupo &&
           maestro.estado === "activo" &&
           (canSeeAll || (maestro.grupo || "") === allowedAula),
       ),
-    [allowedAula, canSeeAll, maestrosList, turno],
+    [allowedAula, canSeeAll, maestrosList, grupoTrabajo, grupo],
   );
 
-  const maestrosDelAula = useMemo(() => {
-    return maestrosActivosTurno.filter((maestro) => (maestro.grupo || "") === grupo);
-  }, [maestrosActivosTurno, grupo]);
+  const maestrosDelAula = maestrosFiltradosPorGrupoYAula;
 
   useEffect(() => {
+    // Bug 3: Si el usuario actual es un maestro de este grupo/aula, seleccionarlo automáticamente
+    const currentUserAsMaestro = maestrosDelAula.find(
+      (m) => m.email?.toLowerCase() === user?.email?.toLowerCase()
+    );
+
+    if (currentUserAsMaestro) {
+      setMaestroId(String(currentUserAsMaestro.id));
+      return;
+    }
+
     if (maestrosDelAula.length === 1) {
       setMaestroId(String(maestrosDelAula[0].id));
       return;
@@ -196,46 +265,60 @@ export default function AsistenciaPage() {
     if (!maestrosDelAula.some((maestro) => String(maestro.id) === maestroId)) {
       setMaestroId("");
     }
-  }, [grupo, maestroId, maestrosDelAula]);
+  }, [grupo, grupoTrabajo, maestrosDelAula, user?.email, maestroId]);
 
   useEffect(() => {
     async function loadAttendance() {
+      if (!servicioId || !fecha || !grupo) return;
       try {
         const [childRecords, teacherRecords] = await Promise.all([
-          getAsistencias(fecha, turno, grupo),
-          getAsistenciasMaestros(fecha, turno),
+          getAsistencias(fecha, grupoTrabajo, { grupo, servicioId }).catch(() => []),
+          getAsistenciasMaestros(fecha, grupoTrabajo, { servicioId, grupo }).catch(() => []),
         ]);
 
         const nextAttendance: Record<number, boolean> = {};
         const nextTeacherAttendance: Record<number, boolean> = {};
 
-        for (const record of childRecords) {
-          nextAttendance[record.ninoId] = record.presente;
-          if (record.maestroId) {
-            setMaestroId(String(record.maestroId));
+        let cerradaFlag = false;
+        if (Array.isArray(childRecords)) {
+          for (const record of childRecords) {
+            if (record && record.ninoId) {
+              nextAttendance[record.ninoId] = record.presente;
+              if (record.maestroId) {
+                setMaestroId(String(record.maestroId));
+              }
+              if (record.cerrada) cerradaFlag = true;
+            }
           }
         }
 
-        for (const record of teacherRecords) {
-          nextTeacherAttendance[record.maestroId] = record.presente;
+        if (Array.isArray(teacherRecords)) {
+          for (const record of teacherRecords) {
+            if (record && record.maestroId) {
+              nextTeacherAttendance[record.maestroId] = record.presente;
+              if (record.cerrada) cerradaFlag = true;
+            }
+          }
         }
 
         setAttendance(nextAttendance);
         setTeacherAttendance(nextTeacherAttendance);
+        setIsCerrada(cerradaFlag);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo consultar la asistencia.");
       }
     }
 
-    if (grupo && fecha) {
+    if (grupo && fecha && servicioId) {
       loadAttendance();
     }
-  }, [fecha, turno, grupo]);
+  }, [fecha, grupoTrabajo, grupo, servicioId]);
 
   async function marcarAsistenciaNino(ninoId: number, presente: boolean) {
+    if (isCerrada) return;
     const maestroSeleccionado = maestroId ? Number(maestroId) : null;
 
-    if (!maestroSeleccionado) {
+    if (!maestroSeleccionado && !isAdminOrSupervisor && user?.role !== "maestro") {
       toast.error("Selecciona primero el maestro del aula.");
       return;
     }
@@ -246,7 +329,8 @@ export default function AsistenciaPage() {
     try {
       await saveAsistencia({
         fecha,
-        turno,
+        turno: grupoTrabajo,
+        servicioId: Number(servicioId),
         ninoId,
         maestroId: maestroSeleccionado,
         presente,
@@ -262,13 +346,15 @@ export default function AsistenciaPage() {
   }
 
   async function marcarAsistenciaMaestro(maestroIdValue: number, presente: boolean) {
+    if (isCerrada) return;
     setTeacherAttendance((current) => ({ ...current, [maestroIdValue]: presente }));
     setSavingTeacherId(maestroIdValue);
 
     try {
       await saveAsistenciaMaestro({
         fecha,
-        turno,
+        turno: grupoTrabajo,
+        servicioId: Number(servicioId),
         maestroId: maestroIdValue,
         presente,
         registradoPor: user?.email ?? "admin@iglesia.com",
@@ -281,8 +367,48 @@ export default function AsistenciaPage() {
     }
   }
 
-  const presentesNinos = Object.entries(attendance).filter(([, presente]) => presente).length;
-  const presentesMaestros = Object.entries(teacherAttendance).filter(([, presente]) => presente).length;
+  const handleCloseAttendance = async () => {
+    if (!window.confirm("¿Estás seguro de cerrar la asistencia? No podrás modificar los registros después.")) return;
+    try {
+      await closeAttendance(fecha, Number(servicioId), grupo);
+      setIsCerrada(true);
+      toast.success("Asistencia cerrada correctamente.");
+    } catch (error) {
+      toast.error("No se pudo cerrar la asistencia.");
+    }
+  };
+
+  const handleReopenAttendance = async () => {
+    try {
+      await reopenAttendance(fecha, Number(servicioId), grupo);
+      setIsCerrada(false);
+      toast.success("Asistencia reabierta correctamente.");
+    } catch (error) {
+      toast.error("No se pudo reabrir la asistencia.");
+    }
+  };
+
+  const handleNinoCreated = (nuevoNino: Nino) => {
+    setNinos((current) => [...(Array.isArray(current) ? current : []), nuevoNino]);
+    setNinoDialogOpen(false);
+    toast.success(`${nuevoNino.nombre} ha sido registrado y agregado a la lista.`);
+  };
+
+  const presentesNinos = Object.entries(attendance || {}).filter(([, presente]) => presente).length;
+  const presentesMaestros = Object.entries(teacherAttendance || {}).filter(([, presente]) => presente).length;
+
+  const formattedDate = useMemo(() => {
+    if (!fecha) return "Seleccionar fecha";
+    try {
+      const d = new Date(fecha + "T12:00:00");
+      if (isNaN(d.getTime())) return "Fecha inválida";
+      return format(d, "PPP", { locale: es });
+    } catch (e) {
+      return "Error de fecha";
+    }
+  }, [fecha]);
+
+  const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
 
   return (
     <AppLayout>
@@ -290,15 +416,46 @@ export default function AsistenciaPage() {
         title="Asistencia por Aula y Grupo"
         description="El maestro marca ninos por nombre en su aula y el supervisor marca los maestros presentes del grupo"
         actions={
-          <Button disabled className="gap-2">
-            <Users className="h-4 w-4" /> Actualizacion inmediata
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="gap-2 border-primary/50 text-primary hover:bg-primary/5"
+              onClick={() => setNinoDialogOpen(true)}
+            >
+              <UserPlus className="h-4 w-4" /> Registrar Niño Nuevo
+            </Button>
+            {isCerrada ? (
+              isAdminOrSupervisor && (
+                <Button variant="outline" className="gap-2" onClick={handleReopenAttendance}>
+                  <Unlock className="h-4 w-4" /> Reabrir Asistencia
+                </Button>
+              )
+            ) : (
+              <Button variant="destructive" className="gap-2" onClick={handleCloseAttendance}>
+                <Lock className="h-4 w-4" /> Cerrar Asistencia
+              </Button>
+            )}
+            <Button disabled className="gap-2">
+              <Users className="h-4 w-4" /> Actualizacion inmediata
+            </Button>
+          </div>
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-5">
+        <div className="space-y-2">
+          <Label>Servicio</Label>
+          <Select value={servicioId} onValueChange={setServicioId}>
+            <SelectTrigger><SelectValue placeholder="Seleccionar servicio" /></SelectTrigger>
+            <SelectContent>
+              {(servicios || []).map((s) => (
+                <SelectItem key={s.id} value={String(s.id)}>{s.nombre}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <div className="space-y-2 flex flex-col">
-          <Label className="mb-1">Fecha de Servicio</Label>
+          <Label className="mb-1">Fecha</Label>
           <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
             <PopoverTrigger asChild>
               <Button
@@ -309,7 +466,7 @@ export default function AsistenciaPage() {
                 )}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {fecha ? format(new Date(fecha + "T12:00:00"), "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                <span>{formattedDate}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -333,8 +490,8 @@ export default function AsistenciaPage() {
         </div>
         <div className="space-y-2">
           <Label>Grupo</Label>
-          <Select value={turno} onValueChange={(value) => setTurno(value as Turno)}>
-            <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
+          <Select value={grupoTrabajo} onValueChange={(value) => setGrupoTrabajo(value as Turno)}>
+            <SelectTrigger disabled={!isAdminOrSupervisor}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="grupo-a">Grupo A</SelectItem>
               <SelectItem value="grupo-b">Grupo B</SelectItem>
@@ -346,9 +503,9 @@ export default function AsistenciaPage() {
         <div className="space-y-2">
           <Label>Aula</Label>
           <Select value={grupo} onValueChange={setGrupo}>
-            <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
+            <SelectTrigger disabled={!isAdminOrSupervisor}><SelectValue /></SelectTrigger>
             <SelectContent>
-              {gruposDisponibles.map((item) => (
+              {aulasStandard.map((item) => (
                 <SelectItem key={item} value={item}>{item} años</SelectItem>
               ))}
             </SelectContent>
@@ -357,9 +514,11 @@ export default function AsistenciaPage() {
         <div className="space-y-2">
           <Label>Maestro del Aula</Label>
           <Select value={maestroId} onValueChange={setMaestroId}>
-            <SelectTrigger><SelectValue placeholder="Selecciona un maestro" /></SelectTrigger>
+            <SelectTrigger disabled={!isAdminOrSupervisor && user?.role === "maestro"}>
+              <SelectValue placeholder="Selecciona un maestro" />
+            </SelectTrigger>
             <SelectContent>
-              {maestrosDelAula.map((maestro) => (
+              {(maestrosDelAula || []).map((maestro) => (
                 <SelectItem key={maestro.id} value={String(maestro.id)}>
                   {maestro.nombre}
                 </SelectItem>
@@ -379,11 +538,28 @@ export default function AsistenciaPage() {
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-primary" />
           <span className="text-sm text-muted-foreground">
-            Maestros presentes en grupo: <strong className="text-foreground">{presentesMaestros}/{maestrosActivosTurno.length}</strong>
+            Maestros presentes en grupo: <strong className="text-foreground">{presentesMaestros}/{maestrosFiltradosPorGrupoYAula.length}</strong>
           </span>
         </div>
         <div className="text-sm text-muted-foreground">Cada check se guarda al momento en backend.</div>
       </div>
+
+      <Dialog open={ninoDialogOpen} onOpenChange={setNinoDialogOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-display">Registrar Niño Nuevo</DialogTitle>
+          </DialogHeader>
+          <NinoForm
+            onSuccess={handleNinoCreated}
+            onCancel={() => setNinoDialogOpen(false)}
+            canSeeAll={canSeeAll}
+            defaultValues={{
+              grupo: grupo,
+              servicioId: servicioId,
+            }}
+          />
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in">
@@ -409,15 +585,15 @@ export default function AsistenciaPage() {
                   <label key={nino.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
                     <Checkbox
                       checked={presente}
-                      disabled={!maestroId || isSaving}
+                      disabled={(!maestroId && !isAdminOrSupervisor && user?.role !== "maestro") || isSaving || isCerrada || !hasPermission("attendance.manage")}
                       onCheckedChange={(checked) => marcarAsistenciaNino(nino.id, Boolean(checked))}
                     />
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                      <span className="text-xs font-bold text-primary">{nino.nombre.charAt(0)}</span>
+                      <span className="text-xs font-bold text-primary">{nino.nombre?.charAt(0) || "?"}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground">{nino.nombre}</p>
-                      <p className="text-xs text-muted-foreground">{nino.edad} años - Aula {nino.grupo}</p>
+                      <p className="text-sm font-medium text-foreground">{nino.nombre || "Sin nombre"}</p>
+                      <p className="text-xs text-muted-foreground">{(nino.edad !== undefined && nino.edad !== null) ? nino.edad : "?"} años - Aula {nino.grupo || "S/A"}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       {isSaving ? (
@@ -447,11 +623,11 @@ export default function AsistenciaPage() {
 
         <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in">
           <div className="border-b border-border/50 bg-muted/30 px-5 py-4">
-            <h3 className="text-sm font-semibold text-foreground">Maestros del Grupo</h3>
+            <h3 className="text-sm font-semibold text-foreground">Maestros del Grupo {grupoTrabajo === 'grupo-a' ? 'A' : grupoTrabajo === 'grupo-b' ? 'B' : grupoTrabajo === 'grupo-c' ? 'C' : grupoTrabajo === 'grupo-d' ? 'D' : grupoTrabajo} - Aula {grupo}</h3>
           </div>
-          {maestrosActivosTurno.length > 0 ? (
+          {maestrosFiltradosPorGrupoYAula.length > 0 ? (
             <div className="divide-y divide-border/30">
-              {maestrosActivosTurno.map((maestro) => {
+              {maestrosFiltradosPorGrupoYAula.map((maestro) => {
                 const presente = teacherAttendance[maestro.id] || false;
                 const isSaving = savingTeacherId === maestro.id;
 
@@ -467,12 +643,12 @@ export default function AsistenciaPage() {
                   <label key={maestro.id} className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/20">
                     <Checkbox
                       checked={presente}
-                      disabled={isSaving}
+                      disabled={isSaving || isCerrada || !hasPermission("attendance.manage")}
                       onCheckedChange={(checked) => marcarAsistenciaMaestro(maestro.id, Boolean(checked))}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground">{maestro.nombre}</p>
-                      <p className="text-xs text-muted-foreground">Aula {maestro.grupo || "Sin aula"} - {formatTurnoValue(maestro.turno)}</p>
+                      <p className="text-sm font-medium text-foreground">{maestro.nombre || "Sin nombre"}</p>
+                      <p className="text-xs text-muted-foreground">Aula {maestro.grupo || "Sin aula"} - {formatTurnoValue(maestro.turno || "")}</p>
                     </div>
                     {isSaving ? (
                       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />

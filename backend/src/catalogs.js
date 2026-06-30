@@ -3,7 +3,7 @@ const { query } = require("./db");
 const defaultCatalogs = {
   aulas: ["3-6", "7-9", "10-12"],
   turnos: ["grupo-a", "grupo-b", "grupo-c", "grupo-d"],
-  roles: ["admin", "supervisor", "digitador"],
+  roles: ["admin", "supervisor", "digitador", "visualizador", "maestro"],
   edades: [
     { label: "3-6 anos", min: 3, max: 6 },
     { label: "7-9 anos", min: 7, max: 9 },

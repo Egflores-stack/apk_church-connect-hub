@@ -30,15 +30,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const navItems = [
-  { path: "/", label: "Dashboard", icon: LayoutDashboard },
-  { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus },
+  { path: "/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+  { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "data.entry" },
   { path: "/usuarios", label: "Usuarios", icon: ShieldCheck, permission: "users.manage" },
-  { path: "/maestros", label: "Maestros", icon: Users },
-  { path: "/ninos", label: "Ninos", icon: Baby },
-  { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck },
-  { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio },
-  { path: "/reportes", label: "Reportes", icon: FileBarChart },
-  { path: "/parametrizacion", label: "Parametrizacion", icon: Settings },
+  { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.view" },
+  { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.view" },
+  { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.view" },
+  { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio, permission: "walkie-talkie.view" },
+  { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
+  { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
 ];
 
 export function MobileHeader() {

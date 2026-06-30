@@ -23,6 +23,7 @@ const defaultPermissions = {
       "maestros.manage",
       "ninos.manage",
       "reports.view",
+      "reports.export",
       "settings.manage",
       "chats.view",
       "chats.send_message",
@@ -32,7 +33,6 @@ const defaultPermissions = {
   digitador: {
     accessLevel: "operacion",
     permissions: [
-      "dashboard.view",
       "attendance.manage",
       "ninos.manage",
     ],
@@ -47,12 +47,8 @@ const defaultPermissions = {
   maestro: {
     accessLevel: "aula",
     permissions: [
-      "dashboard.view",
       "attendance.manage",
       "ninos.manage",
-      "reports.view",
-      "chats.view",
-      "chats.send_message",
     ],
   },
 };

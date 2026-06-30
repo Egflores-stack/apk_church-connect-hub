@@ -222,7 +222,7 @@ export async function getDashboard() {
 }
 
 export async function getUsers() {
-  return asArray<User>(await apiFetch<unknown>("/api/users"));
+  return apiFetchPaginatedArray<User>("/api/users");
 }
 
 export async function createUser(payload: {
@@ -232,6 +232,7 @@ export async function createUser(payload: {
   fechaCumpleanos?: string;
   role: string;
   estado?: string;
+  maestroId?: number | null;
 }) {
   return apiFetch<User>("/api/users", {
     method: "POST",
@@ -248,6 +249,7 @@ export async function updateUser(
     fechaCumpleanos?: string;
     role: string;
     estado?: string;
+    maestroId?: number | null;
   },
 ) {
   return apiFetch<User>(`/api/users/${id}`, {
@@ -262,6 +264,10 @@ export async function deleteUser(id: number) {
   });
 }
 
+export async function findNinoByName(nombre: string) {
+  return apiFetch<Nino | null>(`/api/ninos/buscar?nombre=${encodeURIComponent(nombre)}`);
+}
+
 export async function getRolePermissions() {
   return asArray<RolePermission>(await apiFetch<unknown>("/api/permisos/roles")).map((item) => ({
     ...item,
@@ -269,10 +275,19 @@ export async function getRolePermissions() {
   }));
 }
 
-export async function getMaestros(search?: string) {
+export async function getMaestros(filters?: { search?: string; estado?: string; grupo_trabajo?: string; grupo?: string }) {
   const params = new URLSearchParams();
-  if (search) {
-    params.set("search", search);
+  if (filters?.search) {
+    params.set("search", filters.search);
+  }
+  if (filters?.estado) {
+    params.set("estado", filters.estado);
+  }
+  if (filters?.grupo_trabajo) {
+    params.set("grupo_trabajo", filters.grupo_trabajo);
+  }
+  if (filters?.grupo) {
+    params.set("grupo", filters.grupo);
   }
 
   return apiFetchPaginatedArray<Maestro>("/api/maestros", params);
@@ -298,10 +313,13 @@ export async function deleteMaestro(id: number) {
   });
 }
 
-export async function getStaff(search?: string) {
+export async function getStaff(filters?: { search?: string; estado?: string }) {
   const params = new URLSearchParams();
-  if (search) {
-    params.set("search", search);
+  if (filters?.search) {
+    params.set("search", filters.search);
+  }
+  if (filters?.estado) {
+    params.set("estado", filters.estado);
   }
 
   return apiFetchPaginatedArray<StaffMember>("/api/staff", params);
@@ -327,7 +345,7 @@ export async function deleteStaff(id: number) {
   });
 }
 
-export async function getNinos(filters?: { search?: string; servicioId?: string | number; grupo?: string; estado?: string }) {
+export async function getNinos(filters?: { search?: string; servicioId?: string | number; grupo?: string; estado?: string; grupo_trabajo?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {
     params.set("search", filters.search);
@@ -337,6 +355,9 @@ export async function getNinos(filters?: { search?: string; servicioId?: string 
   }
   if (filters?.grupo && filters.grupo !== "todos") {
     params.set("grupo", filters.grupo);
+  }
+  if (filters?.grupo_trabajo) {
+    params.set("grupo_trabajo", filters.grupo_trabajo);
   }
   if (filters?.estado) {
     params.set("estado", filters.estado);
@@ -365,10 +386,13 @@ export async function deleteNino(id: number) {
   });
 }
 
-export async function getAsistencias(fecha: string, turno: string, grupo?: string) {
+export async function getAsistencias(fecha: string, turno: string, filters?: { grupo?: string; servicioId?: number | string }) {
   const params = new URLSearchParams({ fecha, turno });
-  if (grupo) {
-    params.set("grupo", grupo);
+  if (filters?.grupo) {
+    params.set("grupo", filters.grupo);
+  }
+  if (filters?.servicioId) {
+    params.set("servicioId", String(filters.servicioId));
   }
   return asArray<AsistenciaRegistro>(await apiFetch<unknown>(`/api/asistencias?${params.toString()}`));
 }
@@ -376,6 +400,7 @@ export async function getAsistencias(fecha: string, turno: string, grupo?: strin
 export async function saveAsistencia(payload: {
   fecha: string;
   turno: string;
+  servicioId: number;
   ninoId: number;
   maestroId: number | null;
   presente: boolean;
@@ -388,14 +413,21 @@ export async function saveAsistencia(payload: {
   });
 }
 
-export async function getAsistenciasMaestros(fecha: string, turno: string) {
+export async function getAsistenciasMaestros(fecha: string, turno: string, filters?: { servicioId?: number | string; grupo?: string }) {
   const params = new URLSearchParams({ fecha, turno });
+  if (filters?.servicioId) {
+    params.set("servicioId", String(filters.servicioId));
+  }
+  if (filters?.grupo) {
+    params.set("grupo", filters.grupo);
+  }
   return asArray<AsistenciaMaestroRegistro>(await apiFetch<unknown>(`/api/asistencias-maestros?${params.toString()}`));
 }
 
 export async function saveAsistenciaMaestro(payload: {
   fecha: string;
   turno: string;
+  servicioId: number;
   maestroId: number;
   presente: boolean;
   registradoPor: string;
@@ -403,6 +435,20 @@ export async function saveAsistenciaMaestro(payload: {
   return apiFetch<AsistenciaMaestroRegistro>("/api/asistencias-maestros", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export async function closeAttendance(fecha: string, servicioId: number, grupo?: string) {
+  return apiFetch<{ success: boolean }>("/api/asistencias/close", {
+    method: "POST",
+    body: JSON.stringify({ fecha, servicioId, grupo }),
+  });
+}
+
+export async function reopenAttendance(fecha: string, servicioId: number, grupo?: string) {
+  return apiFetch<{ success: boolean }>("/api/asistencias/reopen", {
+    method: "POST",
+    body: JSON.stringify({ fecha, servicioId, grupo }),
   });
 }
 

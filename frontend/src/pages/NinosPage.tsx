@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, User } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, User, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { NinoForm } from "@/components/ninos/NinoForm";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -12,19 +13,9 @@ import { Label } from "@/components/ui/label";
 import { createNino, deleteNino, getMaestros, getNinos, getServicios, updateNino } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula } from "@/lib/aulas";
 import { formatServicioOption } from "@/lib/servicios";
+import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import { useAuth } from "@/context/AuthContext";
-import type { Estado, Maestro, Nino, Servicio } from "@/types";
-
-const emptyForm = {
-  nombre: "",
-  fechaNacimiento: "",
-  genero: "M" as string,
-  grupo: "3-6",
-  servicioId: "" as string,
-  responsable: "",
-  telefonoResponsable: "",
-  estado: "activo" as Estado,
-};
+import type { Estado, Maestro, Nino, Servicio, Turno } from "@/types";
 
 export default function NinosPage() {
   const { user } = useAuth();
@@ -35,8 +26,11 @@ export default function NinosPage() {
   const [filterServicio, setFilterServicio] = useState("todos");
   const [filterGrupo, setFilterGrupo] = useState("todos");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [editingNino, setEditingNino] = useState<Nino | null>(null);
-  const [form, setForm] = useState(emptyForm);
+  const [viewingNino, setViewingNino] = useState<Nino | null>(null);
+
+  const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
   useEffect(() => {
     loadData();
@@ -67,10 +61,14 @@ export default function NinosPage() {
   const allowedAula = getAllowedAula(user, maestrosList);
 
   useEffect(() => {
-    if (!canSeeAll && allowedAula) {
-      setFilterGrupo(allowedAula);
+    if (!canSeeAll) {
+      if (user?.role === 'maestro' && user.aula) {
+        setFilterGrupo(user.aula);
+      } else if (allowedAula) {
+        setFilterGrupo(allowedAula);
+      }
     }
-  }, [allowedAula, canSeeAll]);
+  }, [allowedAula, canSeeAll, user]);
 
   const filtered = useMemo(
     () =>
@@ -88,55 +86,26 @@ export default function NinosPage() {
 
   function openCreate() {
     setEditingNino(null);
-    setForm({
-      ...emptyForm,
-      grupo: !canSeeAll && allowedAula ? allowedAula : emptyForm.grupo,
-      servicioId: serviciosActivos[0] ? String(serviciosActivos[0].id) : "",
-    });
     setDialogOpen(true);
   }
 
   function openEdit(nino: Nino) {
     setEditingNino(nino);
-    setForm({
-      nombre: nino.nombre,
-      fechaNacimiento: nino.fechaNacimiento,
-      genero: nino.genero || "M",
-      grupo: nino.grupo,
-      servicioId: nino.servicioId ? String(nino.servicioId) : "",
-      responsable: nino.responsable || "",
-      telefonoResponsable: nino.telefonoResponsable || "",
-      estado: nino.estado,
-    });
     setDialogOpen(true);
   }
 
-  async function handleSave() {
-    if (!form.servicioId) {
-      toast.error("Selecciona un servicio.");
-      return;
+  function openView(nino: Nino) {
+    setViewingNino(nino);
+    setViewDialogOpen(true);
+  }
+
+  function handleFormSuccess(nino: Nino) {
+    if (editingNino) {
+      setNinos((current) => (Array.isArray(current) ? current : []).map((item) => (item.id === nino.id ? nino : item)));
+    } else {
+      setNinos((current) => [nino, ...(Array.isArray(current) ? current : [])]);
     }
-
-    const payload = {
-      ...form,
-      servicioId: Number(form.servicioId),
-    };
-
-    try {
-      if (editingNino) {
-        const updated = await updateNino(editingNino.id, payload);
-        setNinos((current) => (Array.isArray(current) ? current : []).map((item) => (item.id === updated.id ? updated : item)));
-        toast.success("Nino actualizado.");
-      } else {
-        const created = await createNino(payload);
-        setNinos((current) => [created, ...(Array.isArray(current) ? current : [])]);
-        toast.success("Nino registrado.");
-      }
-
-      setDialogOpen(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo guardar el nino.");
-    }
+    setDialogOpen(false);
   }
 
   async function handleDelete(id: number) {
@@ -207,8 +176,12 @@ export default function NinosPage() {
                 <tr key={nino.id} className="border-b border-border/30 transition-colors hover:bg-muted/30">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                        <span className="text-xs font-bold text-primary">{nino.nombre.charAt(0)}</span>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 overflow-hidden">
+                        {nino.fotoUrl ? (
+                          <img src={nino.fotoUrl} alt={nino.nombre} className="h-full w-full object-cover" />
+                        ) : (
+                          <span className="text-xs font-bold text-primary">{nino.nombre.charAt(0)}</span>
+                        )}
                       </div>
                       <span className="text-sm font-medium text-foreground">{nino.nombre}</span>
                     </div>
@@ -220,12 +193,19 @@ export default function NinosPage() {
                   <td className="px-4 py-3"><StatusBadge status={nino.estado} /></td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(nino)}>
-                        <Pencil className="h-3.5 w-3.5" />
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openView(nino)} title="Ver detalles">
+                        <Eye className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(nino.id)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {canEdit && (
+                        <>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(nino)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(nino.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -241,70 +221,87 @@ export default function NinosPage() {
         )}
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
         <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">Detalles del Niño</DialogTitle>
+          </DialogHeader>
+          {viewingNino && (
+            <div className="space-y-4 py-2">
+              <div className="flex justify-center mb-4">
+                <div className="h-32 w-32 rounded-full overflow-hidden border-2 border-primary/20 bg-muted flex items-center justify-center">
+                  {viewingNino.fotoUrl ? (
+                    <img src={viewingNino.fotoUrl} alt={viewingNino.nombre} className="h-full w-full object-cover" />
+                  ) : (
+                    <User className="h-16 w-16 text-muted-foreground/30" />
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Nombre</Label>
+                  <p className="text-sm font-medium">{viewingNino.nombre}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Estado</Label>
+                  <div><StatusBadge status={viewingNino.estado} /></div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Edad</Label>
+                  <p className="text-sm">{viewingNino.edad} años</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Fecha Nacimiento</Label>
+                  <p className="text-sm">{viewingNino.fechaNacimiento ? new Date(viewingNino.fechaNacimiento).toLocaleDateString() : "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Género</Label>
+                  <p className="text-sm">{viewingNino.genero === "F" ? "Mujer" : "Varón"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Aula</Label>
+                  <p className="text-sm">Aula {viewingNino.grupo}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Servicio</Label>
+                  <p className="text-sm">{viewingNino.servicioNombre || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Responsable</Label>
+                  <p className="text-sm">{viewingNino.responsable || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Teléfono Resp.</Label>
+                  <p className="text-sm">{viewingNino.telefonoResponsable || "—"}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Fecha de registro</Label>
+                  <p className="text-sm">{viewingNino.creadoEn ? new Date(viewingNino.creadoEn).toLocaleString() : "—"}</p>
+                </div>
+              </div>
+              <Button onClick={() => setViewDialogOpen(false)} className="w-full">
+                Cerrar
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display">{editingNino ? "Editar Nino" : "Nuevo Nino"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label>Nombre completo</Label>
-              <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Fecha de nacimiento</Label>
-                <Input type="date" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Genero</Label>
-                <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="M">Varon</SelectItem>
-                    <SelectItem value="F">Mujer</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Aula</Label>
-                <Select value={form.grupo} onValueChange={(value) => setForm({ ...form, grupo: value })}>
-                  <SelectTrigger disabled={!canSeeAll}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="3-6">3-6 anos</SelectItem>
-                    <SelectItem value="7-9">7-9 anos</SelectItem>
-                    <SelectItem value="10-12">10-12 anos</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Servicio</Label>
-                <Select value={form.servicioId} onValueChange={(value) => setForm({ ...form, servicioId: value })}>
-                  <SelectTrigger><SelectValue placeholder="Seleccionar servicio" /></SelectTrigger>
-                  <SelectContent>
-                    {serviciosActivos.map((servicio) => (
-                      <SelectItem key={servicio.id} value={String(servicio.id)}>
-                        {formatServicioOption(servicio)} — {servicio.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Responsable</Label>
-              <Input value={form.responsable} onChange={(e) => setForm({ ...form, responsable: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Telefono del responsable</Label>
-              <Input value={form.telefonoResponsable} onChange={(e) => setForm({ ...form, telefonoResponsable: e.target.value })} />
-            </div>
-            <Button onClick={handleSave} className="w-full">
-              {editingNino ? "Guardar Cambios" : "Registrar Nino"}
-            </Button>
-          </div>
+          <NinoForm
+            editingNino={editingNino}
+            onSuccess={handleFormSuccess}
+            onCancel={() => setDialogOpen(false)}
+            canSeeAll={canSeeAll}
+            defaultValues={{
+              grupo: !canSeeAll && allowedAula ? allowedAula : "3-6",
+              servicioId: serviciosActivos[0] ? String(serviciosActivos[0].id) : "",
+            }}
+          />
         </DialogContent>
       </Dialog>
     </AppLayout>

@@ -4,6 +4,7 @@ const {
   createNino,
   updateNino,
   deleteNino,
+  findNinoByNombre,
 } = require("../db");
 const { readJsonBody, sendJson, sendError, parseId } = require("../http");
 const { validateRequired, validateEnum, validateDate } = require("../middleware/validator");
@@ -21,6 +22,7 @@ function buildFilters(url) {
   return {
     estado: url.searchParams.get("estado") || undefined,
     turno: normalizeTurno(url.searchParams.get("turno")) || undefined,
+    grupo_trabajo: normalizeTurno(url.searchParams.get("grupo_trabajo")) || undefined,
     servicioId: url.searchParams.get("servicioId") || undefined,
     grupo: url.searchParams.get("grupo") || undefined,
     search: url.searchParams.get("search") || undefined,
@@ -51,12 +53,12 @@ async function handleGet(req, res) {
 async function handleCreate(req, res) {
   const payload = await readJsonBody(req);
   payload.turno = normalizeTurno(payload.turno) || "grupo-a";
-  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "servicioId"]);
+  const required = validateRequired(payload, ["nombre", "grupo", "servicioId"]);
   if (!required.valid) {
     sendError(res, 400, required.error, { operation: "handleCreateNino", resource: "/api/ninos", fields: required.fields });
     return;
   }
-  if (!validateDate(payload.fechaNacimiento)) {
+  if (payload.fechaNacimiento && !validateDate(payload.fechaNacimiento)) {
     sendError(res, 400, "Fecha de nacimiento invalida (YYYY-MM-DD)", {
       operation: "handleCreateNino",
       resource: "/api/ninos",
@@ -91,7 +93,7 @@ async function handleUpdate(req, res) {
 
   const payload = await readJsonBody(req);
   payload.turno = normalizeTurno(payload.turno) || n.turno || "grupo-a";
-  const required = validateRequired(payload, ["nombre", "fechaNacimiento", "grupo", "servicioId"]);
+  const required = validateRequired(payload, ["nombre", "grupo", "servicioId"]);
   if (!required.valid) {
     sendError(res, 400, required.error, {
       operation: "handleUpdateNino",
@@ -102,7 +104,7 @@ async function handleUpdate(req, res) {
     });
     return;
   }
-  if (!validateDate(payload.fechaNacimiento)) {
+  if (payload.fechaNacimiento && !validateDate(payload.fechaNacimiento)) {
     sendError(res, 400, "Fecha de nacimiento invalida (YYYY-MM-DD)", {
       operation: "handleUpdateNino",
       resource: "/api/ninos/:id",
@@ -137,4 +139,15 @@ async function handleDelete(req, res) {
   sendJson(res, 200, { message: "Nino eliminado" });
 }
 
-module.exports = { handleList, handleGet, handleCreate, handleUpdate, handleDelete };
+async function handleSearch(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const nombre = url.searchParams.get("nombre");
+  if (!nombre) {
+    sendJson(res, 200, null);
+    return;
+  }
+  const result = await findNinoByNombre(nombre);
+  sendJson(res, 200, result);
+}
+
+module.exports = { handleList, handleGet, handleCreate, handleUpdate, handleDelete, handleSearch };

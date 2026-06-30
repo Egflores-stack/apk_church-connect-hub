@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Baby, Users, ClipboardCheck, Cake, BellRing } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatCard } from "@/components/shared/StatCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { getAppNotifications, getAdvancedReport, getDashboard, getNinos, getMaestros, getStaff } from "@/lib/api";
+import { hasPermission } from "@/lib/auth";
 import type { AdvancedReportResponse, AppNotification, DashboardSummary, Nino, Maestro, StaffMember } from "@/types";
 
 function getMonthFromIsoDate(value?: string) {
@@ -58,6 +60,30 @@ function formatBirthdayShort(dateStr?: string) {
   return `${day} de ${months[monthIndex]}`;
 }
 
+function formatDateLong(dateStr: string) {
+  const parts = dateStr.slice(0, 10).split("-");
+  if (parts.length < 3) return dateStr;
+  const months = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+  ];
+  const day = Number(parts[2]);
+  const monthIndex = Number(parts[1]) - 1;
+  const year = parts[0];
+  if (monthIndex < 0 || monthIndex > 11) return dateStr;
+  return `${day} de ${months[monthIndex]} ${year}`;
+}
+
 function getDaysUntil(dateStr?: string) {
   if (!dateStr) return undefined;
   const parts = dateStr.slice(0, 10).split("-");
@@ -80,12 +106,21 @@ function getDaysUntil(dateStr?: string) {
 interface BirthdayListItem {
   id: number;
   nombre: string;
+  fotoUrl?: string;
   dateStr: string;
   detail: string | null;
   daysUntil: number;
 }
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!hasPermission("dashboard.view")) {
+      navigate("/asistencia", { replace: true });
+    }
+  }, [navigate]);
+
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [report, setReport] = useState<AdvancedReportResponse | null>(null);
   const [ninos, setNinos] = useState<Nino[]>([]);
@@ -160,6 +195,7 @@ export default function DashboardPage() {
       items = ninosList.map((n) => ({
         id: n.id,
         nombre: n.nombre,
+        fotoUrl: n.fotoUrl,
         dateStr: n.fechaNacimiento,
         detail: n.grupo ? `Aula ${n.grupo}` : "Sin aula",
         daysUntil: getDaysUntil(n.fechaNacimiento) ?? 999,
@@ -459,8 +495,12 @@ export default function DashboardPage() {
             displayList.map((item) => (
               <div key={`${birthdayTab}-${item.id}`} className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary/10 text-secondary">
-                    <span className="text-sm font-bold">{item.nombre.charAt(0)}</span>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary/10 text-secondary overflow-hidden">
+                    {item.fotoUrl ? (
+                      <img src={item.fotoUrl} alt={item.nombre} className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="text-sm font-bold">{item.nombre.charAt(0)}</span>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">{item.nombre}</p>
@@ -486,7 +526,101 @@ export default function DashboardPage() {
       <div className="mt-6 rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
         <div className="mb-4 flex items-center gap-2">
           <Users className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold text-foreground">Conteo General por Aula</h3>
+          <h3 className="font-semibold text-foreground">Niños por Aula (Registrados)</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50 text-xs font-medium uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">Aula</th>
+                <th className="px-4 py-3">Niños (Varones)</th>
+                <th className="px-4 py-3">Niñas</th>
+                <th className="px-4 py-3">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {(dashboard?.ninosPorAula ?? []).map((item) => (
+                <tr key={item.grupo} className="hover:bg-muted/30">
+                  <td className="px-4 py-3 font-medium text-foreground">Aula {item.grupo}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{item.ninos}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{item.ninas}</td>
+                  <td className="px-4 py-3 font-semibold text-foreground">{item.total}</td>
+                </tr>
+              ))}
+              <tr className="bg-muted/20 font-bold">
+                <td className="px-4 py-3">Total General</td>
+                <td className="px-4 py-3">
+                  {(dashboard?.ninosPorAula ?? []).reduce((acc, item) => acc + item.ninos, 0)}
+                </td>
+                <td className="px-4 py-3">
+                  {(dashboard?.ninosPorAula ?? []).reduce((acc, item) => acc + item.ninas, 0)}
+                </td>
+                <td className="px-4 py-3 text-primary">
+                  {(dashboard?.ninosPorAula ?? []).reduce((acc, item) => acc + item.total, 0)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="mt-6 rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
+        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <ClipboardCheck className="h-4 w-4 text-success" />
+            <h3 className="font-semibold text-foreground">Asistencia del Último Servicio por Aula</h3>
+          </div>
+          {dashboard?.ultimoServicio && (
+            <p className="text-xs font-medium text-muted-foreground">
+              {dashboard.ultimoServicio.servicioNombre} — {formatDateLong(dashboard.ultimoServicio.fecha)}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {(dashboard?.ultimoServicio?.stats ?? []).map((stat) => {
+            const totalRegistradosAula = dashboard?.ninosPorAula.find(n => n.grupo === stat.grupo)?.total || 0;
+            const porcentaje = totalRegistradosAula > 0 ? Math.round((stat.totalPresentes / totalRegistradosAula) * 100) : 0;
+
+            return (
+              <div key={stat.grupo} className="rounded-lg border border-border/50 bg-muted/20 p-4">
+                <p className="mb-2 text-sm font-semibold text-foreground">Aula {stat.grupo}</p>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Niños presentes:</span>
+                    <span className="font-medium text-foreground">{stat.ninosPresentes}</span>
+                  </div>
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Niñas presentes:</span>
+                    <span className="font-medium text-foreground">{stat.ninasPresentes}</span>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-border/50 flex justify-between text-xs font-bold">
+                    <span className="text-foreground">Total {stat.totalPresentes} de {totalRegistradosAula}</span>
+                    <span className="text-primary">{porcentaje}%</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {dashboard?.ultimoServicio && (
+          <div className="mt-4 rounded-lg bg-primary/5 p-3 text-center">
+            <p className="text-sm font-bold text-primary">
+              Total del servicio: {dashboard.ultimoServicio.stats.reduce((acc, s) => acc + s.totalPresentes, 0)} presentes de {dashboard.ninosPorAula.reduce((acc, n) => acc + n.total, 0)} registrados ({Math.round((dashboard.ultimoServicio.stats.reduce((acc, s) => acc + s.totalPresentes, 0) / dashboard.ninosPorAula.reduce((acc, n) => acc + n.total, 0)) * 100)}%)
+            </p>
+          </div>
+        )}
+
+        {!loading && !dashboard?.ultimoServicio && (
+          <p className="text-sm text-muted-foreground py-4 text-center">No hay registros de asistencia recientes.</p>
+        )}
+      </div>
+
+      <div className="mt-6 rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
+        <div className="mb-4 flex items-center gap-2">
+          <Users className="h-4 w-4 text-primary" />
+          <h3 className="font-semibold text-foreground">Asistencia de Hoy por Aula</h3>
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {(dashboard?.asistenciaPorGrupo ?? []).map((item) => (

@@ -1,6 +1,6 @@
 ﻿const fs = require("fs");
 const { pool } = require("./config/db");
-const { isPasswordHashed } = require("./auth");
+const { isPasswordHashed, createPasswordHash } = require("./auth");
 const {
   seedUsers,
   seedMaestros,
@@ -26,6 +26,9 @@ function mapUser(row) {
     fechaCumpleanos: row.fecha_cumpleanos,
     role: row.role,
     estado: row.estado,
+    maestroId: row.maestro_id,
+    aula: row.aula,
+    grupoTrabajo: row.grupo_trabajo,
     creadoEn: row.creado_en,
   };
 }
@@ -37,7 +40,9 @@ function mapMaestro(row) {
     telefono: row.telefono,
     email: row.email,
     fechaCumpleanos: row.fecha_cumpleanos,
+    genero: row.genero,
     grupo: row.grupo,
+    grupoTrabajo: row.grupo_trabajo,
     turno: row.turno,
     estado: row.estado,
     creadoEn: row.creado_en,
@@ -51,7 +56,9 @@ function mapNino(row) {
     edad: Number(row.edad),
     fechaNacimiento: row.fecha_nacimiento,
     genero: row.genero,
+    fotoUrl: row.foto_url,
     grupo: row.grupo,
+    grupoTrabajo: row.grupo_trabajo,
     servicioId: row.servicio_id,
     servicioNombre: row.servicio_nombre || null,
     turno: row.turno,
@@ -82,6 +89,8 @@ function mapAttendance(row) {
     id: row.id,
     fecha: row.fecha,
     turno: row.turno,
+    grupoTrabajo: row.grupo_trabajo,
+    servicioId: row.servicio_id,
     ninoId: row.nino_id,
     ninoNombre: row.nino_nombre,
     grupo: row.grupo,
@@ -92,6 +101,8 @@ function mapAttendance(row) {
     justificacion: row.justificacion,
     registradoPor: row.registrado_por,
     creadoEn: row.creado_en,
+    cerrada: row.cerrada,
+    cerradaPor: row.cerrada_por,
   };
 }
 
@@ -100,6 +111,8 @@ function mapTeacherAttendance(row) {
     id: row.id,
     fecha: row.fecha,
     turno: row.turno,
+    grupoTrabajo: row.grupo_trabajo,
+    servicioId: row.servicio_id,
     maestroId: row.maestro_id,
     maestroNombre: row.maestro_nombre,
     grupo: row.grupo,
@@ -107,6 +120,8 @@ function mapTeacherAttendance(row) {
     justificacion: row.justificacion,
     registradoPor: row.registrado_por,
     creadoEn: row.creado_en,
+    cerrada: row.cerrada,
+    cerradaPor: row.cerrada_por,
   };
 }
 
@@ -147,13 +162,14 @@ async function seedDatabase() {
   if (maestrosCount.rows[0].total === 0) {
     for (const maestro of seedMaestros) {
       await query(
-        "INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        "INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, grupo, grupo_trabajo, turno, estado) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         [
           maestro.nombre,
           maestro.telefono,
           maestro.email,
           maestro.fechaCumpleanos,
           maestro.grupo || null,
+          maestro.turno, // Migrate turno to grupo_trabajo in seed
           maestro.turno,
           maestro.estado,
         ],
@@ -169,15 +185,17 @@ async function seedDatabase() {
           nombre,
           fecha_nacimiento,
           grupo,
+          grupo_trabajo,
           turno,
           responsable,
           telefono_responsable,
           estado
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           nino.nombre,
           nino.fechaNacimiento,
           nino.grupo,
+          nino.turno, // Migrate turno to grupo_trabajo in seed
           nino.turno,
           nino.responsable,
           nino.telefonoResponsable,
@@ -201,14 +219,16 @@ async function seedDatabase() {
         `INSERT INTO asistencias (
           fecha,
           turno,
+          grupo_trabajo,
           nino_id,
           maestro_id,
           presente,
           maestro_presente,
           registrado_por
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           attendance.fecha,
+          attendance.turno,
           attendance.turno,
           ninoResult.rows[0].id,
           maestroResult.rows[0]?.id || null,
@@ -228,21 +248,26 @@ async function getUsers(params = {}) {
   let idx = 1;
 
   if (params.estado) {
-    conditions.push(`estado = $${idx++}`);
+    conditions.push(`u.estado = $${idx++}`);
     values.push(params.estado);
   }
   if (params.search) {
-    conditions.push(`(nombre ILIKE $${idx} OR email ILIKE $${idx})`);
+    conditions.push(`(u.nombre ILIKE $${idx} OR u.email ILIKE $${idx})`);
     values.push(`%${params.search}%`);
     idx += 1;
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  const countResult = await query(`SELECT COUNT(*)::int AS total FROM users ${where}`, values);
+  const countResult = await query(`SELECT COUNT(*)::int AS total FROM users u ${where}`, values);
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, email, fecha_cumpleanos, role, estado, creado_en FROM users ${where} ORDER BY nombre ASC LIMIT $${idx++} OFFSET $${idx++}`,
+    `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, u.role, u.estado, u.maestro_id, u.creado_en,
+            m.grupo as aula, m.grupo_trabajo
+     FROM users u
+     LEFT JOIN maestros m ON m.id = u.maestro_id
+     ${where}
+     ORDER BY u.nombre ASC LIMIT $${idx++} OFFSET $${idx++}`,
     [...values, limit, offset],
   );
   return paginate(result.rows.map(mapUser), page, limit, total);
@@ -250,7 +275,11 @@ async function getUsers(params = {}) {
 
 async function getUserById(id) {
   const result = await query(
-    "SELECT id, nombre, email, fecha_cumpleanos, role, estado, creado_en FROM users WHERE id = $1",
+    `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, u.role, u.estado, u.maestro_id, u.creado_en,
+            m.grupo as aula, m.grupo_trabajo
+     FROM users u
+     LEFT JOIN maestros m ON m.id = u.maestro_id
+     WHERE u.id = $1`,
     [id],
   );
   return result.rows[0] ? mapUser(result.rows[0]) : null;
@@ -258,7 +287,11 @@ async function getUserById(id) {
 
 async function findUserByEmail(email) {
   const result = await query(
-    "SELECT id, nombre, email, password, fecha_cumpleanos, role, estado, creado_en FROM users WHERE email = $1 LIMIT 1",
+    `SELECT u.id, u.nombre, u.email, u.password, u.fecha_cumpleanos, u.role, u.estado, u.maestro_id, u.creado_en,
+            m.grupo as aula, m.grupo_trabajo
+     FROM users u
+     LEFT JOIN maestros m ON m.id = u.maestro_id
+     WHERE u.email = $1 LIMIT 1`,
     [email],
   );
   return result.rows[0] || null;
@@ -266,9 +299,9 @@ async function findUserByEmail(email) {
 
 async function createUser(payload) {
   const result = await query(
-    `INSERT INTO users (nombre, email, password, fecha_cumpleanos, role, estado)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id, nombre, email, fecha_cumpleanos, role, estado, creado_en`,
+    `INSERT INTO users (nombre, email, password, fecha_cumpleanos, role, estado, maestro_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, nombre, email, fecha_cumpleanos, role, estado, maestro_id, creado_en`,
     [
       payload.nombre,
       payload.email,
@@ -276,9 +309,10 @@ async function createUser(payload) {
       payload.fechaCumpleanos || null,
       payload.role,
       payload.estado || "activo",
+      payload.maestroId || null,
     ],
   );
-  return mapUser(result.rows[0]);
+  return result.rows[0] ? getUserById(result.rows[0].id) : null;
 }
 
 async function updateUser(id, payload) {
@@ -301,9 +335,10 @@ async function updateUser(id, payload) {
          password = $3,
          fecha_cumpleanos = $4,
          role = $5,
-         estado = $6
-     WHERE id = $7
-     RETURNING id, nombre, email, fecha_cumpleanos, role, estado, creado_en`,
+         estado = $6,
+         maestro_id = $7
+     WHERE id = $8
+     RETURNING id, nombre, email, fecha_cumpleanos, role, estado, maestro_id, creado_en`,
     [
       payload.nombre,
       payload.email,
@@ -311,10 +346,11 @@ async function updateUser(id, payload) {
       payload.fechaCumpleanos || null,
       payload.role,
       payload.estado || "activo",
+      payload.maestroId || null,
       id,
     ],
   );
-  return result.rows[0] ? mapUser(result.rows[0]) : null;
+  return result.rows[0] ? getUserById(result.rows[0].id) : null;
 }
 
 async function deleteUser(id) {
@@ -328,7 +364,11 @@ async function updateUserPassword(id, passwordHash) {
 
 async function findUserById(id) {
   const result = await query(
-    "SELECT id, nombre, email, fecha_cumpleanos, role, estado, creado_en FROM users WHERE id = $1 LIMIT 1",
+    `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, u.role, u.estado, u.maestro_id, u.creado_en,
+            m.grupo as aula, m.grupo_trabajo
+     FROM users u
+     LEFT JOIN maestros m ON m.id = u.maestro_id
+     WHERE u.id = $1 LIMIT 1`,
     [id],
   );
   return result.rows[0] ? mapUser(result.rows[0]) : null;
@@ -355,8 +395,13 @@ async function listMaestros(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`turno = $${index++}`);
+    conditions.push(`grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
   }
 
   if (filters.grupo) {
@@ -370,16 +415,21 @@ async function listMaestros(filters = {}) {
     index += 1;
   }
 
+  // Si un maestro no tiene grupo_trabajo asignado, no mostrarlo en el filtro por grupo
+  if (filters.turno || filters.grupo_trabajo) {
+    conditions.push(`grupo_trabajo IS NOT NULL`);
+  }
+
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const { limit, offset, page } = buildPagination(filters);
   const countResult = await query(
-    `SELECT COUNT(*)::int AS total FROM maestros ${whereClause}`,
+    `SELECT COUNT(DISTINCT id)::int AS total FROM maestros ${whereClause}`,
     params,
   );
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en
      FROM maestros
      ${whereClause}
      ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
@@ -391,7 +441,7 @@ async function listMaestros(filters = {}) {
 
 async function getMaestroById(id) {
   const result = await query(
-    "SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en FROM maestros WHERE id = $1",
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en FROM maestros WHERE id = $1",
     [id],
   );
   return result.rows[0] ? mapMaestro(result.rows[0]) : null;
@@ -399,15 +449,17 @@ async function getMaestroById(id) {
 
 async function createMaestro(payload) {
   const result = await query(
-    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en`,
+    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
+      payload.genero || null,
       payload.grupo || null,
+      payload.grupoTrabajo || payload.turno,
       payload.turno,
       payload.estado || "activo",
     ],
@@ -418,15 +470,17 @@ async function createMaestro(payload) {
 async function updateMaestro(id, payload) {
   const result = await query(
     `UPDATE maestros
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, grupo = $5, turno = $6, estado = $7
-     WHERE id = $8
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, grupo, turno, estado, creado_en`,
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_trabajo = $7, turno = $8, estado = $9
+     WHERE id = $10
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
+      payload.genero || null,
       payload.grupo || null,
+      payload.grupoTrabajo || payload.turno,
       payload.turno,
       payload.estado || "activo",
       id,
@@ -540,8 +594,13 @@ async function listNinos(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`n.turno = $${index++}`);
+    conditions.push(`n.grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`n.grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
   }
 
   if (filters.servicioId) {
@@ -575,7 +634,9 @@ async function listNinos(filters = {}) {
        DATE_PART('year', AGE(CURRENT_DATE, n.fecha_nacimiento))::int AS edad,
        n.fecha_nacimiento,
        n.genero,
+       n.foto_url,
        n.grupo,
+       n.grupo_trabajo,
        n.servicio_id,
        s.nombre AS servicio_nombre,
        n.turno,
@@ -601,7 +662,9 @@ async function getNinoById(id) {
        DATE_PART('year', AGE(CURRENT_DATE, n.fecha_nacimiento))::int AS edad,
        n.fecha_nacimiento,
        n.genero,
+       n.foto_url,
        n.grupo,
+       n.grupo_trabajo,
        n.servicio_id,
        s.nombre AS servicio_nombre,
        n.turno,
@@ -623,20 +686,24 @@ async function createNino(payload) {
        nombre,
        fecha_nacimiento,
        genero,
+       foto_url,
        grupo,
+       grupo_trabajo,
        servicio_id,
        turno,
        responsable,
        telefono_responsable,
        estado
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING
        id,
        nombre,
        DATE_PART('year', AGE(CURRENT_DATE, fecha_nacimiento))::int AS edad,
        fecha_nacimiento,
        genero,
+       foto_url,
        grupo,
+       grupo_trabajo,
        servicio_id,
        turno,
        responsable,
@@ -645,9 +712,11 @@ async function createNino(payload) {
        creado_en`,
     [
       payload.nombre,
-      payload.fechaNacimiento,
+      payload.fechaNacimiento || null,
       payload.genero || null,
+      payload.fotoUrl || null,
       payload.grupo,
+      payload.grupoTrabajo || payload.turno || "grupo-a",
       payload.servicioId,
       payload.turno || "grupo-a",
       payload.responsable || "",
@@ -672,20 +741,24 @@ async function updateNino(id, payload) {
        nombre = $1,
        fecha_nacimiento = $2,
        genero = $3,
-       grupo = $4,
-       servicio_id = $5,
-       turno = COALESCE($6, turno),
-       responsable = $7,
-       telefono_responsable = $8,
-       estado = $9
-     WHERE id = $10
+       foto_url = $4,
+       grupo = $5,
+       grupo_trabajo = $6,
+       servicio_id = $7,
+       turno = COALESCE($8, turno),
+       responsable = $9,
+       telefono_responsable = $10,
+       estado = $11
+     WHERE id = $12
      RETURNING
        id,
        nombre,
        DATE_PART('year', AGE(CURRENT_DATE, fecha_nacimiento))::int AS edad,
        fecha_nacimiento,
        genero,
+       foto_url,
        grupo,
+       grupo_trabajo,
        servicio_id,
        turno,
        responsable,
@@ -696,7 +769,9 @@ async function updateNino(id, payload) {
       payload.nombre,
       payload.fechaNacimiento,
       payload.genero || null,
+      payload.fotoUrl || null,
       payload.grupo,
+      payload.grupoTrabajo || payload.turno,
       payload.servicioId,
       payload.turno || null,
       payload.responsable || "",
@@ -722,6 +797,16 @@ async function updateNino(id, payload) {
 async function deleteNino(id) {
   const result = await query("DELETE FROM ninos WHERE id = $1", [id]);
   return result.rowCount > 0;
+}
+
+async function findNinoByNombre(nombre) {
+  const result = await query(
+    `SELECT id, nombre, grupo, estado
+     FROM ninos
+     WHERE nombre ILIKE $1 LIMIT 1`,
+    [nombre]
+  );
+  return result.rows[0] ? mapNino(result.rows[0]) : null;
 }
 
 async function listStaff(filters = {}) {
@@ -828,8 +913,18 @@ async function listAttendances(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`a.turno = $${index++}`);
+    conditions.push(`a.grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`a.grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
+  }
+
+  if (filters.servicioId) {
+    conditions.push(`(a.servicio_id = $${index++} OR a.servicio_id IS NULL)`);
+    params.push(Number(filters.servicioId));
   }
 
   if (filters.grupo) {
@@ -843,6 +938,7 @@ async function listAttendances(filters = {}) {
        a.id,
        a.fecha,
        a.turno,
+       a.grupo_trabajo,
        a.nino_id,
        n.nombre AS nino_nombre,
        n.grupo,
@@ -852,7 +948,10 @@ async function listAttendances(filters = {}) {
        a.maestro_presente,
        a.justificacion,
        a.registrado_por,
-       a.creado_en
+       a.creado_en,
+       a.servicio_id,
+       a.cerrada,
+       a.cerrada_por
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      LEFT JOIN maestros m ON m.id = a.maestro_id
@@ -875,27 +974,46 @@ async function listTeacherAttendances(filters = {}) {
   }
 
   if (filters.turno) {
-    conditions.push(`am.turno = $${index++}`);
+    conditions.push(`am.grupo_trabajo = $${index++}`);
     params.push(filters.turno);
+  }
+
+  if (filters.grupo_trabajo) {
+    conditions.push(`am.grupo_trabajo = $${index++}`);
+    params.push(filters.grupo_trabajo);
+  }
+
+  if (filters.servicioId) {
+    conditions.push(`(am.servicio_id = $${index++} OR am.servicio_id IS NULL)`);
+    params.push(Number(filters.servicioId));
+  }
+
+  if (filters.grupo) {
+    conditions.push(`m.grupo = $${index++}`);
+    params.push(filters.grupo);
   }
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const result = await query(
-    `SELECT
+    `SELECT DISTINCT ON (m.id, am.fecha, am.servicio_id)
        am.id,
        am.fecha,
        am.turno,
+       am.grupo_trabajo,
        am.maestro_id,
        m.nombre AS maestro_nombre,
        m.grupo,
        am.presente,
        am.justificacion,
        am.registrado_por,
-       am.creado_en
+       am.creado_en,
+       am.servicio_id,
+       am.cerrada,
+       am.cerrada_por
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      ${whereClause}
-     ORDER BY am.fecha DESC, m.nombre ASC`,
+     ORDER BY m.id, am.fecha DESC, m.nombre ASC`,
     params,
   );
 
@@ -903,28 +1021,41 @@ async function listTeacherAttendances(filters = {}) {
 }
 
 async function upsertAttendance(payload) {
+  const check = await query(
+    "SELECT cerrada FROM asistencias WHERE fecha = $1 AND servicio_id = $2 AND nino_id = $3 LIMIT 1",
+    [payload.fecha, payload.servicioId, payload.ninoId]
+  );
+  if (check.rows[0]?.cerrada) {
+    throw new Error("La asistencia para esta fecha y servicio esta cerrada.");
+  }
+
   const result = await query(
     `INSERT INTO asistencias (
        fecha,
        turno,
+       grupo_trabajo,
+       servicio_id,
        nino_id,
        maestro_id,
        presente,
        maestro_presente,
        justificacion,
        registrado_por
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     ON CONFLICT (fecha, turno, nino_id)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (fecha, servicio_id, nino_id)
      DO UPDATE SET
        maestro_id = EXCLUDED.maestro_id,
        presente = EXCLUDED.presente,
        maestro_presente = EXCLUDED.maestro_presente,
        justificacion = EXCLUDED.justificacion,
-       registrado_por = EXCLUDED.registrado_por
+       registrado_por = EXCLUDED.registrado_por,
+       grupo_trabajo = EXCLUDED.grupo_trabajo
      RETURNING id`,
     [
       payload.fecha,
       payload.turno,
+      payload.grupoTrabajo || payload.turno,
+      payload.servicioId,
       payload.ninoId,
       payload.maestroId || null,
       payload.presente,
@@ -939,6 +1070,8 @@ async function upsertAttendance(payload) {
        a.id,
        a.fecha,
        a.turno,
+       a.grupo_trabajo,
+       a.servicio_id,
        a.nino_id,
        n.nombre AS nino_nombre,
        n.grupo,
@@ -948,7 +1081,9 @@ async function upsertAttendance(payload) {
        a.maestro_presente,
        a.justificacion,
        a.registrado_por,
-       a.creado_en
+       a.creado_en,
+       a.cerrada,
+       a.cerrada_por
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      LEFT JOIN maestros m ON m.id = a.maestro_id
@@ -960,24 +1095,37 @@ async function upsertAttendance(payload) {
 }
 
 async function upsertTeacherAttendance(payload) {
+  const check = await query(
+    "SELECT cerrada FROM asistencias_maestros WHERE fecha = $1 AND servicio_id = $2 AND maestro_id = $3 LIMIT 1",
+    [payload.fecha, payload.servicioId, payload.maestroId]
+  );
+  if (check.rows[0]?.cerrada) {
+    throw new Error("La asistencia para esta fecha y servicio esta cerrada.");
+  }
+
   const result = await query(
     `INSERT INTO asistencias_maestros (
        fecha,
        turno,
+       grupo_trabajo,
+       servicio_id,
        maestro_id,
        presente,
        justificacion,
        registrado_por
-     ) VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (fecha, turno, maestro_id)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     ON CONFLICT (fecha, servicio_id, maestro_id)
      DO UPDATE SET
        presente = EXCLUDED.presente,
        justificacion = EXCLUDED.justificacion,
-       registrado_por = EXCLUDED.registrado_por
+       registrado_por = EXCLUDED.registrado_por,
+       grupo_trabajo = EXCLUDED.grupo_trabajo
      RETURNING id`,
     [
       payload.fecha,
       payload.turno,
+      payload.grupoTrabajo || payload.turno,
+      payload.servicioId,
       payload.maestroId,
       payload.presente,
       payload.justificacion || null,
@@ -990,13 +1138,17 @@ async function upsertTeacherAttendance(payload) {
        am.id,
        am.fecha,
        am.turno,
+       am.grupo_trabajo,
+       am.servicio_id,
        am.maestro_id,
        m.nombre AS maestro_nombre,
        m.grupo,
        am.presente,
        am.justificacion,
        am.registrado_por,
-       am.creado_en
+       am.creado_en,
+       am.cerrada,
+       am.cerrada_por
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      WHERE am.id = $1`,
@@ -1046,6 +1198,58 @@ async function getDashboardSummary() {
 
   const recent = await listAttendances();
 
+  const ninosPorAula = await query(
+    `SELECT
+       grupo,
+       SUM(CASE WHEN genero = 'M' THEN 1 ELSE 0 END)::int AS ninos,
+       SUM(CASE WHEN genero = 'F' THEN 1 ELSE 0 END)::int AS ninas,
+       COUNT(*)::int AS total
+     FROM ninos
+     WHERE estado = 'activo'
+     GROUP BY grupo
+     ORDER BY grupo ASC`,
+  );
+
+  const lastServiceInfo = await query(
+    `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
+     FROM asistencias a
+     LEFT JOIN servicios s ON s.id = a.servicio_id
+     ORDER BY a.fecha DESC, a.creado_en DESC
+     LIMIT 1`,
+  );
+
+  let ultimoServicio = null;
+  if (lastServiceInfo.rows.length > 0) {
+    const { fecha, servicio_id, servicio_nombre } = lastServiceInfo.rows[0];
+    const stats = await query(
+      `SELECT
+         n.grupo,
+         SUM(CASE WHEN n.genero = 'M' AND a.presente = TRUE THEN 1 ELSE 0 END)::int AS ninos_presentes,
+         SUM(CASE WHEN n.genero = 'F' AND a.presente = TRUE THEN 1 ELSE 0 END)::int AS ninas_presentes,
+         COUNT(a.id)::int AS total_registrados,
+         SUM(CASE WHEN a.presente = TRUE THEN 1 ELSE 0 END)::int AS total_presentes
+       FROM asistencias a
+       INNER JOIN ninos n ON n.id = a.nino_id
+       WHERE a.fecha = $1 AND a.servicio_id = $2
+       GROUP BY n.grupo
+       ORDER BY n.grupo ASC`,
+      [fecha, servicio_id],
+    );
+
+    ultimoServicio = {
+      fecha,
+      servicioId: servicio_id,
+      servicioNombre: servicio_nombre,
+      stats: stats.rows.map((row) => ({
+        grupo: row.grupo,
+        ninosPresentes: row.ninos_presentes,
+        ninasPresentes: row.ninas_presentes,
+        totalRegistrados: row.total_registrados,
+        totalPresentes: row.total_presentes,
+      })),
+    };
+  }
+
   return {
     totalNinosActivos: totals.rows[0].total_ninos_activos,
     totalMaestrosActivos: totals.rows[0].total_maestros_activos,
@@ -1062,6 +1266,13 @@ async function getDashboardSummary() {
       total: row.total,
       presentes: row.presentes || 0,
     })),
+    ninosPorAula: ninosPorAula.rows.map((row) => ({
+      grupo: row.grupo,
+      ninos: row.ninos,
+      ninas: row.ninas,
+      total: row.total,
+    })),
+    ultimoServicio,
     recientes: recent.slice(0, 10),
   };
 }
@@ -1082,6 +1293,72 @@ async function getAttendanceReport(month) {
   );
 
   return result.rows;
+}
+
+async function closeAttendance(fecha, servicioId, cerradaPor, grupo = null) {
+  if (grupo) {
+    await Promise.all([
+      query(
+        `UPDATE asistencias a
+         SET cerrada = TRUE, cerrada_por = $1
+         FROM ninos n
+         WHERE a.nino_id = n.id AND a.fecha = $2 AND a.servicio_id = $3 AND n.grupo = $4`,
+        [cerradaPor, fecha, servicioId, grupo],
+      ),
+      query(
+        `UPDATE asistencias_maestros am
+         SET cerrada = TRUE, cerrada_por = $1
+         FROM maestros m
+         WHERE am.maestro_id = m.id AND am.fecha = $2 AND am.servicio_id = $3 AND m.grupo = $4`,
+        [cerradaPor, fecha, servicioId, grupo],
+      ),
+    ]);
+  } else {
+    await Promise.all([
+      query(
+        "UPDATE asistencias SET cerrada = TRUE, cerrada_por = $1 WHERE fecha = $2 AND servicio_id = $3",
+        [cerradaPor, fecha, servicioId],
+      ),
+      query(
+        "UPDATE asistencias_maestros SET cerrada = TRUE, cerrada_por = $1 WHERE fecha = $2 AND servicio_id = $3",
+        [cerradaPor, fecha, servicioId],
+      ),
+    ]);
+  }
+  return { success: true };
+}
+
+async function reopenAttendance(fecha, servicioId, grupo = null) {
+  if (grupo) {
+    await Promise.all([
+      query(
+        `UPDATE asistencias a
+         SET cerrada = FALSE, cerrada_por = NULL
+         FROM ninos n
+         WHERE a.nino_id = n.id AND a.fecha = $1 AND a.servicio_id = $2 AND n.grupo = $3`,
+        [fecha, servicioId, grupo],
+      ),
+      query(
+        `UPDATE asistencias_maestros am
+         SET cerrada = FALSE, cerrada_por = NULL
+         FROM maestros m
+         WHERE am.maestro_id = m.id AND am.fecha = $1 AND am.servicio_id = $2 AND m.grupo = $3`,
+        [fecha, servicioId, grupo],
+      ),
+    ]);
+  } else {
+    await Promise.all([
+      query(
+        "UPDATE asistencias SET cerrada = FALSE, cerrada_por = NULL WHERE fecha = $1 AND servicio_id = $2",
+        [fecha, servicioId],
+      ),
+      query(
+        "UPDATE asistencias_maestros SET cerrada = FALSE, cerrada_por = NULL WHERE fecha = $1 AND servicio_id = $2",
+        [fecha, servicioId],
+      ),
+    ]);
+  }
+  return { success: true };
 }
 
 async function getAdvancedReports(month) {
@@ -1181,7 +1458,10 @@ async function getAdvancedReports(month) {
     daily,
     byTurn: byTurn.rows,
     byGroup: byGroup.rows,
-    teachers: teachers.rows,
+    teachers: teachers.rows.map(row => ({
+      ...row,
+      grupoTrabajo: row.grupo_trabajo
+    })),
     childrenAlerts: childrenAlerts.rows,
   };
 }
@@ -1211,6 +1491,7 @@ module.exports = {
   createNino,
   updateNino,
   deleteNino,
+  findNinoByNombre,
   listStaff,
   getStaffById,
   createStaff,
@@ -1220,6 +1501,8 @@ module.exports = {
   listTeacherAttendances,
   upsertAttendance,
   upsertTeacherAttendance,
+  closeAttendance,
+  reopenAttendance,
   getDashboardSummary,
   getAttendanceReport,
   getAdvancedReports,
