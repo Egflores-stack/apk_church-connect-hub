@@ -318,3 +318,8 @@ ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'supe
 ALTER TABLE users ADD COLUMN IF NOT EXISTS maestro_id INTEGER REFERENCES maestros(id);
 
 ALTER TABLE ninos ALTER COLUMN fecha_nacimiento DROP NOT NULL;
+
+-- ── PERFORMANCE INDEXES ──
+CREATE INDEX IF NOT EXISTS idx_ninos_estado_grupo ON ninos(estado, grupo);
+CREATE INDEX IF NOT EXISTS idx_maestros_estado_grupo ON maestros(estado, grupo);
+CREATE INDEX IF NOT EXISTS idx_maestros_grupo_trabajo ON maestros(grupo_trabajo);

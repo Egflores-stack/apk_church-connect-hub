@@ -364,7 +364,11 @@ async function updateUserPassword(id, passwordHash) {
 
 async function findUserById(id) {
   const result = await query(
-    "SELECT id, nombre, email, fecha_cumpleanos, role, estado, creado_en FROM users WHERE id = $1 LIMIT 1",
+    `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, u.role, u.estado, u.maestro_id, u.creado_en,
+            m.grupo as aula, m.grupo_trabajo
+     FROM users u
+     LEFT JOIN maestros m ON m.id = u.maestro_id
+     WHERE u.id = $1 LIMIT 1`,
     [id],
   );
   return result.rows[0] ? mapUser(result.rows[0]) : null;
