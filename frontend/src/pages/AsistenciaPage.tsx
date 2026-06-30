@@ -47,11 +47,18 @@ function calculateCurrentGroup(date: Date): Turno {
 
 export default function AsistenciaPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [fecha, setFecha] = useState("");
-  const [grupoTrabajo, setGrupoTrabajo] = useState<Turno>("grupo-a");
+  const [grupoTrabajo, setGrupoTrabajo] = useState<Turno>(() => {
+    if (user?.role === 'maestro' && user.grupoTrabajo) return user.grupoTrabajo as Turno;
+    return "grupo-a";
+  });
   const [servicioId, setServicioId] = useState<string>("");
   const [isCerrada, setIsCerrada] = useState(false);
-  const [grupo, setGrupo] = useState(DEFAULT_GROUP);
+  const [grupo, setGrupo] = useState(() => {
+    if (user?.role === 'maestro' && user.aula) return user.aula;
+    return DEFAULT_GROUP;
+  });
   const [maestroId, setMaestroId] = useState<string>("");
   const [attendance, setAttendance] = useState<Record<number, boolean>>({});
   const [teacherAttendance, setTeacherAttendance] = useState<Record<number, boolean>>({});
@@ -64,7 +71,6 @@ export default function AsistenciaPage() {
   const [search, setSearch] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [ninoDialogOpen, setNinoDialogOpen] = useState(false);
-  const { user } = useAuth();
 
   const specialServiceDates = useMemo(() => {
     if (!Array.isArray(servicios)) return [];
@@ -91,34 +97,10 @@ export default function AsistenciaPage() {
   };
 
   useEffect(() => {
-    async function loadCatalogs() {
+    async function loadInitialData() {
       try {
         setLoading(true);
-        const [ninosData, maestrosData, serviciosData] = await Promise.all([
-          getNinos({ estado: "activo" }).catch(() => []),
-          getMaestros({ estado: "activo" }).catch(() => []),
-          getServicios({ estado: "activo" }).catch(() => [])
-        ]);
-        const maestrosListLocal = Array.isArray(maestrosData) ? maestrosData : [];
-        setNinos(Array.isArray(ninosData) ? ninosData : []);
-        setMaestros(maestrosListLocal);
-
-        // Bug 2: Pre-select aula and grupo for maestro role using linked maestro_id if available
-        if (user?.role === 'maestro') {
-          if (user.aula) setGrupo(user.aula);
-          if (user.grupoTrabajo) setGrupoTrabajo(user.grupoTrabajo as Turno);
-
-          // Fallback to email matching if link not established
-          if (!user.aula || !user.grupoTrabajo) {
-            const maestroProfile = maestrosListLocal.find(m => m.email?.toLowerCase() === user.email.toLowerCase());
-            if (maestroProfile) {
-              if (!user.aula && maestroProfile.grupo) setGrupo(maestroProfile.grupo);
-              if (!user.grupoTrabajo && (maestroProfile.grupoTrabajo || maestroProfile.turno)) {
-                setGrupoTrabajo((maestroProfile.grupoTrabajo || maestroProfile.turno) as Turno);
-              }
-            }
-          }
-        }
+        const serviciosData = await getServicios({ estado: "activo" }).catch(() => []);
 
         const activeServicios = Array.isArray(serviciosData) ? serviciosData.filter(s => s.estado === 'activo') : [];
         setServicios(activeServicios);
@@ -162,13 +144,45 @@ export default function AsistenciaPage() {
         setFecha(initialDate);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo cargar la asistencia.");
+      }
+    }
+
+    loadInitialData();
+  }, []);
+
+  useEffect(() => {
+    async function loadParticipants() {
+      if (!grupo) return;
+      try {
+        setLoading(true);
+        const [ninosData, maestrosData] = await Promise.all([
+          getNinos({ estado: "activo", grupo }).catch(() => []),
+          getMaestros({ estado: "activo", grupo }).catch(() => []),
+        ]);
+        const ninosListLocal = Array.isArray(ninosData) ? ninosData : [];
+        const maestrosListLocal = Array.isArray(maestrosData) ? maestrosData : [];
+        setNinos(ninosListLocal);
+        setMaestros(maestrosListLocal);
+
+        // Fallback: If maestro user doesn't have aula/grupoTrabajo in session,
+        // use the loaded maestros list to find their profile by email.
+        if (user?.role === 'maestro' && (!user.aula || !user.grupoTrabajo)) {
+          const maestroProfile = maestrosListLocal.find(m => m.email?.toLowerCase() === user.email.toLowerCase());
+          if (maestroProfile) {
+            if (!user.aula && maestroProfile.grupo) setGrupo(maestroProfile.grupo);
+            if (!user.grupoTrabajo && (maestroProfile.grupoTrabajo || maestroProfile.turno)) {
+              setGrupoTrabajo((maestroProfile.grupoTrabajo || maestroProfile.turno) as Turno);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Error loading participants", err);
       } finally {
         setLoading(false);
       }
     }
-
-    loadCatalogs();
-  }, []);
+    loadParticipants();
+  }, [grupo, user?.email, user?.role, user?.aula, user?.grupoTrabajo]);
 
   const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
   const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);

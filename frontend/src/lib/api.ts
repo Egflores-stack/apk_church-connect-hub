@@ -275,7 +275,7 @@ export async function getRolePermissions() {
   }));
 }
 
-export async function getMaestros(filters?: { search?: string; estado?: string; grupo_trabajo?: string }) {
+export async function getMaestros(filters?: { search?: string; estado?: string; grupo_trabajo?: string; grupo?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {
     params.set("search", filters.search);
@@ -285,6 +285,9 @@ export async function getMaestros(filters?: { search?: string; estado?: string; 
   }
   if (filters?.grupo_trabajo) {
     params.set("grupo_trabajo", filters.grupo_trabajo);
+  }
+  if (filters?.grupo) {
+    params.set("grupo", filters.grupo);
   }
 
   return apiFetchPaginatedArray<Maestro>("/api/maestros", params);
