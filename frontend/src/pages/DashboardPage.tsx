@@ -523,118 +523,79 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="mt-6 rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
-        <div className="mb-4 flex items-center gap-2">
-          <Users className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold text-foreground">Niños por Aula (Registrados)</h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-muted/50 text-xs font-medium uppercase text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3">Aula</th>
-                <th className="px-4 py-3">Niños (Varones)</th>
-                <th className="px-4 py-3">Niñas</th>
-                <th className="px-4 py-3">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/50">
-              {(dashboard?.ninosPorAula ?? []).map((item) => (
-                <tr key={item.grupo} className="hover:bg-muted/30">
-                  <td className="px-4 py-3 font-medium text-foreground">Aula {item.grupo}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{item.ninos}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{item.ninas}</td>
-                  <td className="px-4 py-3 font-semibold text-foreground">{item.total}</td>
-                </tr>
-              ))}
-              <tr className="bg-muted/20 font-bold">
-                <td className="px-4 py-3">Total General</td>
-                <td className="px-4 py-3">
-                  {(dashboard?.ninosPorAula ?? []).reduce((acc, item) => acc + item.ninos, 0)}
-                </td>
-                <td className="px-4 py-3">
-                  {(dashboard?.ninosPorAula ?? []).reduce((acc, item) => acc + item.ninas, 0)}
-                </td>
-                <td className="px-4 py-3 text-primary">
-                  {(dashboard?.ninosPorAula ?? []).reduce((acc, item) => acc + item.total, 0)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="mt-6 rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
-        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-4 w-4 text-success" />
-            <h3 className="font-semibold text-foreground">Asistencia del Último Servicio por Aula</h3>
+      <div className="mt-8 rounded-2xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <ClipboardCheck className="h-5 w-5 text-primary" />
+              <h3 className="text-xl font-bold text-foreground">Asistencia Detallada: Último Servicio</h3>
+            </div>
+            {dashboard?.ultimoServicio ? (
+              <p className="text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{dashboard.ultimoServicio.servicioNombre}</span> — {formatDateLong(dashboard.ultimoServicio.fecha)}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">Esperando datos del último servicio...</p>
+            )}
           </div>
           {dashboard?.ultimoServicio && (
-            <p className="text-xs font-medium text-muted-foreground">
-              {dashboard.ultimoServicio.servicioNombre} — {formatDateLong(dashboard.ultimoServicio.fecha)}
-            </p>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {(dashboard?.ultimoServicio?.stats ?? []).map((stat) => {
-            const totalRegistradosAula = dashboard?.ninosPorAula.find(n => n.grupo === stat.grupo)?.total || 0;
-            const porcentaje = totalRegistradosAula > 0 ? Math.round((stat.totalPresentes / totalRegistradosAula) * 100) : 0;
-
-            return (
-              <div key={stat.grupo} className="rounded-lg border border-border/50 bg-muted/20 p-4">
-                <p className="mb-2 text-sm font-semibold text-foreground">Aula {stat.grupo}</p>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Niños presentes:</span>
-                    <span className="font-medium text-foreground">{stat.ninosPresentes}</span>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Niñas presentes:</span>
-                    <span className="font-medium text-foreground">{stat.ninasPresentes}</span>
-                  </div>
-                  <div className="mt-2 pt-2 border-t border-border/50 flex justify-between text-xs font-bold">
-                    <span className="text-foreground">Total {stat.totalPresentes} de {totalRegistradosAula}</span>
-                    <span className="text-primary">{porcentaje}%</span>
-                  </div>
-                </div>
+            <div className="rounded-xl bg-primary/5 px-5 py-3 border border-primary/10 text-right">
+              <p className="text-xs font-semibold uppercase text-primary mb-1">Total del Servicio</p>
+              <div className="flex items-end gap-3 justify-end">
+                <p className="text-2xl font-bold text-foreground">
+                  {dashboard.ultimoServicio.stats.reduce((acc, s) => acc + s.totalPresentes, 0)} <span className="text-sm font-normal text-muted-foreground">presentes</span>
+                </p>
               </div>
-            );
-          })}
-        </div>
-
-        {dashboard?.ultimoServicio && (
-          <div className="mt-4 rounded-lg bg-primary/5 p-3 text-center">
-            <p className="text-sm font-bold text-primary">
-              Total del servicio: {dashboard.ultimoServicio.stats.reduce((acc, s) => acc + s.totalPresentes, 0)} presentes de {dashboard.ninosPorAula.reduce((acc, n) => acc + n.total, 0)} registrados ({Math.round((dashboard.ultimoServicio.stats.reduce((acc, s) => acc + s.totalPresentes, 0) / dashboard.ninosPorAula.reduce((acc, n) => acc + n.total, 0)) * 100)}%)
-            </p>
-          </div>
-        )}
-
-        {!loading && !dashboard?.ultimoServicio && (
-          <p className="text-sm text-muted-foreground py-4 text-center">No hay registros de asistencia recientes.</p>
-        )}
-      </div>
-
-      <div className="mt-6 rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
-        <div className="mb-4 flex items-center gap-2">
-          <Users className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold text-foreground">Asistencia de Hoy por Aula</h3>
-        </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {(dashboard?.asistenciaPorGrupo ?? []).map((item) => (
-            <div key={item.grupo} className="rounded-lg border border-border/50 bg-muted/20 px-4 py-3">
-              <p className="text-sm font-semibold text-foreground">Aula {item.grupo} años</p>
-              <p className="text-xs text-muted-foreground">
-                Presentes hoy: <strong className="text-foreground">{item.presentes}/{item.total}</strong>
+              <p className="text-xs font-medium text-muted-foreground mt-1">
+                <span className="text-blue-600">{dashboard.ultimoServicio.stats.reduce((acc, s) => acc + s.ninosPresentes, 0)} varones</span> y <span className="text-pink-500">{dashboard.ultimoServicio.stats.reduce((acc, s) => acc + s.ninasPresentes, 0)} niñas</span>
               </p>
             </div>
-          ))}
-          {!loading && (dashboard?.asistenciaPorGrupo?.length ?? 0) === 0 && (
-            <p className="text-sm text-muted-foreground">Todavia no hay asistencia registrada hoy por aula.</p>
           )}
         </div>
+
+        {dashboard?.ultimoServicio ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {dashboard.ultimoServicio.stats.map((stat) => {
+              const totalRegistradosAula = dashboard?.ninosPorAula.find(n => n.grupo === stat.grupo)?.total || 0;
+              const porcentaje = totalRegistradosAula > 0 ? Math.round((stat.totalPresentes / totalRegistradosAula) * 100) : 0;
+
+              return (
+                <div key={stat.grupo} className="rounded-xl border border-border/40 bg-muted/10 p-5 hover:bg-muted/30 transition-colors">
+                  <div className="flex justify-between items-center mb-3">
+                    <p className="font-bold text-foreground">Aula {stat.grupo}</p>
+                    <span className="text-xs font-bold px-2 py-1 bg-background rounded-md text-muted-foreground border border-border/50">
+                      {porcentaje}% asist.
+                    </span>
+                  </div>
+                  
+                  <p className="text-3xl font-bold text-foreground mb-1">{stat.totalPresentes}</p>
+                  <p className="text-xs font-medium text-muted-foreground mb-4">asistencias totales</p>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <div className="w-2 h-2 rounded-full bg-blue-500"></div> Varones
+                      </span>
+                      <span className="font-semibold">{stat.ninosPresentes}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <div className="w-2 h-2 rounded-full bg-pink-400"></div> Niñas
+                      </span>
+                      <span className="font-semibold">{stat.ninasPresentes}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          !loading && (
+            <div className="rounded-lg border border-dashed border-border p-8 text-center">
+              <p className="text-sm text-muted-foreground">No hay registros de asistencia recientes para mostrar.</p>
+            </div>
+          )
+        )}
       </div>
     </AppLayout>
   );
