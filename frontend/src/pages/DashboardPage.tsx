@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Baby, Users, ClipboardCheck, Cake, BellRing } from "lucide-react";
+import { Baby, Users, ClipboardCheck, Cake, BellRing, CalendarIcon } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { StatCard } from "@/components/shared/StatCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
-import { getAppNotifications, getAdvancedReport, getDashboard, getUpcomingBirthdays } from "@/lib/api";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { getAppNotifications, getAdvancedReport, getDashboard, getUpcomingBirthdays, getServicios } from "@/lib/api";
 import { hasPermission } from "@/lib/auth";
-import type { AdvancedReportResponse, AppNotification, DashboardSummary, UpcomingBirthday } from "@/types";
+import type { AdvancedReportResponse, AppNotification, DashboardSummary, UpcomingBirthday, Servicio } from "@/types";
 
 function getMonthFromIsoDate(value?: string) {
   if (!value || typeof value !== "string") {
@@ -125,11 +131,28 @@ export default function DashboardPage() {
   const [report, setReport] = useState<AdvancedReportResponse | null>(null);
   const [upcomingBirthdays, setUpcomingBirthdays] = useState<UpcomingBirthday[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [servicios, setServicios] = useState<Servicio[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [birthdayFilter, setBirthdayFilter] = useState<"mes" | "semana">("mes");
   const [birthdayTab, setBirthdayTab] = useState<"ninos" | "maestros" | "staff">("ninos");
+
+  const [selectedFecha, setSelectedFecha] = useState<string>("");
+  const [selectedServicioId, setSelectedServicioId] = useState<string>("auto");
+  const [calendarOpen, setCalendarOpen] = useState(false);
+
+  useEffect(() => {
+    async function loadServicios() {
+      try {
+        const data = await getServicios({ estado: "activo" });
+        setServicios(Array.isArray(data) ? data : []);
+      } catch (err) {
+        console.error("Error loading servicios", err);
+      }
+    }
+    loadServicios();
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -137,8 +160,13 @@ export default function DashboardPage() {
     async function loadData() {
       try {
         const currentMonth = new Date().toISOString().slice(0, 7);
+        const dashboardFilters = {
+          fecha: selectedFecha || undefined,
+          servicioId: selectedServicioId !== "auto" ? selectedServicioId : undefined,
+        };
+
         const [dashboardData, reportData, birthdaysData, notificationsData] = await Promise.all([
-          getDashboard(),
+          getDashboard(dashboardFilters),
           getAdvancedReport(currentMonth),
           getUpcomingBirthdays(30),
           getAppNotifications(4),
@@ -151,6 +179,14 @@ export default function DashboardPage() {
         setReport(reportData);
         setUpcomingBirthdays(birthdaysData);
         setNotifications(notificationsData);
+
+        // Update local state if dashboard returned "auto" results
+        if (dashboardData.ultimoServicio && selectedServicioId === "auto") {
+          // We don't want to force set the select values to specific IDs if "auto" is selected
+          // because it would prevent the user from seeing "Auto" in the dropdown.
+          // But we could show what's actually being displayed in the header.
+        }
+
         setError("");
       } catch (err) {
         if (mounted) {
@@ -165,13 +201,13 @@ export default function DashboardPage() {
 
     setLoading(true);
     loadData();
-    const intervalId = window.setInterval(loadData, 10000);
+    const intervalId = window.setInterval(loadData, 30000); // 30 seconds interval for dashboard
 
     return () => {
       mounted = false;
       window.clearInterval(intervalId);
     };
-  }, []);
+  }, [selectedFecha, selectedServicioId]);
 
   const notificationsList = Array.isArray(notifications) ? notifications : [];
   const birthdaysList = Array.isArray(upcomingBirthdays) ? upcomingBirthdays : [];
@@ -273,19 +309,77 @@ export default function DashboardPage() {
       )}
 
       <div className="mt-8 rounded-2xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
-        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <ClipboardCheck className="h-5 w-5 text-primary" />
-              <h3 className="text-xl font-bold text-foreground">Resumen del Último Servicio Registrado</h3>
+              <h3 className="text-xl font-bold text-foreground">Resumen por Servicio</h3>
             </div>
             {dashboard?.ultimoServicio ? (
               <p className="text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">{dashboard.ultimoServicio.servicioNombre}</span> — {formatDateLong(dashboard.ultimoServicio.fecha)}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">Esperando datos del último servicio...</p>
+              <p className="text-sm text-muted-foreground">Esperando datos del servicio...</p>
             )}
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <Label className="text-[10px] uppercase text-muted-foreground">Fecha</Label>
+              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      "w-[160px] justify-start text-left font-normal h-9",
+                      !selectedFecha && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {selectedFecha ? format(new Date(selectedFecha + "T12:00:00"), "PP", { locale: es }) : "Auto (Hoy)"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    mode="single"
+                    selected={selectedFecha ? new Date(selectedFecha + "T12:00:00") : undefined}
+                    onSelect={(date) => {
+                      if (date) {
+                        setSelectedFecha(date.toISOString().split("T")[0]);
+                      } else {
+                        setSelectedFecha("");
+                      }
+                      setCalendarOpen(false);
+                    }}
+                    initialFocus
+                  />
+                  <div className="p-2 border-t">
+                    <Button variant="ghost" size="sm" className="w-full text-xs" onClick={() => { setSelectedFecha(""); setCalendarOpen(false); }}>
+                      Limpiar (Auto)
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[10px] uppercase text-muted-foreground">Servicio</Label>
+              <Select value={selectedServicioId} onValueChange={setSelectedServicioId}>
+                <SelectTrigger className="w-[180px] h-9 text-sm">
+                  <SelectValue placeholder="Servicio" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Auto (Último)</SelectItem>
+                  {servicios.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>
+                      {s.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
 
