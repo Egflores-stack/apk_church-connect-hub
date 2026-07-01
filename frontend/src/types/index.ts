@@ -112,10 +112,27 @@ export interface DashboardSummary {
       grupo: string;
       ninosPresentes: number;
       ninasPresentes: number;
+      sinEspecificarPresentes: number;
       totalRegistrados: number;
       totalPresentes: number;
     }>;
+    personal?: {
+      maestros: {
+        varones: number;
+        mujeres: number;
+        sinEspecificar: number;
+        total: number;
+      };
+      staff: {
+        varones: number;
+        mujeres: number;
+        sinEspecificar: number;
+        total: number;
+      };
+      supervisores: number;
+    };
   } | null;
+  ninosCumpleanosMes?: number;
   recientes: AsistenciaRegistro[];
 }
 
