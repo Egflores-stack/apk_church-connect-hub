@@ -1160,7 +1160,7 @@ async function upsertTeacherAttendance(payload) {
   return mapTeacherAttendance(joined.rows[0]);
 }
 
-async function getDashboardSummary() {
+async function getDashboardSummary(filters = {}) {
   const totals = await query(
     `SELECT
        (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo') AS total_ninos_activos,
@@ -1212,13 +1212,81 @@ async function getDashboardSummary() {
      ORDER BY grupo ASC`,
   );
 
-  const lastServiceInfo = await query(
-    `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
-     FROM asistencias a
-     LEFT JOIN servicios s ON s.id = a.servicio_id
-     ORDER BY a.fecha DESC, a.creado_en DESC
-     LIMIT 1`,
-  );
+  let targetFecha = filters.fecha;
+  let targetServicioId = filters.servicioId ? Number(filters.servicioId) : null;
+  let targetServicioNombre = "";
+
+  if (!targetFecha && !targetServicioId) {
+    // 1. Try finding an open service for today
+    const openToday = await query(
+      `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
+       FROM asistencias a
+       LEFT JOIN servicios s ON s.id = a.servicio_id
+       WHERE a.fecha = CURRENT_DATE AND a.cerrada = FALSE
+       ORDER BY a.creado_en DESC
+       LIMIT 1`
+    );
+
+    if (openToday.rows.length > 0) {
+      targetFecha = openToday.rows[0].fecha;
+      targetServicioId = openToday.rows[0].servicio_id;
+      targetServicioNombre = openToday.rows[0].servicio_nombre;
+    } else {
+      // 2. Try finding the latest closed service for today
+      const closedToday = await query(
+        `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
+         FROM asistencias a
+         LEFT JOIN servicios s ON s.id = a.servicio_id
+         WHERE a.fecha = CURRENT_DATE
+         ORDER BY a.creado_en DESC
+         LIMIT 1`
+      );
+
+      if (closedToday.rows.length > 0) {
+        targetFecha = closedToday.rows[0].fecha;
+        targetServicioId = closedToday.rows[0].servicio_id;
+        targetServicioNombre = closedToday.rows[0].servicio_nombre;
+      } else {
+        // 3. Absolute latest service registered
+        const latestInfo = await query(
+          `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
+           FROM asistencias a
+           LEFT JOIN servicios s ON s.id = a.servicio_id
+           ORDER BY a.fecha DESC, a.creado_en DESC
+           LIMIT 1`,
+        );
+
+        if (latestInfo.rows.length > 0) {
+          targetFecha = latestInfo.rows[0].fecha;
+          targetServicioId = latestInfo.rows[0].servicio_id;
+          targetServicioNombre = latestInfo.rows[0].servicio_nombre;
+        }
+      }
+    }
+  } else if (!targetServicioId) {
+    // targetFecha is provided, find latest service for that date
+    const latestForDate = await query(
+      `SELECT a.servicio_id, s.nombre as servicio_nombre
+       FROM asistencias a
+       LEFT JOIN servicios s ON s.id = a.servicio_id
+       WHERE a.fecha = $1
+       ORDER BY a.creado_en DESC
+       LIMIT 1`,
+      [targetFecha]
+    );
+    if (latestForDate.rows.length > 0) {
+      targetServicioId = latestForDate.rows[0].servicio_id;
+      targetServicioNombre = latestForDate.rows[0].servicio_nombre;
+    }
+  } else if (!targetFecha) {
+    // targetServicioId is provided, default to today
+    targetFecha = new Date().toISOString().slice(0, 10);
+  }
+
+  if (targetServicioId && !targetServicioNombre) {
+    const sResult = await query("SELECT nombre FROM servicios WHERE id = $1", [targetServicioId]);
+    targetServicioNombre = sResult.rows[0]?.nombre || "";
+  }
 
   const ninosCumpleanosMes = await query(
     `SELECT COUNT(*)::int as count
@@ -1228,8 +1296,10 @@ async function getDashboardSummary() {
   );
 
   let ultimoServicio = null;
-  if (lastServiceInfo.rows.length > 0) {
-    const { fecha, servicio_id, servicio_nombre } = lastServiceInfo.rows[0];
+  if (targetFecha && targetServicioId) {
+    const { getCatalogSettings } = require("./catalogs");
+    const catalogs = await getCatalogSettings();
+    const aulas = catalogs.aulas;
 
     // Stats for children
     const childStats = await query(
@@ -1245,7 +1315,7 @@ async function getDashboardSummary() {
        WHERE a.fecha = $1 AND a.servicio_id = $2
        GROUP BY n.grupo
        ORDER BY n.grupo ASC`,
-      [fecha, servicio_id],
+      [targetFecha, targetServicioId],
     );
 
     // Stats for teachers
@@ -1258,7 +1328,7 @@ async function getDashboardSummary() {
        FROM asistencias_maestros am
        INNER JOIN maestros m ON m.id = am.maestro_id
        WHERE am.fecha = $1 AND am.servicio_id = $2`,
-      [fecha, servicio_id]
+      [targetFecha, targetServicioId]
     );
 
     // Stats for staff
@@ -1271,11 +1341,10 @@ async function getDashboardSummary() {
        FROM asistencias_staff ast
        INNER JOIN staff s ON s.id = ast.staff_id
        WHERE ast.fecha = $1 AND ast.servicio_id = $2`,
-      [fecha, servicio_id]
+      [targetFecha, targetServicioId]
     );
 
     // Supervisors/Coordinadores present (User records with role supervisor or admin who are active)
-    // We assume they are present if they registered at least one attendance in this service
     const supervisorStats = await query(
       `SELECT COUNT(DISTINCT u.id)::int AS total
        FROM users u
@@ -1290,21 +1359,40 @@ async function getDashboardSummary() {
            FROM asistencias_maestros
            WHERE fecha = $1 AND servicio_id = $2
          )`,
-      [fecha, servicio_id]
+      [targetFecha, targetServicioId]
     );
 
-    ultimoServicio = {
-      fecha,
-      servicioId: servicio_id,
-      servicioNombre: servicio_nombre,
-      stats: childStats.rows.map((row) => ({
+    const statsMap = new Map();
+    childStats.rows.forEach(row => {
+      statsMap.set(row.grupo, {
         grupo: row.grupo,
         ninosPresentes: row.ninos_presentes,
         ninasPresentes: row.ninas_presentes,
         sinEspecificarPresentes: row.sin_especificar_presentes,
         totalRegistrados: row.total_registrados,
         totalPresentes: row.total_presentes,
-      })),
+      });
+    });
+
+    const finalStats = aulas.map(aula => {
+      if (statsMap.has(aula)) {
+        return statsMap.get(aula);
+      }
+      return {
+        grupo: aula,
+        ninosPresentes: 0,
+        ninasPresentes: 0,
+        sinEspecificarPresentes: 0,
+        totalRegistrados: 0,
+        totalPresentes: 0,
+      };
+    });
+
+    ultimoServicio = {
+      fecha: targetFecha,
+      servicioId: targetServicioId,
+      servicioNombre: targetServicioNombre,
+      stats: finalStats,
       personal: {
         maestros: {
           varones: teacherStats.rows[0].varones || 0,
