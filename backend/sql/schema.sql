@@ -236,6 +236,10 @@ ALTER TABLE asistencias_maestros ADD CONSTRAINT asistencias_maestros_turno_check
 ALTER TABLE asistencias_staff DROP CONSTRAINT IF EXISTS asistencias_staff_turno_check;
 ALTER TABLE asistencias_staff ADD CONSTRAINT asistencias_staff_turno_check CHECK (turno IN ('manana', 'tarde', 'grupo-a', 'grupo-b', 'grupo-c', 'grupo-d'));
 
+ALTER TABLE asistencias_staff ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
+ALTER TABLE asistencias_staff DROP CONSTRAINT IF EXISTS asistencias_staff_unicas;
+ALTER TABLE asistencias_staff ADD CONSTRAINT asistencias_staff_unicas UNIQUE (fecha, servicio_id, staff_id);
+
 -- Actualizar registros existentes a los nuevos grupos
 UPDATE maestros SET turno = 'grupo-a' WHERE turno = 'manana';
 UPDATE maestros SET turno = 'grupo-b' WHERE turno = 'tarde';
@@ -247,6 +251,10 @@ UPDATE asistencias_maestros SET turno = 'grupo-a' WHERE turno = 'manana';
 UPDATE asistencias_maestros SET turno = 'grupo-b' WHERE turno = 'tarde';
 UPDATE asistencias_staff SET turno = 'grupo-a' WHERE turno = 'manana';
 UPDATE asistencias_staff SET turno = 'grupo-b' WHERE turno = 'tarde';
+
+UPDATE asistencias_staff
+SET servicio_id = (SELECT id FROM servicios WHERE nombre ILIKE '%' || asistencias_staff.turno || '%' LIMIT 1)
+WHERE servicio_id IS NULL;
 
 -- Rango de edad 4-6 -> 3-6
 UPDATE ninos SET grupo = '3-6' WHERE grupo = '4-6';

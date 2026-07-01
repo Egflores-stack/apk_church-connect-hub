@@ -112,7 +112,7 @@ async function updateNotificationSettings(payload) {
 }
 
 async function getBirthdayPeople() {
-  const [users, maestros] = await Promise.all([
+  const [users, maestros, ninos] = await Promise.all([
     query(
       `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, s.telefono
        FROM users u
@@ -123,6 +123,11 @@ async function getBirthdayPeople() {
       `SELECT id, nombre, email, fecha_cumpleanos, grupo, telefono
        FROM maestros
        WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`,
+    ),
+    query(
+      `SELECT id, nombre, fecha_nacimiento as fecha_cumpleanos, grupo
+       FROM ninos
+       WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`,
     ),
   ]);
 
@@ -144,6 +149,15 @@ async function getBirthdayPeople() {
       fechaCumpleanos: row.fecha_cumpleanos,
       grupo: row.grupo,
       telefono: row.telefono,
+    })),
+    ...ninos.rows.map((row) => ({
+      entityType: "nino",
+      entityId: row.id,
+      nombre: row.nombre,
+      email: null,
+      fechaCumpleanos: row.fecha_cumpleanos,
+      grupo: row.grupo,
+      telefono: null,
     })),
   ];
 }
