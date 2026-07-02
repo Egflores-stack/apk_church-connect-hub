@@ -103,6 +103,7 @@ function mapAttendance(row) {
     creadoEn: row.creado_en,
     cerrada: row.cerrada,
     cerradaPor: row.cerrada_por,
+    cerradaEn: row.cerrada_en,
   };
 }
 
@@ -122,6 +123,7 @@ function mapTeacherAttendance(row) {
     creadoEn: row.creado_en,
     cerrada: row.cerrada,
     cerradaPor: row.cerrada_por,
+    cerradaEn: row.cerrada_en,
   };
 }
 
@@ -952,7 +954,8 @@ async function listAttendances(filters = {}) {
        a.creado_en,
        a.servicio_id,
        a.cerrada,
-       a.cerrada_por
+       a.cerrada_por,
+       a.cerrada_en
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      LEFT JOIN maestros m ON m.id = a.maestro_id
@@ -1011,7 +1014,8 @@ async function listTeacherAttendances(filters = {}) {
        am.creado_en,
        am.servicio_id,
        am.cerrada,
-       am.cerrada_por
+       am.cerrada_por,
+       am.cerrada_en
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      ${whereClause}
@@ -1085,7 +1089,8 @@ async function upsertAttendance(payload) {
        a.registrado_por,
        a.creado_en,
        a.cerrada,
-       a.cerrada_por
+       a.cerrada_por,
+       a.cerrada_en
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      LEFT JOIN maestros m ON m.id = a.maestro_id
@@ -1150,7 +1155,8 @@ async function upsertTeacherAttendance(payload) {
        am.registrado_por,
        am.creado_en,
        am.cerrada,
-       am.cerrada_por
+       am.cerrada_por,
+       am.cerrada_en
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      WHERE am.id = $1`,
@@ -1462,14 +1468,14 @@ async function closeAttendance(fecha, servicioId, cerradaPor, grupo = null) {
     await Promise.all([
       query(
         `UPDATE asistencias a
-         SET cerrada = TRUE, cerrada_por = $1
+         SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW()
          FROM ninos n
          WHERE a.nino_id = n.id AND a.fecha = $2 AND a.servicio_id = $3 AND n.grupo = $4`,
         [cerradaPor, fecha, servicioId, grupo],
       ),
       query(
         `UPDATE asistencias_maestros am
-         SET cerrada = TRUE, cerrada_por = $1
+         SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW()
          FROM maestros m
          WHERE am.maestro_id = m.id AND am.fecha = $2 AND am.servicio_id = $3 AND m.grupo = $4`,
         [cerradaPor, fecha, servicioId, grupo],
@@ -1478,11 +1484,11 @@ async function closeAttendance(fecha, servicioId, cerradaPor, grupo = null) {
   } else {
     await Promise.all([
       query(
-        "UPDATE asistencias SET cerrada = TRUE, cerrada_por = $1 WHERE fecha = $2 AND servicio_id = $3",
+        "UPDATE asistencias SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW() WHERE fecha = $2 AND servicio_id = $3",
         [cerradaPor, fecha, servicioId],
       ),
       query(
-        "UPDATE asistencias_maestros SET cerrada = TRUE, cerrada_por = $1 WHERE fecha = $2 AND servicio_id = $3",
+        "UPDATE asistencias_maestros SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW() WHERE fecha = $2 AND servicio_id = $3",
         [cerradaPor, fecha, servicioId],
       ),
     ]);
@@ -1495,14 +1501,14 @@ async function reopenAttendance(fecha, servicioId, grupo = null) {
     await Promise.all([
       query(
         `UPDATE asistencias a
-         SET cerrada = FALSE, cerrada_por = NULL
+         SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL
          FROM ninos n
          WHERE a.nino_id = n.id AND a.fecha = $1 AND a.servicio_id = $2 AND n.grupo = $3`,
         [fecha, servicioId, grupo],
       ),
       query(
         `UPDATE asistencias_maestros am
-         SET cerrada = FALSE, cerrada_por = NULL
+         SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL
          FROM maestros m
          WHERE am.maestro_id = m.id AND am.fecha = $1 AND am.servicio_id = $2 AND m.grupo = $3`,
         [fecha, servicioId, grupo],
@@ -1511,16 +1517,76 @@ async function reopenAttendance(fecha, servicioId, grupo = null) {
   } else {
     await Promise.all([
       query(
-        "UPDATE asistencias SET cerrada = FALSE, cerrada_por = NULL WHERE fecha = $1 AND servicio_id = $2",
+        "UPDATE asistencias SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL WHERE fecha = $1 AND servicio_id = $2",
         [fecha, servicioId],
       ),
       query(
-        "UPDATE asistencias_maestros SET cerrada = FALSE, cerrada_por = NULL WHERE fecha = $1 AND servicio_id = $2",
+        "UPDATE asistencias_maestros SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL WHERE fecha = $1 AND servicio_id = $2",
         [fecha, servicioId],
       ),
     ]);
   }
   return { success: true };
+}
+
+async function getAulasStatus(fecha, servicioId) {
+  const result = await query(
+    `SELECT n.grupo, MAX(a.cerrada::int) as cerrada, MAX(a.cerrada_por) as cerrada_por, MAX(a.cerrada_en::text) as cerrada_en
+     FROM asistencias a
+     INNER JOIN ninos n ON n.id = a.nino_id
+     WHERE a.fecha = $1 AND a.servicio_id = $2
+     GROUP BY n.grupo`,
+    [fecha, servicioId]
+  );
+  return result.rows.map(row => ({
+    grupo: row.grupo,
+    cerrada: row.cerrada === 1,
+    cerradaPor: row.cerrada_por,
+    cerradaEn: row.cerrada_en,
+  }));
+}
+
+async function createReopenRequest(fecha, servicioId, grupo, solicitadoPor) {
+  const result = await query(
+    `INSERT INTO attendance_reopen_requests (fecha, servicio_id, grupo, solicitado_por, estado)
+     VALUES ($1, $2, $3, $4, 'pendiente')
+     ON CONFLICT ON CONSTRAINT attendance_reopen_requests_unica DO NOTHING
+     RETURNING id`,
+    [fecha, servicioId, grupo, solicitadoPor]
+  );
+  return { success: true, requestId: result.rows[0]?.id };
+}
+
+async function getReopenRequests(fecha, servicioId) {
+  const params = [];
+  let where = "estado = 'pendiente'";
+  let index = 1;
+
+  if (fecha) {
+    where += ` AND fecha = $${index++}`;
+    params.push(fecha);
+  }
+  if (servicioId) {
+    where += ` AND servicio_id = $${index++}`;
+    params.push(servicioId);
+  }
+
+  const result = await query(
+    `SELECT id, fecha, servicio_id, grupo, solicitado_por, estado, creado_en
+     FROM attendance_reopen_requests
+     WHERE ${where}
+     ORDER BY creado_en DESC`,
+    params
+  );
+  return result.rows;
+}
+
+async function resolveReopenRequest(id, estado) {
+  const result = await query(
+    `UPDATE attendance_reopen_requests SET estado = $1 WHERE id = $2 RETURNING *`,
+    [estado, id]
+  );
+  return result.rows[0];
 }
 
 async function getAdvancedReports(month) {
@@ -1685,6 +1751,10 @@ module.exports = {
   upsertTeacherAttendance,
   closeAttendance,
   reopenAttendance,
+  getAulasStatus,
+  createReopenRequest,
+  getReopenRequests,
+  resolveReopenRequest,
   getDashboardSummary,
   getAttendanceReport,
   getAdvancedReports,

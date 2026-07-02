@@ -25,7 +25,7 @@ const { handleGetUsers, handleGetUser, handleCreateUser, handleUpdateUser, handl
 const { handleList: handleListMaestros, handleGet: handleGetMaestro, handleCreate: handleCreateMaestro, handleUpdate: handleUpdateMaestro, handleDelete: handleDeleteMaestro } = require("./routes/maestros");
 const { handleList: handleListStaff, handleGet: handleGetStaff, handleCreate: handleCreateStaff, handleUpdate: handleUpdateStaff, handleDelete: handleDeleteStaff } = require("./routes/staff");
 const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino, handleSearch: handleSearchNinos } = require("./routes/ninos");
-const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance, handleCloseAttendance, handleReopenAttendance } = require("./routes/asistencia");
+const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance, handleCloseAttendance, handleReopenAttendance, handleGetAulasStatus, handleCreateReopenRequest, handleGetReopenRequests, handleResolveReopenRequest } = require("./routes/asistencia");
 const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
 const { handleList: handleListServicios, handleCreate: handleCreateServicio, handleUpdate: handleUpdateServicio } = require("./routes/servicios");
 
@@ -128,6 +128,11 @@ const server = http.createServer(async (req, res) => {
           "GET|POST|PUT|DELETE /api/ninos",
           "GET|POST /api/asistencias",
           "GET|POST /api/asistencias-maestros",
+          "POST /api/asistencias/close",
+          "POST /api/asistencias/reopen",
+          "GET /api/asistencias/estado",
+          "GET|POST /api/asistencias/reopen-requests",
+          "POST /api/asistencias/resolve-reopen-request",
           "GET|PUT /api/config/notificaciones",
           "GET|PUT /api/config/catalogos",
           "GET /api/notificaciones/app",
@@ -325,6 +330,34 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "attendance.manage");
       if (!auth) return;
       await handleReopenAttendance(req, res, auth);
+      return;
+    }
+
+    if (pathname === "/api/asistencias/estado" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "attendance.manage");
+      if (!auth) return;
+      await handleGetAulasStatus(req, res, auth);
+      return;
+    }
+
+    if (pathname === "/api/asistencias/reopen-requests" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "attendance.manage");
+      if (!auth) return;
+      await handleCreateReopenRequest(req, res, auth);
+      return;
+    }
+
+    if (pathname === "/api/asistencias/reopen-requests" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "attendance.manage");
+      if (!auth) return;
+      await handleGetReopenRequests(req, res, auth);
+      return;
+    }
+
+    if (pathname === "/api/asistencias/resolve-reopen-request" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "attendance.manage");
+      if (!auth) return;
+      await handleResolveReopenRequest(req, res, auth);
       return;
     }
 

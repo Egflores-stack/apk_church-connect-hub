@@ -466,6 +466,36 @@ export async function reopenAttendance(fecha: string, servicioId: number, grupo?
   });
 }
 
+export async function getAulasStatus(fecha: string, servicioId: number) {
+  return asArray<{ grupo: string; cerrada: boolean; cerradaPor: string; cerradaEn: string }>(
+    await apiFetch<unknown>(`/api/asistencias/estado?fecha=${fecha}&servicioId=${servicioId}`)
+  );
+}
+
+export async function createReopenRequest(fecha: string, servicioId: number, grupo: string) {
+  return apiFetch<{ success: boolean; requestId: number }>("/api/asistencias/reopen-requests", {
+    method: "POST",
+    body: JSON.stringify({ fecha, servicioId, grupo }),
+  });
+}
+
+export async function getReopenRequests(fecha?: string, servicioId?: number) {
+  const params = new URLSearchParams();
+  if (fecha) params.set("fecha", fecha);
+  if (servicioId) params.set("servicioId", String(servicioId));
+  const query = params.toString();
+  return asArray<{ id: number; fecha: string; servicio_id: number; grupo: string; solicitado_por: string; estado: string; creado_en: string }>(
+    await apiFetch<unknown>(`/api/asistencias/reopen-requests${query ? `?${query}` : ""}`)
+  );
+}
+
+export async function resolveReopenRequest(id: number, estado: 'aprobada' | 'rechazada') {
+  return apiFetch<unknown>("/api/asistencias/resolve-reopen-request", {
+    method: "POST",
+    body: JSON.stringify({ id, estado }),
+  });
+}
+
 export async function getAttendanceReport(month: string) {
   return asArray<AttendanceReportRow>(await apiFetch<unknown>(`/api/reportes/asistencia?month=${month}`));
 }

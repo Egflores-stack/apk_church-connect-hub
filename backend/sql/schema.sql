@@ -296,6 +296,7 @@ UPDATE asistencias_maestros SET grupo_trabajo = turno WHERE grupo_trabajo IS NUL
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada_en TIMESTAMP;
 
 -- Actualizar restriccion unica para incluir servicio_id en lugar de turno
 ALTER TABLE asistencias DROP CONSTRAINT IF EXISTS asistencias_unicas;
@@ -305,6 +306,7 @@ ALTER TABLE asistencias ADD CONSTRAINT asistencias_unicas UNIQUE (fecha, servici
 ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
 ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada_en TIMESTAMP;
 
 ALTER TABLE asistencias_maestros DROP CONSTRAINT IF EXISTS asistencias_maestros_unicas;
 ALTER TABLE asistencias_maestros ADD CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, servicio_id, maestro_id);
@@ -331,3 +333,15 @@ ALTER TABLE ninos ALTER COLUMN fecha_nacimiento DROP NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_ninos_estado_grupo ON ninos(estado, grupo);
 CREATE INDEX IF NOT EXISTS idx_maestros_estado_grupo ON maestros(estado, grupo);
 CREATE INDEX IF NOT EXISTS idx_maestros_grupo_trabajo ON maestros(grupo_trabajo);
+
+CREATE TABLE IF NOT EXISTS attendance_reopen_requests (
+  id SERIAL PRIMARY KEY,
+  fecha DATE NOT NULL,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  grupo VARCHAR(20) NOT NULL,
+  solicitado_por VARCHAR(150) NOT NULL,
+  estado VARCHAR(20) NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aprobada', 'rechazada')),
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
+  CONSTRAINT attendance_reopen_requests_unica UNIQUE (fecha, servicio_id, grupo, estado)
+);
+

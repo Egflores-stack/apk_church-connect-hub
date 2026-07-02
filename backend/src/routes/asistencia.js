@@ -5,6 +5,10 @@ const {
   upsertTeacherAttendance,
   closeAttendance,
   reopenAttendance,
+  getAulasStatus,
+  createReopenRequest,
+  getReopenRequests,
+  resolveReopenRequest,
 } = require("../db");
 const { readJsonBody, sendJson, sendError } = require("../http");
 const { validateRequired, validateDate, validateEnum } = require("../middleware/validator");
@@ -134,7 +138,19 @@ async function handleCloseAttendance(req, res, auth) {
     return;
   }
 
-  sendJson(res, 200, await closeAttendance(payload.fecha, payload.servicioId, auth.user.email, payload.grupo));
+  const role = auth.user.role;
+  let targetGrupo = payload.grupo;
+
+  if (role !== "admin" && role !== "supervisor") {
+    if (!targetGrupo) {
+      sendError(res, 403, "Solo administradores pueden hacer un cierre general.");
+      return;
+    }
+    // Maestro solo puede cerrar su grupo o el grupo que pasa (asumiremos que frontend envia su grupo)
+    // Opcionalmente: targetGrupo = auth.user.aula si es maestro, pero auth.user.aula puede no estar, dejemos que use targetGrupo
+  }
+
+  sendJson(res, 200, await closeAttendance(payload.fecha, payload.servicioId, auth.user.nombre || auth.user.email, targetGrupo));
 }
 
 async function handleReopenAttendance(req, res, auth) {
@@ -153,6 +169,65 @@ async function handleReopenAttendance(req, res, auth) {
   sendJson(res, 200, await reopenAttendance(payload.fecha, payload.servicioId, payload.grupo));
 }
 
+async function handleGetAulasStatus(req, res, auth) {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const fecha = url.searchParams.get("fecha");
+  const servicioId = url.searchParams.get("servicioId");
+
+  if (!fecha || !servicioId) {
+    sendError(res, 400, "Faltan parametros fecha o servicioId.");
+    return;
+  }
+
+  sendJson(res, 200, await getAulasStatus(fecha, Number(servicioId)));
+}
+
+async function handleCreateReopenRequest(req, res, auth) {
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["fecha", "servicioId", "grupo"]);
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+
+  sendJson(res, 200, await createReopenRequest(payload.fecha, Number(payload.servicioId), payload.grupo, auth.user.nombre || auth.user.email));
+}
+
+async function handleGetReopenRequests(req, res, auth) {
+  if (auth.user.role !== "admin" && auth.user.role !== "supervisor") {
+    sendError(res, 403, "Solo administradores pueden ver las solicitudes de reapertura.");
+    return;
+  }
+
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const fecha = url.searchParams.get("fecha");
+  const servicioId = url.searchParams.get("servicioId");
+
+  sendJson(res, 200, await getReopenRequests(fecha, servicioId ? Number(servicioId) : null));
+}
+
+async function handleResolveReopenRequest(req, res, auth) {
+  if (auth.user.role !== "admin" && auth.user.role !== "supervisor") {
+    sendError(res, 403, "Solo administradores pueden resolver solicitudes de reapertura.");
+    return;
+  }
+
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["id", "estado"]); // estado: 'aprobada' | 'rechazada'
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+
+  const request = await resolveReopenRequest(payload.id, payload.estado);
+  if (payload.estado === 'aprobada' && request) {
+    // Si se aprueba, reabrir automaticamente el aula
+    await reopenAttendance(request.fecha, request.servicio_id, request.grupo);
+  }
+
+  sendJson(res, 200, request);
+}
+
 module.exports = {
   handleListAttendances,
   handleSaveAttendance,
@@ -160,4 +235,8 @@ module.exports = {
   handleSaveTeacherAttendance,
   handleCloseAttendance,
   handleReopenAttendance,
+  handleGetAulasStatus,
+  handleCreateReopenRequest,
+  handleGetReopenRequests,
+  handleResolveReopenRequest,
 };

@@ -26,6 +26,10 @@ import {
   reopenAttendance,
   saveAsistencia,
   saveAsistenciaMaestro,
+  getAulasStatus,
+  createReopenRequest,
+  getReopenRequests,
+  resolveReopenRequest,
 } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
 import { hasPermission } from "@/lib/auth";
@@ -71,6 +75,10 @@ export default function AsistenciaPage() {
   const [search, setSearch] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [ninoDialogOpen, setNinoDialogOpen] = useState(false);
+  const [aulasStatus, setAulasStatus] = useState<{ grupo: string; cerrada: boolean; cerradaPor: string; cerradaEn: string }[]>([]);
+  const [reopenRequests, setReopenRequests] = useState<{ id: number; grupo: string; solicitado_por: string; estado: string; }[]>([]);
+
+  const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
 
   const specialServiceDates = useMemo(() => {
     if (!Array.isArray(servicios)) return [];
@@ -334,6 +342,27 @@ export default function AsistenciaPage() {
   // filter, so keeping it caused a double-fire that raced and cleared teacher state.
   }, [fecha, grupo, servicioId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStatus() {
+      if (!fecha || !servicioId) return;
+      try {
+        const [statusData, reqsData] = await Promise.all([
+          getAulasStatus(fecha, Number(servicioId)),
+          isAdminOrSupervisor ? getReopenRequests(fecha, Number(servicioId)) : Promise.resolve([])
+        ]);
+        if (!cancelled) {
+          setAulasStatus(statusData);
+          setReopenRequests(reqsData);
+        }
+      } catch (err) {
+        console.error("Error cargando status:", err);
+      }
+    }
+    loadStatus();
+    return () => { cancelled = true; };
+  }, [fecha, servicioId, isAdminOrSupervisor, isCerrada]);
+
   async function marcarAsistenciaNino(ninoId: number, presente: boolean) {
     if (isCerrada) return;
     const maestroSeleccionado = maestroId ? Number(maestroId) : null;
@@ -387,24 +416,50 @@ export default function AsistenciaPage() {
     }
   }
 
-  const handleCloseAttendance = async () => {
-    if (!window.confirm("¿Estás seguro de cerrar la asistencia? No podrás modificar los registros después.")) return;
+  const handleCloseAttendance = async (general: boolean = false) => {
+    if (!window.confirm(`¿Estás seguro de cerrar la asistencia ${general ? 'general (todas las aulas)' : 'de esta aula'}? No podrás modificar los registros después.`)) return;
     try {
-      await closeAttendance(fecha, Number(servicioId), grupo);
-      setIsCerrada(true);
+      await closeAttendance(fecha, Number(servicioId), general ? undefined : grupo);
+      if (!general) setIsCerrada(true);
+      setAulasStatus(prev => prev.map(a => (!general && a.grupo !== grupo) ? a : { ...a, cerrada: true, cerradaPor: user?.nombre || user?.email || "" }));
       toast.success("Asistencia cerrada correctamente.");
     } catch (error) {
       toast.error("No se pudo cerrar la asistencia.");
     }
   };
 
-  const handleReopenAttendance = async () => {
+  const handleReopenAttendance = async (targetGrupo?: string) => {
     try {
-      await reopenAttendance(fecha, Number(servicioId), grupo);
-      setIsCerrada(false);
+      await reopenAttendance(fecha, Number(servicioId), targetGrupo);
+      if (!targetGrupo || targetGrupo === grupo) setIsCerrada(false);
+      setAulasStatus(prev => prev.map(a => (!targetGrupo && a.grupo !== targetGrupo) ? { ...a, cerrada: false } : (a.grupo === targetGrupo ? { ...a, cerrada: false } : a)));
       toast.success("Asistencia reabierta correctamente.");
     } catch (error) {
       toast.error("No se pudo reabrir la asistencia.");
+    }
+  };
+
+  const handleRequestReopen = async () => {
+    try {
+      await createReopenRequest(fecha, Number(servicioId), grupo);
+      toast.success("Solicitud de reapertura enviada al supervisor.");
+    } catch (error) {
+      toast.error("No se pudo enviar la solicitud de reapertura.");
+    }
+  };
+
+  const handleResolveReopen = async (id: number, estado: 'aprobada' | 'rechazada') => {
+    try {
+      await resolveReopenRequest(id, estado);
+      setReopenRequests(prev => prev.filter(r => r.id !== id));
+      if (estado === 'aprobada') {
+        const req = reopenRequests.find(r => r.id === id);
+        if (req && req.grupo === grupo) setIsCerrada(false);
+        setAulasStatus(prev => prev.map(a => (req && a.grupo === req.grupo) ? { ...a, cerrada: false } : a));
+      }
+      toast.success(`Solicitud ${estado}.`);
+    } catch (error) {
+      toast.error(`No se pudo resolver la solicitud.`);
     }
   };
 
@@ -428,7 +483,16 @@ export default function AsistenciaPage() {
     }
   }, [fecha]);
 
-  const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
+  const formattedDate = useMemo(() => {
+    if (!fecha) return "Seleccionar fecha";
+    try {
+      const d = new Date(fecha + "T12:00:00");
+      if (isNaN(d.getTime())) return "Fecha inválida";
+      return format(d, "PPP", { locale: es });
+    } catch (e) {
+      return "Error de fecha";
+    }
+  }, [fecha]);
 
   return (
     <AppLayout>
@@ -445,14 +509,23 @@ export default function AsistenciaPage() {
               <UserPlus className="h-4 w-4" /> Registrar Niño Nuevo
             </Button>
             {isCerrada ? (
-              isAdminOrSupervisor && (
-                <Button variant="outline" className="gap-2" onClick={handleReopenAttendance}>
-                  <Unlock className="h-4 w-4" /> Reabrir Asistencia
+              isAdminOrSupervisor ? (
+                <Button variant="outline" className="gap-2" onClick={() => handleReopenAttendance(grupo)}>
+                  <Unlock className="h-4 w-4" /> Reabrir Aula Actual
+                </Button>
+              ) : (
+                <Button variant="outline" className="gap-2" onClick={handleRequestReopen}>
+                  <Unlock className="h-4 w-4" /> Solicitar Reapertura
                 </Button>
               )
             ) : (
-              <Button variant="destructive" className="gap-2" onClick={handleCloseAttendance}>
-                <Lock className="h-4 w-4" /> Cerrar Asistencia
+              <Button variant="destructive" className="gap-2" onClick={() => handleCloseAttendance(false)}>
+                <Lock className="h-4 w-4" /> Cerrar Aula Actual
+              </Button>
+            )}
+            {isAdminOrSupervisor && (
+              <Button variant="destructive" className="gap-2" onClick={() => handleCloseAttendance(true)}>
+                <Lock className="h-4 w-4" /> Cierre General
               </Button>
             )}
             <Button disabled className="gap-2">
@@ -562,6 +635,45 @@ export default function AsistenciaPage() {
           </span>
         </div>
         <div className="text-sm text-muted-foreground">Cada check se guarda al momento en backend.</div>
+      </div>
+
+      <div className="mb-6 rounded-xl border border-border/50 bg-card shadow-sm animate-fade-in p-5">
+        <h3 className="font-semibold text-foreground mb-4">Estado de Aulas</h3>
+        {isAdminOrSupervisor && reopenRequests.length > 0 && (
+          <div className="mb-4 flex flex-col gap-3">
+            {reopenRequests.map(req => (
+              <div key={req.id} className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 p-3">
+                <span className="text-sm">El maestro <strong>{req.solicitado_por}</strong> solicita reabrir la asistencia del <strong>Aula {req.grupo}</strong>.</span>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => handleResolveReopen(req.id, 'rechazada')}>Rechazar</Button>
+                  <Button size="sm" onClick={() => handleResolveReopen(req.id, 'aprobada')}>Reabrir Aula</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-col gap-3">
+          {aulasStandard.map((aula) => {
+            const status = aulasStatus.find(a => a.grupo === aula);
+            const isClosed = status?.cerrada;
+            return (
+              <div key={aula} className="flex items-center gap-2">
+                <div className={cn("h-3 w-3 rounded-full", isClosed ? "bg-destructive" : "bg-success")} />
+                <span className="text-sm font-medium">Aula {aula}:</span>
+                <span className="text-sm text-muted-foreground">
+                  {isClosed 
+                    ? `Cerrada${status.cerradaPor ? ` por ${status.cerradaPor}` : ''}${status.cerradaEn ? ` a las ${new Date(status.cerradaEn).toLocaleTimeString()}` : ''}`
+                    : "Abierta"}
+                </span>
+                {isAdminOrSupervisor && isClosed && (
+                  <Button size="sm" variant="link" className="h-auto p-0 ml-2" onClick={() => handleReopenAttendance(aula)}>
+                    Reabrir
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <Dialog open={ninoDialogOpen} onOpenChange={setNinoDialogOpen}>
