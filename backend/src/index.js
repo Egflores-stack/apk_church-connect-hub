@@ -1,4 +1,4 @@
-﻿const http = require("http");
+const http = require("http");
 const { PORT, HOST } = require("./config");
 const { pool, initializeDatabase, getDashboardSummary, getAttendanceReport, getAdvancedReports } = require("./db");
 const {
@@ -322,7 +322,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/asistencias/reopen" && req.method === "POST") {
-      const auth = await requireAnyPermission(req, res, ["admin", "supervisor"]);
+      const auth = await requirePermission(req, res, "attendance.manage");
       if (!auth) return;
       await handleReopenAttendance(req, res, auth);
       return;

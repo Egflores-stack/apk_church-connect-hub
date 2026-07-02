@@ -96,26 +96,41 @@ export default function AsistenciaPage() {
     return specialServiceDates.includes(dateStr);
   };
 
+  // Bug 2 fix: Load servicios, niños and maestros in a single parallel effect so
+  // the list of children appears immediately without waiting for servicios first.
   useEffect(() => {
+    let cancelled = false;
+
     async function loadInitialData() {
       try {
         setLoading(true);
-        const serviciosData = await getServicios({ estado: "activo" }).catch(() => []);
 
-        const activeServicios = Array.isArray(serviciosData) ? serviciosData.filter(s => s.estado === 'activo') : [];
+        // Bug 2: fetch servicios, niños and maestros all in parallel
+        const [serviciosData, ninosData, maestrosData] = await Promise.all([
+          getServicios({ estado: "activo" }).catch(() => []),
+          getNinos({ estado: "activo", grupo }).catch(() => []),
+          getMaestros({ estado: "activo", grupo }).catch(() => []),
+        ]);
+
+        if (cancelled) return;
+
+        // ── Servicios ─────────────────────────────────────────
+        const activeServicios = Array.isArray(serviciosData)
+          ? serviciosData.filter((s) => s.estado === "activo")
+          : [];
         setServicios(activeServicios);
 
         if (activeServicios.length > 0) {
           setServicioId(String(activeServicios[0].id));
         }
 
-        // Find initial date (closest valid service date)
+        // Compute initial date from servicios (closest past service day)
         const specialDates = Array.isArray(serviciosData)
           ? serviciosData
               .filter((s) => s.tipo === "especial" && s.fechaEspecial)
               .map((s) => s.fechaEspecial!.slice(0, 10))
           : [];
-        
+
         let initialDate = "";
         const today = new Date();
         for (let i = 0; i < 7; i++) {
@@ -142,23 +157,8 @@ export default function AsistenciaPage() {
           initialDate = today.toISOString().split("T")[0];
         }
         setFecha(initialDate);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "No se pudo cargar la asistencia.");
-      }
-    }
 
-    loadInitialData();
-  }, []);
-
-  useEffect(() => {
-    async function loadParticipants() {
-      if (!grupo) return;
-      try {
-        setLoading(true);
-        const [ninosData, maestrosData] = await Promise.all([
-          getNinos({ estado: "activo", grupo }).catch(() => []),
-          getMaestros({ estado: "activo", grupo }).catch(() => []),
-        ]);
+        // ── Niños y Maestros ──────────────────────────────────
         const ninosListLocal = Array.isArray(ninosData) ? ninosData : [];
         const maestrosListLocal = Array.isArray(maestrosData) ? maestrosData : [];
         setNinos(ninosListLocal);
@@ -166,8 +166,10 @@ export default function AsistenciaPage() {
 
         // Fallback: If maestro user doesn't have aula/grupoTrabajo in session,
         // use the loaded maestros list to find their profile by email.
-        if (user?.role === 'maestro' && (!user.aula || !user.grupoTrabajo)) {
-          const maestroProfile = maestrosListLocal.find(m => m.email?.toLowerCase() === user.email.toLowerCase());
+        if (user?.role === "maestro" && (!user.aula || !user.grupoTrabajo)) {
+          const maestroProfile = maestrosListLocal.find(
+            (m) => m.email?.toLowerCase() === user.email.toLowerCase()
+          );
           if (maestroProfile) {
             if (!user.aula && maestroProfile.grupo) setGrupo(maestroProfile.grupo);
             if (!user.grupoTrabajo && (maestroProfile.grupoTrabajo || maestroProfile.turno)) {
@@ -176,13 +178,18 @@ export default function AsistenciaPage() {
           }
         }
       } catch (err) {
-        console.error("Error loading participants", err);
+        if (!cancelled) {
+          toast.error(err instanceof Error ? err.message : "No se pudo cargar la asistencia.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
-    loadParticipants();
-  }, [grupo, user?.email, user?.role, user?.aula, user?.grupoTrabajo]);
+
+    loadInitialData();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grupo]);
 
   const ninosList = useMemo(() => (Array.isArray(ninos) ? ninos : []), [ninos]);
   const maestrosList = useMemo(() => (Array.isArray(maestros) ? maestros : []), [maestros]);
@@ -268,15 +275,20 @@ export default function AsistenciaPage() {
   }, [grupo, grupoTrabajo, maestrosDelAula, user?.email, maestroId]);
 
   useEffect(() => {
+    // Bug 1 fix: Use a cancelled flag so that if the effect re-fires before the
+    // previous async request completes, the stale response is discarded and does
+    // NOT overwrite the fresh teacherAttendance state that the newer call returns.
+    let cancelled = false;
+
     async function loadAttendance() {
       if (!servicioId || !fecha || !grupo) return;
       try {
-        // Bug 1 fix: Query without turno filter so records are found regardless of
-        // which grupo_trabajo value was stored when attendance was originally saved.
         const [childRecords, teacherRecords] = await Promise.all([
           getAsistencias(fecha, "", { grupo, servicioId }).catch(() => []),
           getAsistenciasMaestros(fecha, "", { servicioId, grupo }).catch(() => []),
         ]);
+
+        if (cancelled) return; // discard stale response
 
         const nextAttendance: Record<number, boolean> = {};
         const nextTeacherAttendance: Record<number, boolean> = {};
@@ -307,14 +319,20 @@ export default function AsistenciaPage() {
         setTeacherAttendance(nextTeacherAttendance);
         setIsCerrada(cerradaFlag);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "No se pudo consultar la asistencia.");
+        if (!cancelled) {
+          toast.error(err instanceof Error ? err.message : "No se pudo consultar la asistencia.");
+        }
       }
     }
 
     if (grupo && fecha && servicioId) {
       loadAttendance();
     }
-  }, [fecha, grupoTrabajo, grupo, servicioId]);
+
+    return () => { cancelled = true; };
+  // Bug 1 fix: grupoTrabajo removed from deps — it is no longer used as a query
+  // filter, so keeping it caused a double-fire that raced and cleared teacher state.
+  }, [fecha, grupo, servicioId]);
 
   async function marcarAsistenciaNino(ninoId: number, presente: boolean) {
     if (isCerrada) return;
