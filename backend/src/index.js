@@ -158,7 +158,11 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/dashboard" && req.method === "GET") {
       const auth = await requirePermission(req, res, "dashboard.view");
       if (!auth) return;
-      sendJson(res, 200, await getDashboardSummary());
+      const filters = {
+        servicioId: url.searchParams.get("servicioId") || undefined,
+        fecha: url.searchParams.get("fecha") || undefined,
+      };
+      sendJson(res, 200, await getDashboardSummary(filters));
       return;
     }
 

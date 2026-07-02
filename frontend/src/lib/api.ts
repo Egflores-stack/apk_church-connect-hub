@@ -211,8 +211,16 @@ export async function login(email: string, password: string) {
   });
 }
 
-export async function getDashboard() {
-  const data = await apiFetch<DashboardSummary>("/api/dashboard");
+export async function getDashboard(filters?: { fecha?: string; servicioId?: string | number }) {
+  const params = new URLSearchParams();
+  if (filters?.fecha) {
+    params.set("fecha", filters.fecha);
+  }
+  if (filters?.servicioId) {
+    params.set("servicioId", String(filters.servicioId));
+  }
+  const query = params.toString();
+  const data = await apiFetch<DashboardSummary>(`/api/dashboard${query ? `?${query}` : ""}`);
   return {
     ...data,
     asistenciaPorTurno: asArray(data?.asistenciaPorTurno),
