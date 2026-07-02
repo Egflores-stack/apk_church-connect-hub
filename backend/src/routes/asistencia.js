@@ -79,8 +79,13 @@ async function handleSaveAttendance(req, res, auth) {
 }
 
 async function handleListTeacherAttendances(req, res) {
-  const url = new URL(req.url, `http://${req.headers.host}`);
-  sendJson(res, 200, await listTeacherAttendances(buildFilters(url)));
+  try {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    sendJson(res, 200, await listTeacherAttendances(buildFilters(url)));
+  } catch (error) {
+    console.error("Error in handleListTeacherAttendances:", error);
+    sendError(res, 500, "Error interno del servidor al listar asistencias de maestros");
+  }
 }
 
 async function handleSaveTeacherAttendance(req, res, auth) {

@@ -1,4 +1,4 @@
-﻿const fs = require("fs");
+const fs = require("fs");
 const { pool } = require("./config/db");
 const { isPasswordHashed, createPasswordHash } = require("./auth");
 const {
@@ -1015,7 +1015,7 @@ async function listTeacherAttendances(filters = {}) {
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      ${whereClause}
-     ORDER BY m.id, am.fecha DESC, m.nombre ASC`,
+     ORDER BY m.id, am.fecha DESC, am.servicio_id, m.nombre ASC`,
     params,
   );
 
