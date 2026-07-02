@@ -483,17 +483,6 @@ export default function AsistenciaPage() {
     }
   }, [fecha]);
 
-  const formattedDate = useMemo(() => {
-    if (!fecha) return "Seleccionar fecha";
-    try {
-      const d = new Date(fecha + "T12:00:00");
-      if (isNaN(d.getTime())) return "Fecha inválida";
-      return format(d, "PPP", { locale: es });
-    } catch (e) {
-      return "Error de fecha";
-    }
-  }, [fecha]);
-
   return (
     <AppLayout>
       <PageHeader
