@@ -387,7 +387,10 @@ export async function deleteNino(id: number) {
 }
 
 export async function getAsistencias(fecha: string, turno: string, filters?: { grupo?: string; servicioId?: number | string }) {
-  const params = new URLSearchParams({ fecha, turno });
+  const params = new URLSearchParams({ fecha });
+  if (turno) {
+    params.set("turno", turno);
+  }
   if (filters?.grupo) {
     params.set("grupo", filters.grupo);
   }
@@ -414,7 +417,10 @@ export async function saveAsistencia(payload: {
 }
 
 export async function getAsistenciasMaestros(fecha: string, turno: string, filters?: { servicioId?: number | string; grupo?: string }) {
-  const params = new URLSearchParams({ fecha, turno });
+  const params = new URLSearchParams({ fecha });
+  if (turno) {
+    params.set("turno", turno);
+  }
   if (filters?.servicioId) {
     params.set("servicioId", String(filters.servicioId));
   }

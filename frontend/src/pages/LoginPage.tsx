@@ -138,6 +138,11 @@ export default function LoginPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top_left,rgba(30,58,138,0.08),transparent_28%),linear-gradient(180deg,#f8fafc_0%,#ffffff_45%,#f8fafc_100%)] px-4 py-6 sm:px-6 lg:px-8">
+      
+      <header className="absolute top-4 left-0 right-0 text-center text-xs tracking-[0.22em] text-slate-500 font-medium z-10">
+        HECHO POR CLOUDIX TECNOLOGIES.
+      </header>
+
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-1/2 top-[-8rem] h-72 w-72 -translate-x-1/2 rounded-full bg-[#1E3A8A]/10 blur-3xl" />
         <div className="absolute bottom-[-6rem] right-[-4rem] h-72 w-72 rounded-full bg-[#047857]/10 blur-3xl" />
@@ -247,8 +252,9 @@ export default function LoginPage() {
         </section>
       </div>
 
-      <footer className="absolute bottom-4 left-0 right-0 text-center text-xs tracking-[0.22em] text-slate-500">
-        HECHO POR CLOUDIX TECNOLOGIES
+      <footer className="absolute bottom-4 left-0 right-0 flex flex-col items-center gap-1 text-center text-xs text-slate-500 z-10">
+        <span className="tracking-[0.22em] font-medium">HECHO POR CLOUDIX TECNOLOGIES.</span>
+        <span>SI TIENE ALGUN PROBLEMA FAVOR CONTACTAR AL AREA DE SOPORTE 57346264</span>
       </footer>
     </div>
   );

@@ -114,6 +114,7 @@ export interface DashboardSummary {
       ninasPresentes: number;
       totalRegistrados: number;
       totalPresentes: number;
+      sinEspecificarPresentes?: number;
     }>;
   } | null;
   recientes: AsistenciaRegistro[];

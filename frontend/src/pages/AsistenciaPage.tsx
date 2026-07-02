@@ -271,9 +271,11 @@ export default function AsistenciaPage() {
     async function loadAttendance() {
       if (!servicioId || !fecha || !grupo) return;
       try {
+        // Bug 1 fix: Query without turno filter so records are found regardless of
+        // which grupo_trabajo value was stored when attendance was originally saved.
         const [childRecords, teacherRecords] = await Promise.all([
-          getAsistencias(fecha, grupoTrabajo, { grupo, servicioId }).catch(() => []),
-          getAsistenciasMaestros(fecha, grupoTrabajo, { servicioId, grupo }).catch(() => []),
+          getAsistencias(fecha, "", { grupo, servicioId }).catch(() => []),
+          getAsistenciasMaestros(fecha, "", { servicioId, grupo }).catch(() => []),
         ]);
 
         const nextAttendance: Record<number, boolean> = {};

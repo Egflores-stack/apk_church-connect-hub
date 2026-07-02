@@ -1,4 +1,4 @@
-﻿const fs = require("fs");
+const fs = require("fs");
 const { pool } = require("./config/db");
 const { isPasswordHashed, createPasswordHash } = require("./auth");
 const {
@@ -1230,10 +1230,10 @@ async function getDashboardSummary() {
          SUM(CASE WHEN a.presente = TRUE THEN 1 ELSE 0 END)::int AS total_presentes
        FROM asistencias a
        INNER JOIN ninos n ON n.id = a.nino_id
-       WHERE a.fecha = $1 AND a.servicio_id = $2
+       WHERE a.fecha = $1
        GROUP BY n.grupo
        ORDER BY n.grupo ASC`,
-      [fecha, servicio_id],
+      [fecha],
     );
 
     ultimoServicio = {
@@ -1246,6 +1246,7 @@ async function getDashboardSummary() {
         ninasPresentes: row.ninas_presentes,
         totalRegistrados: row.total_registrados,
         totalPresentes: row.total_presentes,
+        sinEspecificarPresentes: row.total_presentes - row.ninos_presentes - row.ninas_presentes,
       })),
     };
   }

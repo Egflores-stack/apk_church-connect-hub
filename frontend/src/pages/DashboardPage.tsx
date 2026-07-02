@@ -584,6 +584,19 @@ export default function DashboardPage() {
                       </span>
                       <span className="font-semibold">{stat.ninasPresentes}</span>
                     </div>
+                    {(stat.sinEspecificarPresentes ?? 0) > 0 && (
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                          <div className="w-2 h-2 rounded-full bg-gray-400"></div> Sin especificar
+                        </span>
+                        <span className="font-semibold">{stat.sinEspecificarPresentes}</span>
+                      </div>
+                    )}
+                    {(stat.sinEspecificarPresentes ?? 0) > 0 && (
+                      <p className="text-[10px] text-amber-600 mt-1 leading-tight">
+                        ⚠ {stat.sinEspecificarPresentes} niño(s) sin género registrado. Actualízalos en el módulo de Niños.
+                      </p>
+                    )}
                   </div>
                 </div>
               );
