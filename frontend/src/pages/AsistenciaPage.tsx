@@ -524,7 +524,7 @@ export default function AsistenciaPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-1 gap-4 items-center rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-5">
         <div className="space-y-2">
           <Label>Servicio</Label>
           <Select value={servicioId} onValueChange={setServicioId}>
@@ -536,8 +536,8 @@ export default function AsistenciaPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2 flex flex-col">
-          <Label className="mb-1">Fecha</Label>
+        <div className="space-y-2">
+          <Label>Fecha</Label>
           <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
             <PopoverTrigger asChild>
               <Button
@@ -633,7 +633,7 @@ export default function AsistenciaPage() {
             {reopenRequests.map(req => (
               <div key={req.id} className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 p-3">
                 <span className="text-sm">El maestro <strong>{req.solicitado_por}</strong> solicita reabrir la asistencia del <strong>Aula {req.grupo}</strong>.</span>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => handleResolveReopen(req.id, 'rechazada')}>Rechazar</Button>
                   <Button size="sm" onClick={() => handleResolveReopen(req.id, 'aprobada')}>Reabrir Aula</Button>
                 </div>

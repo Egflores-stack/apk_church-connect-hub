@@ -208,7 +208,7 @@ export default function MaestrosPage() {
           </DialogHeader>
           {viewingMaestro && (
             <div className="space-y-4 py-2">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 items-center">
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Nombre</Label>
                   <p className="text-sm font-medium">{viewingMaestro.nombre}</p>
@@ -264,7 +264,7 @@ export default function MaestrosPage() {
               <Label>Nombre completo</Label>
               <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Telefono</Label>
                 <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
@@ -274,7 +274,7 @@ export default function MaestrosPage() {
                 <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Cumpleanos</Label>
                 <Input type="date" value={form.fechaCumpleanos} onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })} />
@@ -290,7 +290,7 @@ export default function MaestrosPage() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Aula</Label>
                 <Select value={form.grupo || "3-6"} onValueChange={(value) => setForm({ ...form, grupo: value })}>

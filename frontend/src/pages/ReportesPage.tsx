@@ -180,7 +180,7 @@ export default function ReportesPage() {
           <div className="space-y-4 rounded-xl border border-border/50 bg-card p-6 shadow-sm">
             <h3 className="text-sm font-semibold text-foreground">Filtros y exportacion</h3>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Mes</label>
+              <Label className="text-sm font-medium text-foreground">Mes</Label>
               <Select value={mes} onValueChange={setMes}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
