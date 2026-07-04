@@ -246,7 +246,7 @@ export default function ConfiguracionPage() {
             <div className="space-y-3 rounded-lg border border-border/50 p-4">
               <Label>{editingServiceId ? "Editar servicio" : "Nuevo servicio"}</Label>
               <Input value={serviceForm.nombre} onChange={(e) => setServiceForm({ ...serviceForm, nombre: e.target.value })} placeholder="Ej. Domingo 8AM" />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 items-center">
                 <Select value={serviceForm.diaSemana} onValueChange={(value) => setServiceForm({ ...serviceForm, diaSemana: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -257,7 +257,7 @@ export default function ConfiguracionPage() {
                 </Select>
                 <Input type="time" value={serviceForm.hora} onChange={(e) => setServiceForm({ ...serviceForm, hora: e.target.value })} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 items-center">
                 <Select value={serviceForm.tipo} onValueChange={(value) => setServiceForm({ ...serviceForm, tipo: value as Servicio["tipo"] })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -305,7 +305,7 @@ export default function ConfiguracionPage() {
                 </Button>
               </div>
               {catalogs.aulas.map((aula, index) => (
-                <div key={`aula-${index}`} className="flex gap-2">
+                <div key={`aula-${index}`} className="flex gap-2 items-center">
                   <Input value={aula} onChange={(e) => setCatalogs({ ...catalogs, aulas: updateCatalogList(catalogs.aulas, index, e.target.value) })} placeholder="Ej. 3-6" />
                   <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, aulas: (Array.isArray(catalogs.aulas) ? catalogs.aulas : []).filter((_, itemIndex) => itemIndex !== index) })}>
                     <Trash2 className="h-4 w-4" />
@@ -322,7 +322,7 @@ export default function ConfiguracionPage() {
                 </Button>
               </div>
               {catalogs.turnos.map((turno, index) => (
-                <div key={`turno-${index}`} className="flex gap-2">
+                <div key={`turno-${index}`} className="flex gap-2 items-center">
                   <Input value={turno} onChange={(e) => setCatalogs({ ...catalogs, turnos: updateCatalogList(catalogs.turnos, index, e.target.value) })} placeholder="Ej. grupo-a" />
                   <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, turnos: (Array.isArray(catalogs.turnos) ? catalogs.turnos : []).filter((_, itemIndex) => itemIndex !== index) })}>
                     <Trash2 className="h-4 w-4" />
@@ -338,9 +338,9 @@ export default function ConfiguracionPage() {
                   <Plus className="mr-2 h-4 w-4" /> Agregar
                 </Button>
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2 items-center">
                 {catalogs.roles.map((role, index) => (
-                  <div key={`role-${index}`} className="flex gap-2">
+                  <div key={`role-${index}`} className="flex gap-2 items-center">
                     <Input value={role} onChange={(e) => setCatalogs({ ...catalogs, roles: updateCatalogList(catalogs.roles, index, e.target.value) })} placeholder="Ej. supervisor" />
                     <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, roles: (Array.isArray(catalogs.roles) ? catalogs.roles : []).filter((_, itemIndex) => itemIndex !== index) })}>
                       <Trash2 className="h-4 w-4" />
@@ -369,7 +369,7 @@ export default function ConfiguracionPage() {
               </div>
               <div className="space-y-3">
                 {catalogs.edades.map((edad, index) => (
-                  <div key={`edad-${index}`} className="grid gap-3 rounded-lg border border-border/50 p-3 md:grid-cols-[2fr_1fr_1fr_auto]">
+                  <div key={`edad-${index}`} className="grid gap-3 items-center rounded-lg border border-border/50 p-3 md:grid-cols-[2fr_1fr_1fr_auto]">
                     <Input
                       value={edad.label}
                       onChange={(e) => setCatalogs({ ...catalogs, edades: updateAgeRange(catalogs.edades, index, { label: e.target.value }) })}

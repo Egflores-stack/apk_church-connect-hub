@@ -204,7 +204,7 @@ export default function UsuariosPage() {
               </div>
             )}
           </div>
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-3 items-center">
             <Button variant="outline" onClick={resetForm}>
               Cancelar
             </Button>

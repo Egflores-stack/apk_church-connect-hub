@@ -242,7 +242,7 @@ export default function IngresoDatosPage() {
           <TabsContent value="maestros" className="space-y-6">
             <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
               <h3 className="mb-4 text-base font-semibold text-foreground">Registrar Maestro</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-center">
                 <div className="space-y-2">
                   <Label>Nombre completo</Label>
                   <Input value={maestroForm.nombre} onChange={(e) => setMaestroForm({ ...maestroForm, nombre: e.target.value })} />
@@ -310,7 +310,7 @@ export default function IngresoDatosPage() {
           <TabsContent value="staff" className="space-y-6">
             <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
               <h3 className="mb-4 text-base font-semibold text-foreground">Registrar Staff</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-center">
                 <div className="space-y-2">
                   <Label>Nombre completo</Label>
                   <Input value={staffForm.nombre} onChange={(e) => setStaffForm({ ...staffForm, nombre: e.target.value })} />
@@ -381,7 +381,7 @@ export default function IngresoDatosPage() {
           <TabsContent value="ninos" className="space-y-6">
             <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
               <h3 className="mb-4 text-base font-semibold text-foreground">Registrar Nino</h3>
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr]">
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr] items-center">
                 <div className="space-y-2">
                   <Label>Foto de perfil</Label>
                   <PhotoUpload
@@ -389,7 +389,7 @@ export default function IngresoDatosPage() {
                     onChange={(base64) => setNinoForm({ ...ninoForm, fotoUrl: base64 })}
                   />
                 </div>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-center">
                 <div className="space-y-2">
                   <Label>Nombre completo</Label>
                   <Input value={ninoForm.nombre} onChange={(e) => setNinoForm({ ...ninoForm, nombre: e.target.value })} />

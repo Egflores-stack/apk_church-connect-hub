@@ -142,7 +142,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-[200px_1fr] md:gap-6 py-2">
+    <div className="grid grid-cols-1 gap-4 items-center md:grid-cols-[200px_1fr] md:gap-6 py-2">
       <div className="space-y-2">
         <Label className="text-xs md:text-sm">Foto de perfil</Label>
         <PhotoUpload
@@ -155,7 +155,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
           <Label className="text-xs md:text-sm">Nombre completo</Label>
           <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} className="h-9 md:h-10" />
         </div>
-        <div className="grid grid-cols-2 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 gap-3 md:gap-4 items-center">
           <div className="space-y-1 md:space-y-2">
             <Label className="text-xs md:text-sm">Fecha de nacimiento</Label>
             <Input type="date" value={form.fechaNacimiento} onChange={(e) => setForm({ ...form, fechaNacimiento: e.target.value })} className="h-9 md:h-10 text-xs md:text-sm" />
@@ -171,7 +171,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
             </Select>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 gap-3 md:gap-4 items-center">
           <div className="space-y-1 md:space-y-2">
             <Label className="text-xs md:text-sm">Aula</Label>
             <Select value={form.grupo} onValueChange={(value) => setForm({ ...form, grupo: value })}>
@@ -197,7 +197,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
             </Select>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 items-center">
           <div className="space-y-1 md:space-y-2">
             <Label className="text-xs md:text-sm">Responsable</Label>
             <Input value={form.responsable} onChange={(e) => setForm({ ...form, responsable: e.target.value })} className="h-9 md:h-10" />
@@ -207,7 +207,7 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
             <Input value={form.telefonoResponsable} onChange={(e) => setForm({ ...form, telefonoResponsable: e.target.value })} className="h-9 md:h-10" />
           </div>
         </div>
-        <div className="sticky bottom-0 bg-background pt-2 flex gap-3">
+        <div className="sticky bottom-0 bg-background pt-2 flex gap-3 items-center">
           {onCancel && (
             <Button variant="outline" onClick={onCancel} className="flex-1 h-10" disabled={loading}>
               Cancelar

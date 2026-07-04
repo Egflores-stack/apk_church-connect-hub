@@ -228,7 +228,7 @@ export default function NinosPage() {
           </DialogHeader>
           {viewingNino && (
             <div className="space-y-4 py-2">
-              <div className="flex justify-center mb-4">
+              <div className="flex justify-center mb-4 items-center">
                 <div className="h-32 w-32 rounded-full overflow-hidden border-2 border-primary/20 bg-muted flex items-center justify-center">
                   {viewingNino.fotoUrl ? (
                     <img src={viewingNino.fotoUrl} alt={viewingNino.nombre} className="h-full w-full object-cover" />
@@ -237,7 +237,7 @@ export default function NinosPage() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 items-center">
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Nombre</Label>
                   <p className="text-sm font-medium">{viewingNino.nombre}</p>
