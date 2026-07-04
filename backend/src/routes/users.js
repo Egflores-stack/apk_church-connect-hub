@@ -20,7 +20,7 @@ async function handleGetUsers(req, res, auth) {
   sendJson(res, 200, await getUsers(params));
 }
 
-async function handleGetUser(req, res) {
+async function handleGetUser(req, res, auth) {
   const id = parseId(req.url);
   if (!id) {
     sendError(res, 400, "Id invalido", { operation: "handleGetUser", resource: "/api/users/:id", parameter: "id", value: req.url });
@@ -35,7 +35,7 @@ async function handleGetUser(req, res) {
   sendJson(res, 200, user);
 }
 
-async function handleCreateUser(req, res) {
+async function handleCreateUser(req, res, auth) {
   const payload = await readJsonBody(req);
   const required = validateRequired(payload, ["nombre", "email", "password", "role"]);
   if (!required.valid) {
@@ -63,10 +63,19 @@ async function handleCreateUser(req, res) {
     });
     return;
   }
+
+  if (auth.user.role === "supervisor" && payload.role === "admin") {
+    sendError(res, 403, "Los supervisores no pueden crear administradores.", {
+      operation: "handleCreateUser",
+      resource: "/api/users",
+    });
+    return;
+  }
+
   sendJson(res, 201, await createUser(payload));
 }
 
-async function handleUpdateUser(req, res) {
+async function handleUpdateUser(req, res, auth) {
   const id = parseId(req.url);
   if (!id) {
     sendError(res, 400, "Id invalido", { operation: "handleUpdateUser", resource: "/api/users/:id", parameter: "id", value: req.url });
@@ -76,6 +85,16 @@ async function handleUpdateUser(req, res) {
   const user = await getUserById(id);
   if (!user) {
     sendError(res, 404, "Usuario no encontrado", { operation: "handleUpdateUser", resource: "/api/users/:id", parameter: "id", value: id });
+    return;
+  }
+
+  if (auth.user.role === "supervisor" && user.role === "admin") {
+    sendError(res, 403, "Los supervisores no pueden modificar administradores.", {
+      operation: "handleUpdateUser",
+      resource: "/api/users/:id",
+      parameter: "id",
+      value: id,
+    });
     return;
   }
 
@@ -98,17 +117,25 @@ async function handleUpdateUser(req, res) {
       parameter: "id",
       value: id,
       field: "email",
-      value: payload.email,
     });
     return;
   }
 
-  const oldUser = await getUserById(id);
+  if (auth.user.role === "supervisor" && payload.role === "admin") {
+    sendError(res, 403, "Los supervisores no pueden asignar el rol de administrador.", {
+      operation: "handleUpdateUser",
+      resource: "/api/users/:id",
+      parameter: "id",
+      value: id,
+    });
+    return;
+  }
+
   const result = await updateUser(id, payload);
 
   // Recalculate birthday notifications if estado or fechaCumpleanos changed
   if (
-    (payload.estado && oldUser && oldUser.estado !== payload.estado) ||
+    (payload.estado && user && user.estado !== payload.estado) ||
     payload.fechaCumpleanos
   ) {
     recalculateAppBirthdayNotifications().catch(() => {});
@@ -117,10 +144,20 @@ async function handleUpdateUser(req, res) {
   sendJson(res, 200, result);
 }
 
-async function handleDeleteUser(req, res) {
+async function handleDeleteUser(req, res, auth) {
   const id = parseId(req.url);
   if (!id) {
     sendError(res, 400, "Id invalido", { operation: "handleDeleteUser", resource: "/api/users/:id", parameter: "id", value: req.url });
+    return;
+  }
+
+  if (auth.user.role === "supervisor") {
+    sendError(res, 403, "Los supervisores no pueden eliminar usuarios.", {
+      operation: "handleDeleteUser",
+      resource: "/api/users/:id",
+      parameter: "id",
+      value: id,
+    });
     return;
   }
 

@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createUser, deleteUser, getMaestros, getRolePermissions, getUsers, updateUser } from "@/lib/api";
-import { hasPermission } from "@/lib/auth";
+import { getAuthUser, hasPermission } from "@/lib/auth";
 import type { Estado, RolePermission, User, Maestro } from "@/types";
 
 const formBase = {
@@ -23,6 +23,7 @@ const formBase = {
 };
 
 export default function UsuariosPage() {
+  const currentUser = getAuthUser();
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<RolePermission[]>([]);
   const [maestros, setMaestros] = useState<Maestro[]>([]);
@@ -166,9 +167,11 @@ export default function UsuariosPage() {
               <Select value={form.role} onValueChange={(value) => setForm({ ...form, role: value })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {permissionsList.map((item) => (
-                    <SelectItem key={item.role} value={item.role}>{item.role}</SelectItem>
-                  ))}
+                  {permissionsList
+                    .filter((item) => !(currentUser?.role === "supervisor" && item.role === "admin"))
+                    .map((item) => (
+                      <SelectItem key={item.role} value={item.role}>{item.role}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -255,12 +258,16 @@ export default function UsuariosPage() {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => startEdit(user)}>
-                    Editar
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => handleDelete(user.id)}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {!(currentUser?.role === "supervisor" && user.role === "admin") && (
+                    <Button variant="outline" size="sm" onClick={() => startEdit(user)}>
+                      Editar
+                    </Button>
+                  )}
+                  {currentUser?.role !== "supervisor" && (
+                    <Button variant="ghost" size="icon" onClick={() => handleDelete(user.id)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

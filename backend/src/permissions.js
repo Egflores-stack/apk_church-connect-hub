@@ -25,6 +25,7 @@ const defaultPermissions = {
       "reports.view",
       "reports.export",
       "settings.manage",
+      "users.manage",
       "chats.view",
       "chats.send_message",
       "chats.manage_participants",
