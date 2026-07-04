@@ -1209,8 +1209,8 @@ async function getDashboardSummary(filters = {}) {
   const ninosPorAula = await query(
     `SELECT
        grupo,
-       SUM(CASE WHEN genero IN ('M', 'Varon') THEN 1 ELSE 0 END)::int AS ninos,
-       SUM(CASE WHEN genero IN ('F', 'Mujer') THEN 1 ELSE 0 END)::int AS ninas,
+       SUM(CASE WHEN genero = 'Varon' THEN 1 ELSE 0 END)::int AS ninos,
+       SUM(CASE WHEN genero = 'Mujer' THEN 1 ELSE 0 END)::int AS ninas,
        COUNT(*)::int AS total
      FROM ninos
      WHERE estado = 'activo'
@@ -1311,14 +1311,14 @@ async function getDashboardSummary(filters = {}) {
     const childStats = await query(
       `SELECT
          n.grupo,
-         SUM(CASE WHEN n.genero IN ('M', 'Varon') AND a.presente = TRUE THEN 1 ELSE 0 END)::int AS ninos_presentes,
-         SUM(CASE WHEN n.genero IN ('F', 'Mujer') AND a.presente = TRUE THEN 1 ELSE 0 END)::int AS ninas_presentes,
-         SUM(CASE WHEN (n.genero IS NULL OR n.genero NOT IN ('M', 'F', 'Varon', 'Mujer')) AND a.presente = TRUE THEN 1 ELSE 0 END)::int AS sin_especificar_presentes,
-         COUNT(a.id)::int AS total_registrados,
-         SUM(CASE WHEN a.presente = TRUE THEN 1 ELSE 0 END)::int AS total_presentes
+         SUM(CASE WHEN n.genero = 'Varon' THEN 1 ELSE 0 END)::int AS ninos_presentes,
+         SUM(CASE WHEN n.genero = 'Mujer' THEN 1 ELSE 0 END)::int AS ninas_presentes,
+         SUM(CASE WHEN (n.genero IS NULL OR n.genero NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar_presentes,
+         COUNT(*)::int AS total_registrados,
+         COUNT(*)::int AS total_presentes
        FROM asistencias a
        INNER JOIN ninos n ON n.id = a.nino_id
-       WHERE a.fecha = $1 AND a.servicio_id = $2
+       WHERE a.fecha = $1 AND a.servicio_id = $2 AND a.presente = TRUE
        GROUP BY n.grupo
        ORDER BY n.grupo ASC`,
       [targetFecha, targetServicioId],
@@ -1327,26 +1327,26 @@ async function getDashboardSummary(filters = {}) {
     // Stats for teachers
     const teacherStats = await query(
       `SELECT
-         SUM(CASE WHEN m.genero IN ('M', 'Varon') AND am.presente = TRUE THEN 1 ELSE 0 END)::int AS varones,
-         SUM(CASE WHEN m.genero IN ('F', 'Mujer') AND am.presente = TRUE THEN 1 ELSE 0 END)::int AS mujeres,
-         SUM(CASE WHEN (m.genero IS NULL OR m.genero NOT IN ('M', 'F', 'Varon', 'Mujer')) AND am.presente = TRUE THEN 1 ELSE 0 END)::int AS sin_especificar,
-         COUNT(am.id)::int AS total
+         SUM(CASE WHEN m.genero = 'Varon' THEN 1 ELSE 0 END)::int AS varones,
+         SUM(CASE WHEN m.genero = 'Mujer' THEN 1 ELSE 0 END)::int AS mujeres,
+         SUM(CASE WHEN (m.genero IS NULL OR m.genero NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar,
+         COUNT(*)::int AS total
        FROM asistencias_maestros am
        INNER JOIN maestros m ON m.id = am.maestro_id
-       WHERE am.fecha = $1 AND am.servicio_id = $2`,
+       WHERE am.fecha = $1 AND am.servicio_id = $2 AND am.presente = TRUE`,
       [targetFecha, targetServicioId]
     );
 
     // Stats for staff
     const staffStats = await query(
       `SELECT
-         SUM(CASE WHEN s.genero IN ('M', 'Varon') AND ast.presente = TRUE THEN 1 ELSE 0 END)::int AS varones,
-         SUM(CASE WHEN s.genero IN ('F', 'Mujer') AND ast.presente = TRUE THEN 1 ELSE 0 END)::int AS mujeres,
-         SUM(CASE WHEN (s.genero IS NULL OR s.genero NOT IN ('M', 'F', 'Varon', 'Mujer')) AND ast.presente = TRUE THEN 1 ELSE 0 END)::int AS sin_especificar,
-         COUNT(ast.id)::int AS total
+         SUM(CASE WHEN s.genero = 'Varon' THEN 1 ELSE 0 END)::int AS varones,
+         SUM(CASE WHEN s.genero = 'Mujer' THEN 1 ELSE 0 END)::int AS mujeres,
+         SUM(CASE WHEN (s.genero IS NULL OR s.genero NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar,
+         COUNT(*)::int AS total
        FROM asistencias_staff ast
        INNER JOIN staff s ON s.id = ast.staff_id
-       WHERE ast.fecha = $1 AND ast.servicio_id = $2`,
+       WHERE ast.fecha = $1 AND ast.servicio_id = $2 AND ast.presente = TRUE`,
       [targetFecha, targetServicioId]
     );
 
@@ -1598,14 +1598,14 @@ async function getAdvancedReports(month) {
          SUM(CASE WHEN presente = TRUE THEN 1 ELSE 0 END)::int AS total_presentes,
          ROUND((SUM(CASE WHEN presente = TRUE THEN 1.0 ELSE 0 END) / NULLIF(COUNT(*), 0)) * 100, 2) AS porcentaje_general,
          (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo') AS total_ninos_activos,
-         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND genero IN ('M', 'Varon')) AS total_ninos_m,
-         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND genero IN ('F', 'Mujer')) AS total_ninos_f,
+         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND genero = 'Varon') AS total_ninos_m,
+         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND genero = 'Mujer') AS total_ninos_f,
          (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo') AS total_maestros_activos,
-         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND genero IN ('M', 'Varon')) AS total_maestros_m,
-         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND genero IN ('F', 'Mujer')) AS total_maestros_f,
+         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND genero = 'Varon') AS total_maestros_m,
+         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND genero = 'Mujer') AS total_maestros_f,
          (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo') AS total_staff_activo,
-         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND genero IN ('M', 'Varon')) AS total_staff_m,
-         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND genero IN ('F', 'Mujer')) AS total_staff_f,
+         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND genero = 'Varon') AS total_staff_m,
+         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND genero = 'Mujer') AS total_staff_f,
          (
            SELECT COUNT(*)::int
            FROM asistencias_maestros
