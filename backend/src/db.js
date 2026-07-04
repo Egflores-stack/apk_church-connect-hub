@@ -1167,56 +1167,8 @@ async function upsertTeacherAttendance(payload) {
 }
 
 async function getDashboardSummary(filters = {}) {
-  const totals = await query(
-    `SELECT
-       (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo') AS total_ninos_activos,
-       (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo') AS total_maestros_activos,
-       (SELECT COUNT(*)::int FROM asistencias WHERE fecha = CURRENT_DATE) AS asistencias_hoy,
-       (SELECT COUNT(*)::int FROM asistencias WHERE fecha = CURRENT_DATE AND presente = TRUE) AS presentes_hoy`,
-  );
-
-  const attendanceByTurn = await query(
-    `SELECT
-       turno,
-       COUNT(*)::int AS total,
-       SUM(CASE WHEN presente = TRUE THEN 1 ELSE 0 END)::int AS presentes
-     FROM asistencias
-     WHERE fecha = CURRENT_DATE
-     GROUP BY turno
-     ORDER BY turno ASC`,
-  );
-
-  const attendanceByGroup = await query(
-    `SELECT
-       n.grupo,
-       COUNT(*)::int AS total,
-       SUM(CASE WHEN a.presente = TRUE THEN 1 ELSE 0 END)::int AS presentes
-     FROM asistencias a
-     INNER JOIN ninos n ON n.id = a.nino_id
-     WHERE a.fecha = CURRENT_DATE
-     GROUP BY n.grupo
-     ORDER BY n.grupo ASC`,
-  );
-
-  const teacherTotals = await query(
-    `SELECT
-       (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo') AS total_maestros,
-       (SELECT COUNT(*)::int FROM asistencias_maestros WHERE fecha = CURRENT_DATE AND presente = TRUE) AS maestros_presentes_hoy`,
-  );
-
-  const recent = await listAttendances({ limit: 10 });
-
-  const ninosPorAula = await query(
-    `SELECT
-       grupo,
-       SUM(CASE WHEN genero = 'Varon' THEN 1 ELSE 0 END)::int AS ninos,
-       SUM(CASE WHEN genero = 'Mujer' THEN 1 ELSE 0 END)::int AS ninas,
-       COUNT(*)::int AS total
-     FROM ninos
-     WHERE estado = 'activo'
-     GROUP BY grupo
-     ORDER BY grupo ASC`,
-  );
+  const todayRes = await query("SELECT CURRENT_DATE::text as today");
+  const todayStr = todayRes.rows[0].today;
 
   let targetFecha = filters.fecha;
   let targetServicioId = filters.servicioId ? Number(filters.servicioId) : null;
@@ -1225,7 +1177,7 @@ async function getDashboardSummary(filters = {}) {
   if (!targetFecha && !targetServicioId) {
     // 1. Try finding an open service for today
     const openToday = await query(
-      `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
+      `SELECT a.servicio_id, s.nombre as servicio_nombre
        FROM asistencias a
        LEFT JOIN servicios s ON s.id = a.servicio_id
        WHERE a.fecha = CURRENT_DATE AND a.cerrada = FALSE
@@ -1234,13 +1186,13 @@ async function getDashboardSummary(filters = {}) {
     );
 
     if (openToday.rows.length > 0) {
-      targetFecha = openToday.rows[0].fecha;
+      targetFecha = todayStr;
       targetServicioId = openToday.rows[0].servicio_id;
       targetServicioNombre = openToday.rows[0].servicio_nombre;
     } else {
       // 2. Try finding the latest closed service for today
       const closedToday = await query(
-        `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
+        `SELECT a.servicio_id, s.nombre as servicio_nombre
          FROM asistencias a
          LEFT JOIN servicios s ON s.id = a.servicio_id
          WHERE a.fecha = CURRENT_DATE
@@ -1249,23 +1201,49 @@ async function getDashboardSummary(filters = {}) {
       );
 
       if (closedToday.rows.length > 0) {
-        targetFecha = closedToday.rows[0].fecha;
+        targetFecha = todayStr;
         targetServicioId = closedToday.rows[0].servicio_id;
         targetServicioNombre = closedToday.rows[0].servicio_nombre;
       } else {
-        // 3. Absolute latest service registered
-        const latestInfo = await query(
-          `SELECT a.fecha, a.servicio_id, s.nombre as servicio_nombre
-           FROM asistencias a
-           LEFT JOIN servicios s ON s.id = a.servicio_id
-           ORDER BY a.fecha DESC, a.creado_en DESC
-           LIMIT 1`,
+        // 3. Check if today is a scheduled service day (to show 0s instead of falling back to previous day)
+        const scheduledToday = await query(
+          `SELECT id, nombre
+           FROM servicios
+           WHERE ((dia_semana = (
+              CASE EXTRACT(DOW FROM CURRENT_DATE)
+                WHEN 0 THEN 'domingo'
+                WHEN 1 THEN 'lunes'
+                WHEN 2 THEN 'martes'
+                WHEN 3 THEN 'miercoles'
+                WHEN 4 THEN 'jueves'
+                WHEN 5 THEN 'viernes'
+                WHEN 6 THEN 'sabado'
+              END
+           ) AND tipo = 'regular') OR (fecha_especial = CURRENT_DATE AND tipo = 'especial'))
+             AND estado = 'activo'
+           ORDER BY hora ASC
+           LIMIT 1`
         );
 
-        if (latestInfo.rows.length > 0) {
-          targetFecha = latestInfo.rows[0].fecha;
-          targetServicioId = latestInfo.rows[0].servicio_id;
-          targetServicioNombre = latestInfo.rows[0].servicio_nombre;
+        if (scheduledToday.rows.length > 0) {
+          targetFecha = todayStr;
+          targetServicioId = scheduledToday.rows[0].id;
+          targetServicioNombre = scheduledToday.rows[0].nombre;
+        } else {
+          // 4. Absolute latest service registered (fallback for non-service days)
+          const latestInfo = await query(
+            `SELECT a.fecha::text as fecha, a.servicio_id, s.nombre as servicio_nombre
+             FROM asistencias a
+             LEFT JOIN servicios s ON s.id = a.servicio_id
+             ORDER BY a.fecha DESC, a.creado_en DESC
+             LIMIT 1`,
+          );
+
+          if (latestInfo.rows.length > 0) {
+            targetFecha = latestInfo.rows[0].fecha;
+            targetServicioId = latestInfo.rows[0].servicio_id;
+            targetServicioNombre = latestInfo.rows[0].servicio_nombre;
+          }
         }
       }
     }
@@ -1286,13 +1264,70 @@ async function getDashboardSummary(filters = {}) {
     }
   } else if (!targetFecha) {
     // targetServicioId is provided, default to today
-    targetFecha = new Date().toISOString().slice(0, 10);
+    targetFecha = todayStr;
   }
+
+  if (!targetFecha) targetFecha = todayStr;
 
   if (targetServicioId && !targetServicioNombre) {
     const sResult = await query("SELECT nombre FROM servicios WHERE id = $1", [targetServicioId]);
     targetServicioNombre = sResult.rows[0]?.nombre || "";
   }
+
+  const totals = await query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo') AS total_ninos_activos,
+       (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo') AS total_maestros_activos,
+       (SELECT COUNT(*)::int FROM asistencias WHERE fecha = $1 AND servicio_id = $2) AS asistencias_hoy,
+       (SELECT COUNT(*)::int FROM asistencias WHERE fecha = $1 AND servicio_id = $2 AND presente = TRUE) AS presentes_hoy`,
+    [targetFecha, targetServicioId],
+  );
+
+  const attendanceByTurn = await query(
+    `SELECT
+       turno,
+       COUNT(*)::int AS total,
+       SUM(CASE WHEN presente = TRUE THEN 1 ELSE 0 END)::int AS presentes
+     FROM asistencias
+     WHERE fecha = $1 AND servicio_id = $2
+     GROUP BY turno
+     ORDER BY turno ASC`,
+    [targetFecha, targetServicioId],
+  );
+
+  const attendanceByGroup = await query(
+    `SELECT
+       n.grupo,
+       COUNT(*)::int AS total,
+       SUM(CASE WHEN a.presente = TRUE THEN 1 ELSE 0 END)::int AS presentes
+     FROM asistencias a
+     INNER JOIN ninos n ON n.id = a.nino_id
+     WHERE a.fecha = $1 AND a.servicio_id = $2
+     GROUP BY n.grupo
+     ORDER BY n.grupo ASC`,
+    [targetFecha, targetServicioId],
+  );
+
+  const teacherTotals = await query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo') AS total_maestros,
+       (SELECT COUNT(*)::int FROM asistencias_maestros WHERE fecha = $1 AND servicio_id = $2 AND presente = TRUE) AS maestros_presentes_hoy`,
+    [targetFecha, targetServicioId],
+  );
+
+  const recent = await listAttendances({ limit: 10 });
+
+  const ninosPorAula = await query(
+    `SELECT
+       grupo,
+       SUM(CASE WHEN genero = 'Varon' THEN 1 ELSE 0 END)::int AS ninos,
+       SUM(CASE WHEN genero = 'Mujer' THEN 1 ELSE 0 END)::int AS ninas,
+       COUNT(*)::int AS total
+     FROM ninos
+     WHERE estado = 'activo'
+     GROUP BY grupo
+     ORDER BY grupo ASC`,
+  );
 
   const ninosCumpleanosMes = await query(
     `SELECT COUNT(*)::int as count
