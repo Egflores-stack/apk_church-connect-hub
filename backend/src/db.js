@@ -1386,20 +1386,31 @@ async function getDashboardSummary(filters = {}) {
     );
 
     // Supervisors/Coordinadores present (User records with role supervisor or admin who are active)
+    // Attempt to get gender from maestros or staff table
     const supervisorStats = await query(
-      `SELECT COUNT(DISTINCT u.id)::int AS total
-       FROM users u
-       WHERE u.role IN ('supervisor', 'admin')
-         AND u.estado = 'activo'
-         AND u.nombre IN (
-           SELECT registrado_por
-           FROM asistencias
-           WHERE fecha = $1 AND servicio_id = $2
-           UNION
-           SELECT registrado_por
-           FROM asistencias_maestros
-           WHERE fecha = $1 AND servicio_id = $2
-         )`,
+      `WITH present_supervisors AS (
+         SELECT DISTINCT u.id, u.email, u.maestro_id
+         FROM users u
+         WHERE u.role IN ('supervisor', 'admin')
+           AND u.estado = 'activo'
+           AND u.nombre IN (
+             SELECT registrado_por
+             FROM asistencias
+             WHERE fecha = $1 AND servicio_id = $2
+             UNION
+             SELECT registrado_por
+             FROM asistencias_maestros
+             WHERE fecha = $1 AND servicio_id = $2
+           )
+       )
+       SELECT
+         SUM(CASE WHEN COALESCE(m.genero, s.genero) = 'Varon' THEN 1 ELSE 0 END)::int AS varones,
+         SUM(CASE WHEN COALESCE(m.genero, s.genero) = 'Mujer' THEN 1 ELSE 0 END)::int AS mujeres,
+         SUM(CASE WHEN (COALESCE(m.genero, s.genero) IS NULL OR COALESCE(m.genero, s.genero) NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar,
+         COUNT(*)::int AS total
+       FROM present_supervisors ps
+       LEFT JOIN maestros m ON m.id = ps.maestro_id
+       LEFT JOIN staff s ON s.email = ps.email`,
       [targetFecha, targetServicioId]
     );
 
@@ -1429,6 +1440,20 @@ async function getDashboardSummary(filters = {}) {
       };
     });
 
+    const totalNinosVarones = finalStats.reduce((acc, s) => acc + s.ninosPresentes, 0);
+    const totalNinosMujeres = finalStats.reduce((acc, s) => acc + s.ninasPresentes, 0);
+    const totalNinosSinEspecificar = finalStats.reduce((acc, s) => acc + (s.sinEspecificarPresentes || 0), 0);
+    const totalNinos = totalNinosVarones + totalNinosMujeres + totalNinosSinEspecificar;
+
+    const tStats = teacherStats.rows[0] || { varones: 0, mujeres: 0, sin_especificar: 0, total: 0 };
+    const sStats = staffStats.rows[0] || { varones: 0, mujeres: 0, sin_especificar: 0, total: 0 };
+    const supStats = supervisorStats.rows[0] || { varones: 0, mujeres: 0, sin_especificar: 0, total: 0 };
+
+    const totalAdultosVarones = (tStats.varones || 0) + (sStats.varones || 0) + (supStats.varones || 0);
+    const totalAdultosMujeres = (tStats.mujeres || 0) + (sStats.mujeres || 0) + (supStats.mujeres || 0);
+    const totalAdultosSinEspecificar = (tStats.sin_especificar || 0) + (sStats.sin_especificar || 0) + (supStats.sin_especificar || 0);
+    const totalAdultos = totalAdultosVarones + totalAdultosMujeres + totalAdultosSinEspecificar;
+
     ultimoServicio = {
       fecha: targetFecha,
       servicioId: targetServicioId,
@@ -1436,18 +1461,38 @@ async function getDashboardSummary(filters = {}) {
       stats: finalStats,
       personal: {
         maestros: {
-          varones: teacherStats.rows[0].varones || 0,
-          mujeres: teacherStats.rows[0].mujeres || 0,
-          sinEspecificar: teacherStats.rows[0].sin_especificar || 0,
-          total: teacherStats.rows[0].total || 0,
+          varones: tStats.varones || 0,
+          mujeres: tStats.mujeres || 0,
+          sinEspecificar: tStats.sin_especificar || 0,
+          total: tStats.total || 0,
         },
         staff: {
-          varones: staffStats.rows[0].varones || 0,
-          mujeres: staffStats.rows[0].mujeres || 0,
-          sinEspecificar: staffStats.rows[0].sin_especificar || 0,
-          total: staffStats.rows[0].total || 0,
+          varones: sStats.varones || 0,
+          mujeres: sStats.mujeres || 0,
+          sinEspecificar: sStats.sin_especificar || 0,
+          total: sStats.total || 0,
         },
-        supervisores: supervisorStats.rows[0].total || 0,
+        supervisores: {
+          varones: supStats.varones || 0,
+          mujeres: supStats.mujeres || 0,
+          sinEspecificar: supStats.sin_especificar || 0,
+          total: supStats.total || 0,
+        },
+      },
+      totalGeneralServicio: {
+        ninos: {
+          varones: totalNinosVarones,
+          mujeres: totalNinosMujeres,
+          sinEspecificar: totalNinosSinEspecificar,
+          total: totalNinos
+        },
+        adultos: {
+          varones: totalAdultosVarones,
+          mujeres: totalAdultosMujeres,
+          sinEspecificar: totalAdultosSinEspecificar,
+          total: totalAdultos
+        },
+        granTotal: totalNinos + totalAdultos
       }
     };
   }

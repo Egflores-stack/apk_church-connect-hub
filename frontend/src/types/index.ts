@@ -130,7 +130,27 @@ export interface DashboardSummary {
         sinEspecificar: number;
         total: number;
       };
-      supervisores: number;
+      supervisores: {
+        varones: number;
+        mujeres: number;
+        sinEspecificar: number;
+        total: number;
+      };
+    };
+    totalGeneralServicio?: {
+      ninos: {
+        varones: number;
+        mujeres: number;
+        sinEspecificar: number;
+        total: number;
+      };
+      adultos: {
+        varones: number;
+        mujeres: number;
+        sinEspecificar: number;
+        total: number;
+      };
+      granTotal: number;
     };
   } | null;
   ninosCumpleanosMes?: number;

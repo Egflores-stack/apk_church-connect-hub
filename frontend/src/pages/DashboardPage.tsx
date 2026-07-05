@@ -385,6 +385,71 @@ export default function DashboardPage() {
 
         {dashboard?.ultimoServicio ? (
           <div className="space-y-8">
+            {/* Tarjeta de Total General del Servicio */}
+            {dashboard.ultimoServicio.totalGeneralServicio && (
+              <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 via-background to-success/5 p-6 shadow-sm">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="bg-primary/10 p-2 rounded-lg">
+                    <ClipboardCheck className="h-6 w-6 text-primary" />
+                  </div>
+                  <h4 className="text-lg font-bold text-foreground">TOTAL GENERAL DEL SERVICIO</h4>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {/* Niños */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <Baby className="h-5 w-5 text-primary" />
+                      <span className="font-bold text-muted-foreground uppercase tracking-wider text-sm">👶 Niños</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between items-center px-3 py-2 rounded-lg bg-muted/30 border border-border/50">
+                        <span className="text-sm">Varones:</span>
+                        <span className="font-bold">{dashboard.ultimoServicio.totalGeneralServicio.ninos.varones}</span>
+                      </div>
+                      <div className="flex justify-between items-center px-3 py-2 rounded-lg bg-muted/30 border border-border/50">
+                        <span className="text-sm">Mujeres:</span>
+                        <span className="font-bold">{dashboard.ultimoServicio.totalGeneralServicio.ninos.mujeres}</span>
+                      </div>
+                      <div className="flex justify-between items-center px-4 py-3 rounded-xl bg-primary/10 border-2 border-primary/20 mt-1">
+                        <span className="font-bold text-primary">Total:</span>
+                        <span className="text-xl font-black text-primary">{dashboard.ultimoServicio.totalGeneralServicio.ninos.total}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Personal */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-5 w-5 text-success" />
+                      <span className="font-bold text-muted-foreground uppercase tracking-wider text-sm">👥 Personal (Adultos)</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between items-center px-3 py-2 rounded-lg bg-muted/30 border border-border/50">
+                        <span className="text-sm">Varones:</span>
+                        <span className="font-bold">{dashboard.ultimoServicio.totalGeneralServicio.adultos.varones}</span>
+                      </div>
+                      <div className="flex justify-between items-center px-3 py-2 rounded-lg bg-muted/30 border border-border/50">
+                        <span className="text-sm">Mujeres:</span>
+                        <span className="font-bold">{dashboard.ultimoServicio.totalGeneralServicio.adultos.mujeres}</span>
+                      </div>
+                      <div className="flex justify-between items-center px-4 py-3 rounded-xl bg-success/10 border-2 border-success/20 mt-1">
+                        <span className="font-bold text-success">Total:</span>
+                        <span className="text-xl font-black text-success">{dashboard.ultimoServicio.totalGeneralServicio.adultos.total}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Gran Total */}
+                  <div className="flex flex-col justify-center items-center p-6 rounded-2xl bg-foreground text-background shadow-xl border-4 border-primary/30">
+                    <span className="text-xs font-black uppercase tracking-widest opacity-80 mb-2">🏆 Gran Total</span>
+                    <span className="text-6xl font-black mb-1">{dashboard.ultimoServicio.totalGeneralServicio.granTotal}</span>
+                    <span className="text-sm font-bold opacity-90 uppercase">Personas</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Sección Personal Presente */}
             <div>
               <h4 className="text-md font-semibold text-foreground mb-4 flex items-center gap-2">
@@ -409,15 +474,17 @@ export default function DashboardPage() {
                 </div>
                 <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
                   <p className="text-xs font-medium text-muted-foreground uppercase">Supervisores</p>
-                  <p className="mt-1 text-2xl font-bold text-foreground">{dashboard.ultimoServicio.personal?.supervisores}</p>
+                  <p className="mt-1 text-2xl font-bold text-foreground">{dashboard.ultimoServicio.personal?.supervisores.total}</p>
                 </div>
                 {((dashboard.ultimoServicio.personal?.maestros.sinEspecificar || 0) > 0 ||
-                  (dashboard.ultimoServicio.personal?.staff.sinEspecificar || 0) > 0) && (
+                  (dashboard.ultimoServicio.personal?.staff.sinEspecificar || 0) > 0 ||
+                  (dashboard.ultimoServicio.personal?.supervisores.sinEspecificar || 0) > 0) && (
                   <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
                     <p className="text-xs font-medium text-muted-foreground uppercase">Género no especif.</p>
                     <p className="mt-1 text-2xl font-bold text-foreground">
                       {(dashboard.ultimoServicio.personal?.maestros.sinEspecificar || 0) +
-                       (dashboard.ultimoServicio.personal?.staff.sinEspecificar || 0)}
+                       (dashboard.ultimoServicio.personal?.staff.sinEspecificar || 0) +
+                       (dashboard.ultimoServicio.personal?.supervisores.sinEspecificar || 0)}
                     </p>
                   </div>
                 )}
@@ -426,7 +493,7 @@ export default function DashboardPage() {
                   <p className="mt-1 text-2xl font-bold text-success">
                     {(dashboard.ultimoServicio.personal?.maestros.total || 0) +
                      (dashboard.ultimoServicio.personal?.staff.total || 0) +
-                     (dashboard.ultimoServicio.personal?.supervisores || 0)}
+                     (dashboard.ultimoServicio.personal?.supervisores.total || 0)}
                   </p>
                 </div>
               </div>
