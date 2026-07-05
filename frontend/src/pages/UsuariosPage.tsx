@@ -141,7 +141,7 @@ export default function UsuariosPage() {
       <Dialog open={dialogOpen} onOpenChange={(open) => {
         if (!open) resetForm();
       }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" key={editingId ? `edit-${editingId}` : "new"}>
           <DialogHeader>
             <DialogTitle className="font-display">{editingId ? "Editar usuario" : "Nuevo usuario"}</DialogTitle>
           </DialogHeader>
@@ -165,7 +165,7 @@ export default function UsuariosPage() {
             <div className="space-y-2">
               <Label>Rol</Label>
               <Select value={form.role} onValueChange={(value) => setForm({ ...form, role: value })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Seleccionar rol" /></SelectTrigger>
                 <SelectContent>
                   {permissionsList
                     .filter((item) => !(currentUser?.role === "supervisor" && item.role === "admin"))
