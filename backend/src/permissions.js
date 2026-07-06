@@ -1,74 +1,56 @@
-const defaultPermissions = {
-  admin: {
-    accessLevel: "total",
-    permissions: [
-      "dashboard.view",
-      "attendance.manage",
-      "maestros.manage",
-      "ninos.manage",
-      "reports.view",
-      "reports.export",
-      "settings.manage",
-      "users.manage",
-      "chats.view",
-      "chats.send_message",
-      "chats.manage_participants",
-    ],
-  },
-  supervisor: {
-    accessLevel: "supervision",
-    permissions: [
-      "dashboard.view",
-      "attendance.manage",
-      "maestros.manage",
-      "ninos.manage",
-      "reports.view",
-      "reports.export",
-      "settings.manage",
-      "users.manage",
-      "chats.view",
-      "chats.send_message",
-      "chats.manage_participants",
-    ],
-  },
-  digitador: {
-    accessLevel: "operacion",
-    permissions: [
-      "attendance.manage",
-      "ninos.manage",
-    ],
-  },
-  visualizador: {
-    accessLevel: "lectura",
-    permissions: [
-      "dashboard.view",
-      "reports.view",
-    ],
-  },
-  maestro: {
-    accessLevel: "aula",
-    permissions: [
-      "attendance.manage",
-      "ninos.manage",
-    ],
-  },
-};
+const { pool } = require("./config/db");
+const { defaultPermissions } = require("./permissions_defaults");
 
-function getPermissionsForRole(role) {
-  return defaultPermissions[role] || {
-    accessLevel: "basico",
-    permissions: ["dashboard.view"],
-  };
+async function query(text, params = []) {
+  return pool.query(text, params);
 }
 
-function buildRolePermissions(roles = []) {
-  return roles.map((role) => ({
-    role,
-    ...getPermissionsForRole(role),
-  }));
+async function getPermissionsForRole(role) {
+  const result = await query(
+    "SELECT access_level, permissions FROM role_permissions WHERE role = $1",
+    [role]
+  );
+  if (result.rows.length > 0) {
+    return {
+      accessLevel: result.rows[0].access_level,
+      permissions: result.rows[0].permissions,
+    };
+  }
+
+  return (
+    defaultPermissions[role] || {
+      accessLevel: "basico",
+      permissions: ["dashboard.view"],
+    }
+  );
+}
+
+async function buildRolePermissions(roles = []) {
+  const permissions = [];
+  for (const role of roles) {
+    const data = await getPermissionsForRole(role);
+    permissions.push({
+      role,
+      ...data,
+    });
+  }
+  return permissions;
+}
+
+async function updateRolePermissions(role, permissions) {
+  await query(
+    `UPDATE role_permissions
+     SET permissions = $1,
+         updated_at = NOW()
+     WHERE role = $2`,
+    [JSON.stringify(permissions), role]
+  );
+  return getPermissionsForRole(role);
 }
 
 module.exports = {
+  defaultPermissions,
   getPermissionsForRole,
   buildRolePermissions,
+  updateRolePermissions,
 };

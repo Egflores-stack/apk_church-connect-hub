@@ -143,8 +143,13 @@ function mapServicio(row) {
 
 async function initializeDatabase() {
   const schemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
-  await query(schemaSql);
-  await seedDatabase();
+  try {
+    await query(schemaSql);
+    await seedDatabase();
+  } catch (error) {
+    console.error("Error initializing database:", error);
+    throw error;
+  }
 }
 
 async function seedDatabase() {
@@ -159,6 +164,17 @@ async function seedDatabase() {
   }
 
   await migrateLegacyPasswords();
+
+  const rolePermsCount = await query("SELECT COUNT(*)::int AS total FROM role_permissions");
+  if (rolePermsCount.rows[0].total === 0) {
+    const { defaultPermissions } = require("./permissions_defaults");
+    for (const [role, data] of Object.entries(defaultPermissions)) {
+      await query(
+        "INSERT INTO role_permissions (role, access_level, permissions) VALUES ($1, $2, $3)",
+        [role, data.accessLevel, JSON.stringify(data.permissions)],
+      );
+    }
+  }
 
   const maestrosCount = await query("SELECT COUNT(*)::int AS total FROM maestros");
   if (maestrosCount.rows[0].total === 0) {

@@ -62,8 +62,9 @@ function sanitizeUser(user) {
   };
 }
 
-function buildSessionPayload(user) {
+async function buildSessionPayload(user) {
   const safeUser = sanitizeUser(user);
+  const roleData = await getPermissionsForRole(safeUser.role);
   return {
     sub: safeUser.id,
     role: safeUser.role,
@@ -71,13 +72,13 @@ function buildSessionPayload(user) {
     maestroId: safeUser.maestroId,
     aula: safeUser.aula,
     grupoTrabajo: safeUser.grupoTrabajo,
-    permissions: getPermissionsForRole(safeUser.role).permissions,
+    permissions: roleData.permissions,
     exp: Date.now() + TOKEN_TTL_MS,
   };
 }
 
-function createSessionToken(user) {
-  const payload = buildSessionPayload(user);
+async function createSessionToken(user) {
+  const payload = await buildSessionPayload(user);
   const encodedPayload = toBase64Url(JSON.stringify(payload));
   const signature = crypto.createHmac("sha256", AUTH_SECRET).update(encodedPayload).digest("base64url");
   return `${encodedPayload}.${signature}`;
@@ -132,6 +133,7 @@ module.exports = {
   isPasswordHashed,
   verifyPassword,
   sanitizeUser,
+  buildSessionPayload,
   createSessionToken,
   verifySessionToken,
   getBearerToken,

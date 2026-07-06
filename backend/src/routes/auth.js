@@ -63,7 +63,7 @@ async function handleLogin(req, res) {
   const safeUser = sanitizeUser(user);
   sendJson(res, 200, {
     message: "Login exitoso",
-    token: createSessionToken(user),
+    token: await createSessionToken(user),
     user: safeUser,
   });
 }

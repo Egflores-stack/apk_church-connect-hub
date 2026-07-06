@@ -283,6 +283,13 @@ export async function getRolePermissions() {
   }));
 }
 
+export async function updateRolePermissions(role: string, permissions: string[]) {
+  return apiFetch<RolePermission>(`/api/permisos/roles/${role}`, {
+    method: "PUT",
+    body: JSON.stringify({ permissions }),
+  });
+}
+
 export async function getMaestros(filters?: { search?: string; estado?: string; grupo_trabajo?: string; grupo?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {

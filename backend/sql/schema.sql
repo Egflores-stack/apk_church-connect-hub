@@ -345,3 +345,9 @@ CREATE TABLE IF NOT EXISTS attendance_reopen_requests (
   CONSTRAINT attendance_reopen_requests_unica UNIQUE (fecha, servicio_id, grupo, estado)
 );
 
+CREATE TABLE IF NOT EXISTS role_permissions (
+  role VARCHAR(30) PRIMARY KEY,
+  access_level VARCHAR(30) NOT NULL,
+  permissions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);

@@ -57,7 +57,8 @@ async function authenticateRequest(req, res) {
     return null;
   }
 
-  return { session, user, permissions: getPermissionsForRole(user.role).permissions };
+  const roleData = await getPermissionsForRole(user.role);
+  return { session, user, permissions: roleData.permissions };
 }
 
 function hasPermission(auth, permission) { return auth.permissions.includes(permission); }
@@ -489,7 +490,17 @@ const server = http.createServer(async (req, res) => {
       const auth = await authenticateRequest(req, res);
       if (!auth) return;
       const catalogs = await getCatalogSettings();
-      sendJson(res, 200, buildRolePermissions(catalogs.roles));
+      sendJson(res, 200, await buildRolePermissions(catalogs.roles));
+      return;
+    }
+    if (pathname.startsWith("/api/permisos/roles/") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "users.manage");
+      if (!auth) return;
+      const role = pathname.split("/")[4];
+      const { readJsonBody } = require("./http");
+      const { permissions } = await readJsonBody(req);
+      const { updateRolePermissions } = require("./permissions");
+      sendJson(res, 200, await updateRolePermissions(role, permissions));
       return;
     }
 
