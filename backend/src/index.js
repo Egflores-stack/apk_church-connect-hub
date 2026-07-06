@@ -28,6 +28,20 @@ const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: han
 const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance, handleCloseAttendance, handleReopenAttendance, handleGetAulasStatus, handleCreateReopenRequest, handleGetReopenRequests, handleResolveReopenRequest } = require("./routes/asistencia");
 const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
 const { handleList: handleListServicios, handleCreate: handleCreateServicio, handleUpdate: handleUpdateServicio } = require("./routes/servicios");
+const {
+  handleListEventos,
+  handleGetEvento,
+  handleCreateEvento,
+  handleUpdateEvento,
+  handleDeleteEvento,
+  handleListInscripciones,
+  handleCreateInscripcion,
+  handleUpdateInscripcion,
+  handleUpdateInscripcionPayment,
+  handleUpdateInscripcionAsistencia,
+  handleDeleteInscripcion,
+  handleGetEventoSummary,
+} = require("./routes/eventos");
 
 // WebSocket
 const { initializeWebSocket } = require("./websocket");
@@ -141,6 +155,7 @@ const server = http.createServer(async (req, res) => {
           "POST /api/cumpleanos/sync-calendar",
           "GET /api/reportes/asistencia",
           "GET /api/reportes/avanzados",
+          "GET|POST|PUT|DELETE /api/eventos",
         ],
       });
       return;
@@ -525,6 +540,82 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "settings.manage");
       if (!auth) return;
       sendJson(res, 200, await syncBirthdayCalendarEvents());
+      return;
+    }
+
+    // ── Eventos ──
+    if (pathname === "/api/eventos" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleListEventos(req, res);
+      return;
+    }
+    if (pathname === "/api/eventos" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleCreateEvento(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/eventos/") && pathname.endsWith("/summary") && req.method === "GET") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleGetEventoSummary(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/eventos/") && pathname.endsWith("/inscripciones") && req.method === "GET") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleListInscripciones(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/eventos/") && req.method === "GET") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleGetEvento(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/eventos/") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleUpdateEvento(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/eventos/") && req.method === "DELETE") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleDeleteEvento(req, res);
+      return;
+    }
+
+    // ── Inscripciones ──
+    if (pathname === "/api/inscripciones" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleCreateInscripcion(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/payment") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleUpdateInscripcionPayment(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/asistencia") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleUpdateInscripcionAsistencia(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleUpdateInscripcion(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && req.method === "DELETE") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleDeleteInscripcion(req, res);
       return;
     }
 

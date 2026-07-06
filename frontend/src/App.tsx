@@ -16,6 +16,8 @@ import ConfiguracionPage from "./pages/ConfiguracionPage";
 import UsuariosPage from "./pages/UsuariosPage";
 import StaffPage from "./pages/StaffPage";
 import ChatsPage from "./pages/ChatsPage";
+import EventosPage from "./pages/EventosPage";
+import EventoDetailPage from "./pages/EventoDetailPage";
 import NotFound from "./pages/NotFound";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { GuestRoute } from "./components/GuestRoute";
@@ -32,6 +34,8 @@ function AppRoutes() {
       <Route path="/ninos" element={<ProtectedRoute><NinosPage /></ProtectedRoute>} />
       <Route path="/staff" element={<ProtectedRoute><StaffPage /></ProtectedRoute>} />
       <Route path="/asistencia" element={<ProtectedRoute><AsistenciaPage /></ProtectedRoute>} />
+      <Route path="/eventos" element={<ProtectedRoute><EventosPage /></ProtectedRoute>} />
+      <Route path="/eventos/:id" element={<ProtectedRoute><EventoDetailPage /></ProtectedRoute>} />
       <Route path="/walkie-talkie" element={<ProtectedRoute><ChatsPage /></ProtectedRoute>} />
       <Route path="/reportes" element={<ProtectedRoute><ReportesPage /></ProtectedRoute>} />
       <Route path="/usuarios" element={<ProtectedRoute><UsuariosPage /></ProtectedRoute>} />

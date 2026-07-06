@@ -141,6 +141,41 @@ function mapServicio(row) {
   };
 }
 
+function mapEvento(row) {
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    descripcion: row.descripcion,
+    fecha: row.fecha,
+    lugar: row.lugar,
+    edadMinima: row.edad_minima,
+    edadMaxima: row.edad_maxima,
+    cuposLimite: row.cupos_limite,
+    inversion: row.inversion,
+    moneda: row.moneda,
+    estado: row.estado,
+    creadoEn: row.creado_en,
+  };
+}
+
+function mapInscripcion(row) {
+  return {
+    id: row.id,
+    eventoId: row.evento_id,
+    ninoId: row.nino_id,
+    nombreNino: row.nombre_nino,
+    edad: row.edad,
+    grupo: row.grupo,
+    responsable: row.responsable,
+    telefonoResponsable: row.telefono_responsable,
+    estadoPago: row.estado_pago,
+    montoPagado: row.monto_pagado,
+    asistio: row.asistio,
+    notas: row.notas,
+    creadoEn: row.creado_en,
+  };
+}
+
 async function initializeDatabase() {
   const schemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
   try {
@@ -1810,6 +1845,199 @@ async function getAdvancedReports(month) {
   };
 }
 
+// ── EVENTOS ──
+
+async function listEventos(filters = {}) {
+  const conditions = [];
+  const params = [];
+  let index = 1;
+
+  if (filters.estado) {
+    conditions.push(`estado = $${index++}`);
+    params.push(filters.estado);
+  }
+
+  if (filters.search) {
+    conditions.push(`nombre ILIKE $${index++}`);
+    params.push(`%${filters.search}%`);
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const result = await query(
+    `SELECT * FROM eventos ${whereClause} ORDER BY fecha DESC`,
+    params
+  );
+  return result.rows.map(mapEvento);
+}
+
+async function getEventoById(id) {
+  const result = await query("SELECT * FROM eventos WHERE id = $1", [id]);
+  return result.rows[0] ? mapEvento(result.rows[0]) : null;
+}
+
+async function createEvento(payload) {
+  const result = await query(
+    `INSERT INTO eventos (nombre, descripcion, fecha, lugar, edad_minima, edad_maxima, cupos_limite, inversion, moneda, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING *`,
+    [
+      payload.nombre,
+      payload.descripcion,
+      payload.fecha,
+      payload.lugar,
+      payload.edadMinima,
+      payload.edadMaxima,
+      payload.cuposLimite,
+      payload.inversion,
+      payload.moneda || "C$",
+      payload.estado || "activo",
+    ]
+  );
+  return mapEvento(result.rows[0]);
+}
+
+async function updateEvento(id, payload) {
+  const result = await query(
+    `UPDATE eventos
+     SET nombre = $1, descripcion = $2, fecha = $3, lugar = $4, edad_minima = $5, edad_maxima = $6, cupos_limite = $7, inversion = $8, moneda = $9, estado = $10
+     WHERE id = $11
+     RETURNING *`,
+    [
+      payload.nombre,
+      payload.descripcion,
+      payload.fecha,
+      payload.lugar,
+      payload.edadMinima,
+      payload.edadMaxima,
+      payload.cuposLimite,
+      payload.inversion,
+      payload.moneda,
+      payload.estado,
+      id,
+    ]
+  );
+  return result.rows[0] ? mapEvento(result.rows[0]) : null;
+}
+
+async function deleteEvento(id) {
+  const result = await query("DELETE FROM eventos WHERE id = $1", [id]);
+  return result.rowCount > 0;
+}
+
+async function listInscripciones(eventoId, filters = {}) {
+  const conditions = ["evento_id = $1"];
+  const params = [eventoId];
+  let index = 2;
+
+  if (filters.search) {
+    conditions.push(`nombre_nino ILIKE $${index++}`);
+    params.push(`%${filters.search}%`);
+  }
+
+  const whereClause = `WHERE ${conditions.join(" AND ")}`;
+  const result = await query(
+    `SELECT * FROM evento_inscripciones ${whereClause} ORDER BY nombre_nino ASC`,
+    params
+  );
+  return result.rows.map(mapInscripcion);
+}
+
+async function createInscripcion(payload) {
+  const result = await query(
+    `INSERT INTO evento_inscripciones (evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, estado_pago, monto_pagado, asistio, notas)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     RETURNING *`,
+    [
+      payload.eventoId,
+      payload.ninoId || null,
+      payload.nombreNino,
+      payload.edad,
+      payload.grupo,
+      payload.responsable,
+      payload.telefonoResponsable,
+      payload.estadoPago || "pendiente",
+      payload.montoPagado || 0,
+      payload.asistio || false,
+      payload.notas || "",
+    ]
+  );
+  return mapInscripcion(result.rows[0]);
+}
+
+async function updateInscripcion(id, payload) {
+  const result = await query(
+    `UPDATE evento_inscripciones
+     SET nombre_nino = $1, edad = $2, grupo = $3, responsable = $4, telefono_responsable = $5, estado_pago = $6, monto_pagado = $7, asistio = $8, notas = $9
+     WHERE id = $10
+     RETURNING *`,
+    [
+      payload.nombreNino,
+      payload.edad,
+      payload.grupo,
+      payload.responsable,
+      payload.telefonoResponsable,
+      payload.estadoPago,
+      payload.montoPagado,
+      payload.asistio,
+      payload.notas,
+      id,
+    ]
+  );
+  return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
+}
+
+async function updateInscripcionPayment(id, payload) {
+  const result = await query(
+    `UPDATE evento_inscripciones
+     SET estado_pago = $1, monto_pagado = $2
+     WHERE id = $3
+     RETURNING *`,
+    [payload.estadoPago, payload.montoPagado, id]
+  );
+  return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
+}
+
+async function updateInscripcionAsistencia(id, asistio) {
+  const result = await query(
+    `UPDATE evento_inscripciones SET asistio = $1 WHERE id = $2 RETURNING *`,
+    [asistio, id]
+  );
+  return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
+}
+
+async function deleteInscripcion(id) {
+  const result = await query("DELETE FROM evento_inscripciones WHERE id = $1", [id]);
+  return result.rowCount > 0;
+}
+
+async function getEventoSummary(eventoId) {
+  const stats = await query(
+    `SELECT
+       COUNT(*)::int AS total_inscritos,
+       SUM(CASE WHEN estado_pago = 'pagado' THEN 1 ELSE 0 END)::int AS pagados,
+       SUM(CASE WHEN estado_pago = 'pendiente' THEN 1 ELSE 0 END)::int AS pendientes,
+       SUM(CASE WHEN estado_pago = 'exonerado' THEN 1 ELSE 0 END)::int AS exonerados,
+       SUM(monto_pagado)::decimal AS total_recaudado,
+       SUM(CASE WHEN asistio = TRUE THEN 1 ELSE 0 END)::int AS total_asistentes
+     FROM evento_inscripciones
+     WHERE evento_id = $1`,
+    [eventoId]
+  );
+
+  const evento = await getEventoById(eventoId);
+  const row = stats.rows[0];
+
+  return {
+    totalInscritos: row.total_inscritos || 0,
+    pagados: row.pagados || 0,
+    pendientes: row.pendientes || 0,
+    exonerados: row.exonerados || 0,
+    totalRecaudado: Number(row.total_recaudado || 0),
+    totalAsistentes: row.total_asistentes || 0,
+    cuposDisponibles: evento?.cuposLimite ? Math.max(0, evento.cuposLimite - row.total_inscritos) : null,
+  };
+}
+
 module.exports = {
   pool,
   initializeDatabase,
@@ -1854,6 +2082,18 @@ module.exports = {
   getDashboardSummary,
   getAttendanceReport,
   getAdvancedReports,
+  listEventos,
+  getEventoById,
+  createEvento,
+  updateEvento,
+  deleteEvento,
+  listInscripciones,
+  createInscripcion,
+  updateInscripcion,
+  updateInscripcionPayment,
+  updateInscripcionAsistencia,
+  deleteInscripcion,
+  getEventoSummary,
   query,
 };
 

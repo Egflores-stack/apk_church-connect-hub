@@ -311,3 +311,44 @@ export interface AppNotification {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface Evento {
+  id: number;
+  nombre: string;
+  descripcion?: string;
+  fecha: string;
+  lugar?: string;
+  edadMinima?: number;
+  edadMaxima?: number;
+  cuposLimite?: number;
+  inversion: number;
+  moneda: string;
+  estado: "activo" | "inactivo" | "finalizado";
+  creadoEn?: string;
+}
+
+export interface EventoInscripcion {
+  id: number;
+  eventoId: number;
+  ninoId?: number | null;
+  nombreNino: string;
+  edad?: number;
+  grupo?: string;
+  responsable?: string;
+  telefonoResponsable?: string;
+  estadoPago: "pendiente" | "pagado" | "exonerado";
+  montoPagado: number;
+  asistio: boolean;
+  notas?: string;
+  creadoEn?: string;
+}
+
+export interface EventoSummary {
+  totalInscritos: number;
+  pagados: number;
+  pendientes: number;
+  exonerados: number;
+  totalRecaudado: number;
+  totalAsistentes: number;
+  cuposDisponibles: number | null;
+}

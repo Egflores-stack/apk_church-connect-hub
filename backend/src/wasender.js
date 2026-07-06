@@ -102,10 +102,36 @@ async function notifyClassroomChange(nino, oldClassroom, newClassroom, coordinat
   return sendWhatsApp(coordinatorPhone, msg);
 }
 
+/**
+ * Notifica la inscripción a un evento
+ */
+async function notifyEventRegistration(inscripcion, evento) {
+  if (!inscripcion.telefonoResponsable) {
+    return false;
+  }
+  const fechaStr = new Date(evento.fecha).toLocaleDateString('es-NI', { day: 'numeric', month: 'long', year: 'numeric' });
+  const msg = `✅ ${inscripcion.nombreNino} ha sido inscrito en ${evento.nombre} el ${fechaStr} en ${evento.lugar || 'el ministerio'}. Inversión: ${evento.moneda}${evento.inversion}`;
+  return sendWhatsApp(inscripcion.telefonoResponsable, msg);
+}
+
+/**
+ * Notifica recordatorio de un evento
+ */
+async function notifyEventReminder(inscripcion, evento, daysLeft) {
+  if (!inscripcion.telefonoResponsable) {
+    return false;
+  }
+  const label = daysLeft === 1 ? "mañana" : `en ${daysLeft} días`;
+  const msg = `⏰ Recordatorio: ${evento.nombre} es ${label}. ¡Te esperamos con ${inscripcion.nombreNino}! Lugar: ${evento.lugar}`;
+  return sendWhatsApp(inscripcion.telefonoResponsable, msg);
+}
+
 module.exports = {
   sendWhatsApp,
   notifyBirthdayMaestro,
   notifyBirthdayStaff,
   notifyBirthdayNino,
-  notifyClassroomChange
+  notifyClassroomChange,
+  notifyEventRegistration,
+  notifyEventReminder
 };

@@ -13,6 +13,7 @@ const defaultPermissions = {
       "chats.view",
       "chats.send_message",
       "chats.manage_participants",
+      "eventos.manage",
     ],
   },
   supervisor: {
@@ -29,6 +30,7 @@ const defaultPermissions = {
       "chats.view",
       "chats.send_message",
       "chats.manage_participants",
+      "eventos.manage",
     ],
   },
   digitador: {

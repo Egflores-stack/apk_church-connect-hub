@@ -1,0 +1,174 @@
+const {
+  listEventos,
+  getEventoById,
+  createEvento,
+  updateEvento,
+  deleteEvento,
+  listInscripciones,
+  createInscripcion,
+  updateInscripcion,
+  updateInscripcionPayment,
+  updateInscripcionAsistencia,
+  deleteInscripcion,
+  getEventoSummary,
+} = require("../db");
+const { readJsonBody, sendJson, sendError, parseId } = require("../http");
+const { validateRequired } = require("../middleware/validator");
+const { notifyEventRegistration } = require("../wasender");
+
+async function handleListEventos(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const filters = {
+    estado: url.searchParams.get("estado") || undefined,
+    search: url.searchParams.get("search") || undefined,
+  };
+  sendJson(res, 200, await listEventos(filters));
+}
+
+async function handleGetEvento(req, res) {
+  const id = parseId(req.url);
+  const e = await getEventoById(id);
+  if (!e) {
+    sendError(res, 404, "Evento no encontrado");
+    return;
+  }
+  sendJson(res, 200, e);
+}
+
+async function handleCreateEvento(req, res) {
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["nombre", "fecha"]);
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+  sendJson(res, 201, await createEvento(payload));
+}
+
+async function handleUpdateEvento(req, res) {
+  const id = parseId(req.url);
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["nombre", "fecha"]);
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+  const updated = await updateEvento(id, payload);
+  if (!updated) {
+    sendError(res, 404, "Evento no encontrado");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+async function handleDeleteEvento(req, res) {
+  const id = parseId(req.url);
+  const deleted = await deleteEvento(id);
+  if (!deleted) {
+    sendError(res, 404, "Evento no encontrado");
+    return;
+  }
+  sendJson(res, 200, { message: "Evento eliminado" });
+}
+
+async function handleListInscripciones(req, res) {
+  const eventoId = parseId(req.url);
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const filters = {
+    search: url.searchParams.get("search") || undefined,
+  };
+  sendJson(res, 200, await listInscripciones(eventoId, filters));
+}
+
+async function handleCreateInscripcion(req, res) {
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["eventoId", "nombreNino"]);
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+  const inscripcion = await createInscripcion(payload);
+
+  // Try to send WhatsApp notification
+  const evento = await getEventoById(payload.eventoId);
+  if (evento && inscripcion.telefonoResponsable) {
+    notifyEventRegistration(inscripcion, evento).catch(err => {
+      console.error("[eventos] Error sending registration notification:", err);
+    });
+  }
+
+  sendJson(res, 201, inscripcion);
+}
+
+async function handleUpdateInscripcion(req, res) {
+  const id = parseId(req.url);
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["nombreNino"]);
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+  const updated = await updateInscripcion(id, payload);
+  if (!updated) {
+    sendError(res, 404, "Inscripcion no encontrada");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+async function handleUpdateInscripcionPayment(req, res) {
+  const id = parseId(req.url);
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["estadoPago", "montoPagado"]);
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+  const updated = await updateInscripcionPayment(id, payload);
+  if (!updated) {
+    sendError(res, 404, "Inscripcion no encontrada");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+async function handleUpdateInscripcionAsistencia(req, res) {
+  const id = parseId(req.url);
+  const { asistio } = await readJsonBody(req);
+  const updated = await updateInscripcionAsistencia(id, asistio);
+  if (!updated) {
+    sendError(res, 404, "Inscripcion no encontrada");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+async function handleDeleteInscripcion(req, res) {
+  const id = parseId(req.url);
+  const deleted = await deleteInscripcion(id);
+  if (!deleted) {
+    sendError(res, 404, "Inscripcion no encontrada");
+    return;
+  }
+  sendJson(res, 200, { message: "Inscripcion eliminada" });
+}
+
+async function handleGetEventoSummary(req, res) {
+  const id = parseId(req.url);
+  sendJson(res, 200, await getEventoSummary(id));
+}
+
+module.exports = {
+  handleListEventos,
+  handleGetEvento,
+  handleCreateEvento,
+  handleUpdateEvento,
+  handleDeleteEvento,
+  handleListInscripciones,
+  handleCreateInscripcion,
+  handleUpdateInscripcion,
+  handleUpdateInscripcionPayment,
+  handleUpdateInscripcionAsistencia,
+  handleDeleteInscripcion,
+  handleGetEventoSummary,
+};
