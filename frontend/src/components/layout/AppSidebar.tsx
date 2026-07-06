@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import {
   Baby,
   Church,
+  CalendarDays,
   ClipboardCheck,
   FileBarChart,
   FolderPlus,
@@ -23,6 +24,7 @@ const navItems = [
   { path: "/staff", label: "Staff", icon: Users2, permission: "staff.view" },
   { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.view" },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.view" },
+  { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
   { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio, permission: "walkie-talkie.view" },
   { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },

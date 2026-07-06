@@ -484,6 +484,47 @@ async function checkClassroomTransitions() {
   }
 }
 
+async function checkEventReminders() {
+  try {
+    const settings = await getNotificationSettings();
+    if (!settings.wasenderEnabled) return;
+
+    const { notifyEventReminder } = require("./wasender");
+
+    // Get active events in the next 7 days
+    const eventsRes = await query(
+      `SELECT * FROM eventos
+       WHERE estado = 'activo'
+       AND fecha >= CURRENT_DATE
+       AND fecha <= CURRENT_DATE + INTERVAL '7 days'`
+    );
+
+    for (const evento of eventsRes.rows) {
+      const eventDate = new Date(evento.fecha);
+      const daysLeft = daysUntil(eventDate);
+
+      if (daysLeft === 7 || daysLeft === 1) {
+        const inscripcionesRes = await query(
+          "SELECT * FROM evento_inscripciones WHERE evento_id = $1",
+          [evento.id]
+        );
+
+        for (const insc of inscripcionesRes.rows) {
+          if (insc.telefono_responsable) {
+            await notifyEventReminder(
+              { ...insc, nombreNino: insc.nombre_nino, telefonoResponsable: insc.telefono_responsable },
+              { ...evento, inversion: Number(evento.inversion) },
+              daysLeft
+            );
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[reminders] Error en checkEventReminders:", err.message);
+  }
+}
+
 async function runDailyNotifications() {
   try {
     const birthdayResult = await recalculateAppBirthdayNotifications();
@@ -491,6 +532,9 @@ async function runDailyNotifications() {
 
     await checkClassroomTransitions();
     console.log(`[reminders] Verificación de cambios de aula completada.`);
+
+    await checkEventReminders();
+    console.log(`[reminders] Verificación de recordatorios de eventos completada.`);
 
     const settings = await getNotificationSettings();
     if (settings.wasenderEnabled) {

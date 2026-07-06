@@ -351,3 +351,46 @@ CREATE TABLE IF NOT EXISTS role_permissions (
   permissions JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+-- ── MODULO DE EVENTOS ──
+
+CREATE TABLE IF NOT EXISTS eventos (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(200) NOT NULL,
+  descripcion TEXT,
+  fecha DATE NOT NULL,
+  lugar VARCHAR(200),
+  edad_minima INTEGER,
+  edad_maxima INTEGER,
+  cupos_limite INTEGER,
+  inversion DECIMAL(10,2) DEFAULT 0,
+  moneda VARCHAR(10) DEFAULT 'C$',
+  estado VARCHAR(20) DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo', 'finalizado')),
+  creado_en TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS evento_inscripciones (
+  id SERIAL PRIMARY KEY,
+  evento_id INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+  nino_id INTEGER REFERENCES ninos(id) ON DELETE SET NULL,
+  nombre_nino VARCHAR(150),
+  edad INTEGER,
+  grupo VARCHAR(20),
+  responsable VARCHAR(150),
+  telefono_responsable VARCHAR(30),
+  estado_pago VARCHAR(20) DEFAULT 'pendiente' CHECK (estado_pago IN ('pendiente', 'pagado', 'exonerado')),
+  monto_pagado DECIMAL(10,2) DEFAULT 0,
+  asistio BOOLEAN DEFAULT FALSE,
+  notas TEXT,
+  creado_en TIMESTAMP DEFAULT NOW()
+);
+
+INSERT INTO eventos (nombre, descripcion, fecha, lugar, edad_minima, edad_maxima, cupos_limite, inversion, moneda)
+SELECT 'Campa Retiro GPS - Guiados Por Su Voz', '1 Samuel 3:10 - Habla, Señor, que tu siervo escucha.', '2026-08-22', 'Centro de Capacitación El Faro, Managua, Nicaragua', 7, 12, NULL, 700, 'C$'
+WHERE NOT EXISTS (SELECT 1 FROM eventos WHERE nombre = 'Campa Retiro GPS - Guiados Por Su Voz');
+
+-- Asegurar que los roles admin y supervisor tengan el nuevo permiso de eventos
+UPDATE role_permissions
+SET permissions = permissions || '["eventos.manage"]'::jsonb
+WHERE role IN ('admin', 'supervisor')
+AND NOT (permissions @> '["eventos.manage"]'::jsonb);

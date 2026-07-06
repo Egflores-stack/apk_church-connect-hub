@@ -2,6 +2,9 @@ import type {
   AdvancedReportResponse,
   AppNotification,
   AsistenciaRegistro,
+  Evento,
+  EventoInscripcion,
+  EventoSummary,
   AsistenciaMaestroRegistro,
   AttendanceReportRow,
   CatalogSettings,
@@ -590,6 +593,89 @@ export async function getUpcomingBirthdays(days = 30) {
 export async function syncBirthdayCalendar() {
   return apiFetch<{ synced: number }>("/api/cumpleanos/sync-calendar", {
     method: "POST",
+  });
+}
+
+export async function getEventos(filters?: { estado?: string; search?: string }) {
+  const params = new URLSearchParams();
+  if (filters?.estado && filters.estado !== "todos") {
+    params.set("estado", filters.estado);
+  }
+  if (filters?.search) {
+    params.set("search", filters.search);
+  }
+  const query = params.toString();
+  return asArray<Evento>(await apiFetch<unknown>(`/api/eventos${query ? `?${query}` : ""}`));
+}
+
+export async function getEventoById(id: number) {
+  return apiFetch<Evento>(`/api/eventos/${id}`);
+}
+
+export async function createEvento(payload: Omit<Evento, "id">) {
+  return apiFetch<Evento>("/api/eventos", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateEvento(id: number, payload: Omit<Evento, "id">) {
+  return apiFetch<Evento>(`/api/eventos/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteEvento(id: number) {
+  return apiFetch<{ message: string }>(`/api/eventos/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getEventoSummary(id: number) {
+  return apiFetch<EventoSummary>(`/api/eventos/${id}/summary`);
+}
+
+export async function getEventoInscripciones(eventoId: number, filters?: { search?: string }) {
+  const params = new URLSearchParams();
+  if (filters?.search) {
+    params.set("search", filters.search);
+  }
+  const query = params.toString();
+  return asArray<EventoInscripcion>(await apiFetch<unknown>(`/api/eventos/${eventoId}/inscripciones${query ? `?${query}` : ""}`));
+}
+
+export async function createEventoInscripcion(payload: Omit<EventoInscripcion, "id">) {
+  return apiFetch<EventoInscripcion>("/api/inscripciones", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateEventoInscripcion(id: number, payload: Partial<EventoInscripcion>) {
+  return apiFetch<EventoInscripcion>(`/api/inscripciones/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateInscripcionPayment(id: number, payload: { estadoPago: string; montoPagado: number }) {
+  return apiFetch<EventoInscripcion>(`/api/inscripciones/${id}/payment`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateInscripcionAsistencia(id: number, asistio: boolean) {
+  return apiFetch<EventoInscripcion>(`/api/inscripciones/${id}/asistencia`, {
+    method: "PUT",
+    body: JSON.stringify({ asistio }),
+  });
+}
+
+export async function deleteEventoInscripcion(id: number) {
+  return apiFetch<{ message: string }>(`/api/inscripciones/${id}`, {
+    method: "DELETE",
   });
 }
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Baby,
+  CalendarDays,
   ChevronDown,
   Church,
   ClipboardCheck,
@@ -36,6 +37,7 @@ const navItems = [
   { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.view" },
   { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.view" },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.view" },
+  { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
   { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio, permission: "walkie-talkie.view" },
   { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
