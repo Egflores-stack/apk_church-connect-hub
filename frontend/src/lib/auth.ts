@@ -66,6 +66,10 @@ const rolePermissions: Record<string, string[]> = {
     "reports.view",
     "reports.export",
     "settings.manage",
+    "eventos.manage",
+    "chats.view",
+    "chats.send_message",
+    "chats.manage_participants",
   ],
   supervisor: [
     "dashboard.view",
@@ -80,6 +84,10 @@ const rolePermissions: Record<string, string[]> = {
     "reports.view",
     "reports.export",
     "settings.manage",
+    "eventos.manage",
+    "chats.view",
+    "chats.send_message",
+    "chats.manage_participants",
   ],
   digitador: [
     "attendance.view",

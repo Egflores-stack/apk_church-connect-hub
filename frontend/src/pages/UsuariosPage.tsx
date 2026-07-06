@@ -24,9 +24,16 @@ const formBase = {
 
 const ALL_AVAILABLE_PERMISSIONS = [
   "dashboard.view",
+  "data.entry",
+  "attendance.view",
   "attendance.manage",
+  "maestros.view",
   "maestros.manage",
+  "staff.view",
+  "ninos.view",
   "ninos.manage",
+  "eventos.manage",
+  "walkie-talkie.view",
   "reports.view",
   "reports.export",
   "settings.manage",
