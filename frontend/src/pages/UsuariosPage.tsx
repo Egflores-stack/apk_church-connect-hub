@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Save, ShieldCheck, Trash2, UserCog, UserPlus } from "lucide-react";
+import { KeyRound, Save, ShieldCheck, Trash2, UserPlus, Settings2, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { createUser, deleteUser, getMaestros, getRolePermissions, getUsers, updateUser } from "@/lib/api";
+import { createUser, deleteUser, getMaestros, getRolePermissions, getUsers, updateUser, updateRolePermissions } from "@/lib/api";
 import { getAuthUser, hasPermission } from "@/lib/auth";
 import type { Estado, RolePermission, User, Maestro } from "@/types";
 
@@ -22,6 +22,20 @@ const formBase = {
   maestroId: null as number | null,
 };
 
+const ALL_AVAILABLE_PERMISSIONS = [
+  "dashboard.view",
+  "attendance.manage",
+  "maestros.manage",
+  "ninos.manage",
+  "reports.view",
+  "reports.export",
+  "settings.manage",
+  "users.manage",
+  "chats.view",
+  "chats.send_message",
+  "chats.manage_participants",
+];
+
 export default function UsuariosPage() {
   const currentUser = getAuthUser();
   const [users, setUsers] = useState<User[]>([]);
@@ -30,6 +44,8 @@ export default function UsuariosPage() {
   const [form, setForm] = useState(formBase);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [permDialogOpen, setPermDialogOpen] = useState(false);
+  const [editingRole, setEditingRole] = useState<RolePermission | null>(null);
 
   useEffect(() => {
     async function loadInitialData() {
@@ -99,6 +115,28 @@ export default function UsuariosPage() {
     }
   }
 
+  async function handleUpdatePermissions() {
+    if (!editingRole) return;
+    try {
+      await updateRolePermissions(editingRole.role, editingRole.permissions);
+      const updatedPermissions = await getRolePermissions();
+      setPermissions(updatedPermissions);
+      setPermDialogOpen(false);
+      toast.success("Permisos actualizados correctamente.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudieron actualizar los permisos.");
+    }
+  }
+
+  function togglePermission(permission: string) {
+    if (!editingRole) return;
+    const current = editingRole.permissions;
+    const updated = current.includes(permission)
+      ? current.filter((p) => p !== permission)
+      : [...current, permission];
+    setEditingRole({ ...editingRole, permissions: updated });
+  }
+
   async function handleDelete(userId: number) {
     try {
       await deleteUser(userId);
@@ -137,6 +175,65 @@ export default function UsuariosPage() {
           </Button>
         }
       />
+
+      <Dialog open={permDialogOpen} onOpenChange={setPermDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-display flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-primary" />
+              Gestionar permisos: <span className="capitalize">{editingRole?.role}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-6 py-4 md:grid-cols-2">
+            <div className="space-y-3">
+              <Label className="text-primary flex items-center gap-2">
+                Permisos activos
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px]">{editingRole?.permissions.length}</span>
+              </Label>
+              <div className="rounded-xl border border-border/50 bg-muted/30 p-2 min-h-[300px] max-h-[400px] overflow-y-auto space-y-1">
+                {editingRole?.permissions.map((p) => (
+                  <div key={p} className="flex items-center justify-between rounded-lg bg-card p-2.5 text-xs shadow-sm border border-border/30">
+                    <span className="font-medium">{p}</span>
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => togglePermission(p)}>
+                      <ArrowLeftRight className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+                {editingRole?.permissions.length === 0 && (
+                  <p className="text-center text-muted-foreground text-xs py-10">No tiene permisos activos</p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-muted-foreground flex items-center gap-2">
+                Permisos disponibles
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px]">
+                  {ALL_AVAILABLE_PERMISSIONS.filter(p => !editingRole?.permissions.includes(p)).length}
+                </span>
+              </Label>
+              <div className="rounded-xl border border-border/50 bg-muted/10 p-2 min-h-[300px] max-h-[400px] overflow-y-auto space-y-1">
+                {ALL_AVAILABLE_PERMISSIONS.filter(p => !editingRole?.permissions.includes(p)).map((p) => (
+                  <div key={p} className="flex items-center justify-between rounded-lg bg-card/50 p-2.5 text-xs border border-dashed border-border">
+                    <span className="text-muted-foreground">{p}</span>
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => togglePermission(p)}>
+                      <ArrowLeftRight className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setPermDialogOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleUpdatePermissions} className="gap-2">
+              <Save className="h-4 w-4" /> Guardar cambios
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={(open) => {
         if (!open) resetForm();
@@ -226,8 +323,24 @@ export default function UsuariosPage() {
               {permissionsList.map((item) => (
                 <div key={item.role} className="rounded-lg border border-border/50 p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <p className="font-medium text-foreground capitalize">{item.role}</p>
-                    <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">{item.accessLevel}</span>
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium text-foreground capitalize">{item.role}</p>
+                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">{item.accessLevel}</span>
+                    </div>
+                    {currentUser?.role === 'admin' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 gap-1.5 text-xs"
+                        onClick={() => {
+                          setEditingRole(item);
+                          setPermDialogOpen(true);
+                        }}
+                      >
+                        <Settings2 className="h-3.5 w-3.5" />
+                        Editar permisos
+                      </Button>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {(Array.isArray(item.permissions) ? item.permissions : []).map((permission) => (

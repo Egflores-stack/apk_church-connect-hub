@@ -39,10 +39,11 @@ async function authenticateWebSocket(req) {
   }
 
   const user = result.rows[0];
+  const roleData = await getPermissionsForRole(user.role);
   return {
     session,
     user,
-    permissions: getPermissionsForRole(user.role).permissions,
+    permissions: roleData.permissions,
     assignedClassroom: await getAssignedClassroom(user),
   };
 }
