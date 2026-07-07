@@ -146,7 +146,7 @@ function mapEvento(row) {
     id: row.id,
     nombre: row.nombre,
     descripcion: row.descripcion,
-    fecha: row.fecha,
+    fecha: row.fecha instanceof Date ? row.fecha.toISOString().split('T')[0] : row.fecha,
     lugar: row.lugar,
     edadMinima: row.edad_minima,
     edadMaxima: row.edad_maxima,

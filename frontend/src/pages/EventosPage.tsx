@@ -209,7 +209,7 @@ export default function EventosPage() {
                     <CardTitle className="line-clamp-1">{evento.nombre}</CardTitle>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                       <Calendar className="h-3.5 w-3.5" />
-                      {format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es })}
+                      {evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : 'Sin fecha'}
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">

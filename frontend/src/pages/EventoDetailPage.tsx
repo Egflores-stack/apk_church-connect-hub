@@ -165,7 +165,9 @@ export default function EventoDetailPage() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Inscritos");
 
-    const fileName = `Inscritos_${evento?.nombre}_${format(new Date(), "yyyyMMdd")}.xlsx`;
+    const now = new Date();
+    const dateStr = !isNaN(now.getTime()) ? format(now, "yyyyMMdd") : "reporte";
+    const fileName = `Inscritos_${evento?.nombre}_${dateStr}.xlsx`;
     XLSX.writeFile(workbook, fileName);
     toast.success("Reporte exportado correctamente");
   };
@@ -183,7 +185,7 @@ export default function EventoDetailPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight">{evento.nombre}</h1>
             <p className="text-muted-foreground">
-              {format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es })} • {evento.lugar || "Sin lugar definido"}
+              {evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : 'Sin fecha'} • {evento.lugar || "Sin lugar definido"}
             </p>
           </div>
         </div>
