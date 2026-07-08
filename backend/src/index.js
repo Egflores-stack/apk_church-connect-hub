@@ -121,6 +121,7 @@ const cors = buildCorsMiddleware();
 const server = http.createServer(async (req, res) => {
   // Global middleware
   cors(req, res, () => {});
+  if (req.method === "OPTIONS") return;
   logger(req, res, () => {});
 
   const url = new URL(req.url, `http://${req.headers.host}`);

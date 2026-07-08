@@ -12,9 +12,31 @@ const {
   deleteInscripcion,
   getEventoSummary,
 } = require("../db");
-const { readJsonBody, sendJson, sendError, parseId } = require("../http");
+const { readJsonBody, sendJson, sendError, parseId: originalParseId } = require("../http");
 const { validateRequired } = require("../middleware/validator");
 const { notifyEventRegistration } = require("../wasender");
+
+function parseId(urlStr) {
+  try {
+    const url = new URL(urlStr, "http://localhost");
+    const segments = url.pathname.split("/").filter(Boolean);
+    
+    const eventosIdx = segments.indexOf("eventos");
+    if (eventosIdx !== -1 && segments[eventosIdx + 1]) {
+      const id = Number(segments[eventosIdx + 1]);
+      if (Number.isInteger(id)) return id;
+    }
+    
+    const inscripcionesIdx = segments.indexOf("inscripciones");
+    if (inscripcionesIdx !== -1 && segments[inscripcionesIdx + 1]) {
+      const id = Number(segments[inscripcionesIdx + 1]);
+      if (Number.isInteger(id)) return id;
+    }
+  } catch (e) {
+    console.error("[eventos] parseId error parsing url:", urlStr, e);
+  }
+  return originalParseId(urlStr);
+}
 
 async function handleListEventos(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
