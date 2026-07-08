@@ -124,7 +124,7 @@ export default function EventoDetailPage() {
     };
 
     if (selectedNinoId) {
-      const nino = ninosRegistrados?.data.find(n => n.id === selectedNinoId);
+      const nino = (Array.isArray(ninosRegistrados) ? ninosRegistrados : []).find(n => n.id === selectedNinoId);
       if (nino) {
         ninoData = {
           nombreNino: nino.nombre,
@@ -147,9 +147,9 @@ export default function EventoDetailPage() {
   };
 
   const exportToExcel = () => {
-    if (!inscripciones || inscripciones.length === 0) return;
+    if (!inscripciones || (Array.isArray(inscripciones) && inscripciones.length === 0)) return;
 
-    const data = inscripciones.map(ins => ({
+    const data = (Array.isArray(inscripciones) ? inscripciones : []).map(ins => ({
       "Nombre del Niño": ins.nombreNino,
       "Edad": ins.edad,
       "Aula": ins.grupo,
@@ -269,7 +269,7 @@ export default function EventoDetailPage() {
                   <DialogTitle>Asistencia: {evento.nombre}</DialogTitle>
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto py-4 space-y-2">
-                  {inscripciones?.map(ins => (
+                  {(Array.isArray(inscripciones) ? inscripciones : []).map(ins => (
                     <div key={ins.id} className="flex items-center justify-between p-3 rounded-lg border bg-card/50">
                       <div>
                         <p className="font-medium text-sm">{ins.nombreNino}</p>
@@ -325,7 +325,7 @@ export default function EventoDetailPage() {
                       onChange={(e) => setSelectedNinoId(e.target.value ? Number(e.target.value) : null)}
                     >
                       <option value="">-- Ingreso Manual --</option>
-                      {ninosRegistrados?.data.map(n => (
+                      {(Array.isArray(ninosRegistrados) ? ninosRegistrados : []).map(n => (
                         <option key={n.id} value={n.id}>{n.nombre} ({n.grupo})</option>
                       ))}
                     </select>
@@ -431,7 +431,7 @@ export default function EventoDetailPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {inscripciones?.map((ins) => (
+                  {(Array.isArray(inscripciones) ? inscripciones : []).map((ins) => (
                     <tr key={ins.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-medium">{ins.nombreNino}</div>

@@ -197,7 +197,7 @@ export default function EventosPage() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {eventos?.map((evento) => (
+          {(Array.isArray(eventos) ? eventos : []).map((evento) => (
               <Link key={evento.id} to={`/eventos/${evento.id}`}>
                 <Card className="h-full transition-shadow hover:shadow-md cursor-pointer overflow-hidden group">
                   <div className={cn(
