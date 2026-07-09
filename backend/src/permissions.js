@@ -6,9 +6,10 @@ async function query(text, params = []) {
 }
 
 async function getPermissionsForRole(role) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
   const result = await query(
-    "SELECT access_level, permissions FROM role_permissions WHERE role = $1",
-    [role]
+    "SELECT access_level, permissions FROM role_permissions WHERE LOWER(TRIM(role)) = $1",
+    [normalizedRole]
   );
   if (result.rows.length > 0) {
     return {
@@ -18,7 +19,7 @@ async function getPermissionsForRole(role) {
   }
 
   return (
-    defaultPermissions[role] || {
+    defaultPermissions[normalizedRole] || {
       accessLevel: "basico",
       permissions: ["dashboard.view"],
     }

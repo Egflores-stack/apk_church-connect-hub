@@ -190,6 +190,8 @@ CREATE TABLE IF NOT EXISTS servicios (
   actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE servicios ADD COLUMN IF NOT EXISTS duracion_minutos INTEGER NOT NULL DEFAULT 90;
+
 INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, estado)
 VALUES
   ('Domingo 8AM', 'domingo', '08:00', 'regular', NULL, 'activo'),

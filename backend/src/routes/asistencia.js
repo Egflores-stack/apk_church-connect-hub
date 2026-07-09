@@ -66,7 +66,7 @@ async function handleSaveAttendance(req, res, auth) {
   }
 
   try {
-    sendJson(res, 200, await upsertAttendance({
+    const result = await upsertAttendance({
       fecha: payload.fecha,
       turno: payload.turno,
       grupoTrabajo: payload.grupoTrabajo || payload.turno,
@@ -77,9 +77,15 @@ async function handleSaveAttendance(req, res, auth) {
       maestroPresente: Boolean(payload.maestroPresente),
       justificacion: normalizeJustificacion(payload.justificacion),
       registradoPor: auth.user.email,
-    }));
+    });
+    sendJson(res, 200, result);
   } catch (error) {
-    sendError(res, 403, error.message);
+    console.error("[handleSaveAttendance]", error);
+    const isBusinessError = error.message.includes("expirado") || error.message.includes("cerrada");
+    sendError(res, isBusinessError ? 403 : 500, error.message, {
+      operation: "handleSaveAttendance",
+      code: error.code,
+    });
   }
 }
 
@@ -116,7 +122,7 @@ async function handleSaveTeacherAttendance(req, res, auth) {
   }
 
   try {
-    sendJson(res, 200, await upsertTeacherAttendance({
+    const result = await upsertTeacherAttendance({
       fecha: payload.fecha,
       turno: payload.turno,
       grupoTrabajo: payload.grupoTrabajo || payload.turno,
@@ -125,46 +131,60 @@ async function handleSaveTeacherAttendance(req, res, auth) {
       presente: Boolean(payload.presente),
       justificacion: Boolean(payload.presente) ? null : normalizeJustificacion(payload.justificacion),
       registradoPor: auth.user.email,
-    }));
+    });
+    sendJson(res, 200, result);
   } catch (error) {
-    sendError(res, 403, error.message);
+    console.error("[handleSaveTeacherAttendance]", error);
+    const isBusinessError = error.message.includes("expirado") || error.message.includes("cerrada");
+    sendError(res, isBusinessError ? 403 : 500, error.message, {
+      operation: "handleSaveTeacherAttendance",
+      code: error.code,
+    });
   }
 }
 
 async function handleCloseAttendance(req, res, auth) {
-  const payload = await readJsonBody(req);
-  const required = validateRequired(payload, ["fecha", "servicioId"]);
-  if (!required.valid) {
-    sendError(res, 400, required.error);
-    return;
-  }
-
-  const expired = await isServiceExpired(payload.fecha, Number(payload.servicioId));
-  if (!expired && !payload.force) {
-    sendError(res, 400, "El turno sigue activo. El cierre manual solo se permite una vez finalizado el horario del turno (o usa el parametro force).", {
-      code: "SHIFT_ACTIVE",
-      detail: "No se puede cerrar manualmente un turno que todavia esta en curso segun su horario definido."
-    });
-    return;
-  }
-
-  const role = auth.user.role;
-  let targetGrupo = payload.grupo;
-
-  if (role !== "admin" && role !== "supervisor") {
-    if (!targetGrupo) {
-      sendError(res, 403, "Solo administradores pueden hacer un cierre general.");
+  try {
+    const payload = await readJsonBody(req);
+    const required = validateRequired(payload, ["fecha", "servicioId"]);
+    if (!required.valid) {
+      sendError(res, 400, required.error);
       return;
     }
-    // Maestro solo puede cerrar su grupo o el grupo que pasa (asumiremos que frontend envia su grupo)
-    // Opcionalmente: targetGrupo = auth.user.aula si es maestro, pero auth.user.aula puede no estar, dejemos que use targetGrupo
-  }
 
-  sendJson(res, 200, await closeAttendance(payload.fecha, payload.servicioId, auth.user.nombre || auth.user.email, targetGrupo));
+    const expired = await isServiceExpired(payload.fecha, Number(payload.servicioId));
+    if (!expired && !payload.force) {
+      sendError(res, 400, "El turno sigue activo. El cierre manual solo se permite una vez finalizado el horario del turno (o usa el parametro force).", {
+        code: "SHIFT_ACTIVE",
+        detail: "No se puede cerrar manualmente un turno que todavia esta en curso segun su horario definido."
+      });
+      return;
+    }
+
+    const role = String(auth.user.role || "").trim().toLowerCase();
+    let targetGrupo = payload.grupo;
+
+    if (role !== "admin" && role !== "supervisor") {
+      if (!targetGrupo) {
+        sendError(res, 403, "Solo administradores pueden hacer un cierre general.");
+        return;
+      }
+    }
+
+    sendJson(res, 200, await closeAttendance(payload.fecha, payload.servicioId, auth.user.nombre || auth.user.email, targetGrupo));
+  } catch (error) {
+    console.error("[handleCloseAttendance]", error);
+    sendError(res, 500, "Error interno al cerrar la asistencia", {
+      operation: "handleCloseAttendance",
+      code: error.code,
+      detail: error.message
+    });
+  }
 }
 
 async function handleReopenAttendance(req, res, auth) {
-  if (auth.user.role !== "admin" && auth.user.role !== "supervisor") {
+  const role = String(auth.user.role || "").trim().toLowerCase();
+  if (role !== "admin" && role !== "supervisor") {
     sendError(res, 403, "Solo administradores pueden reabrir la asistencia.");
     return;
   }
@@ -204,7 +224,8 @@ async function handleCreateReopenRequest(req, res, auth) {
 }
 
 async function handleGetReopenRequests(req, res, auth) {
-  if (auth.user.role !== "admin" && auth.user.role !== "supervisor") {
+  const role = String(auth.user.role || "").trim().toLowerCase();
+  if (role !== "admin" && role !== "supervisor") {
     sendError(res, 403, "Solo administradores pueden ver las solicitudes de reapertura.");
     return;
   }
@@ -217,7 +238,8 @@ async function handleGetReopenRequests(req, res, auth) {
 }
 
 async function handleResolveReopenRequest(req, res, auth) {
-  if (auth.user.role !== "admin" && auth.user.role !== "supervisor") {
+  const role = String(auth.user.role || "").trim().toLowerCase();
+  if (role !== "admin" && role !== "supervisor") {
     sendError(res, 403, "Solo administradores pueden resolver solicitudes de reapertura.");
     return;
   }
