@@ -539,70 +539,57 @@ export default function EventoDetailPage() {
                   </div>
 
                   <div className="flex justify-end gap-3 pt-4">
-                    {!showSignaturePad ? (
-                      <>
-                        <Button type="button" variant="outline" onClick={() => { setIsInscribirModalOpen(false); setSelectedNinoId(null); }}>
-                          Cancelar
+                    <Button type="button" variant="outline" onClick={() => { setIsInscribirModalOpen(false); setSelectedNinoId(null); }}>
+                      Cancelar
+                    </Button>
+                    <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)}>
+                      Siguiente: Autorización
+                    </Button>
+                    <Button type="submit" disabled={inscribirMutation.isPending}>
+                      Registrar sin firma
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-sm font-medium">Texto de Autorización:</p>
+                  <div className="text-xs text-muted-foreground bg-muted p-4 rounded-lg border leading-relaxed max-h-[150px] overflow-y-auto">
+                    Yo autorizo la participación en el <strong>{evento.nombre}</strong> el día <strong>{evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : '___'}</strong> en el <strong>{evento.lugar || 'lugar designado'}</strong>. Entiendo y acepto las condiciones de participación.
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Firma del Responsable</Label>
+                    {signatureBase64 ? (
+                      <div className="border rounded bg-white p-2 relative group">
+                        <img src={signatureBase64} alt="Firma" className="max-h-[100px] mx-auto" />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => setSignatureBase64(null)}
+                        >
+                          <Trash2 className="h-3 w-3" />
                         </Button>
-                        <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)}>
-                          Siguiente: Autorización
-                        </Button>
-                        <Button type="submit" disabled={inscribirMutation.isPending}>
-                          Registrar sin firma
-                        </Button>
-                      </>
+                      </div>
                     ) : (
-                      <>
-                        <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)}>
-                          Atrás
-                        </Button>
-                        <Button type="submit" disabled={inscribirMutation.isPending}>
-                          {inscribirMutation.isPending ? "Inscribiendo..." : "Confirmar e Inscribir"}
-                        </Button>
-                      </>
+                      <SignaturePad onSave={(base64) => setSignatureBase64(base64)} />
                     )}
                   </div>
-                    </>
-                  ) : (
-                    <div className="space-y-4">
-                      <p className="text-sm font-medium">Texto de Autorización:</p>
-                      <div className="text-xs text-muted-foreground bg-muted p-4 rounded-lg border leading-relaxed max-h-[150px] overflow-y-auto">
-                        Yo autorizo la participación en el <strong>{evento.nombre}</strong> el día <strong>{evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : '___'}</strong> en el <strong>{evento.lugar || 'lugar designado'}</strong>. Entiendo y acepto las condiciones de participación.
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Firma del Responsable</Label>
-                        {signatureBase64 ? (
-                          <div className="border rounded bg-white p-2 relative group">
-                            <img src={signatureBase64} alt="Firma" className="max-h-[100px] mx-auto" />
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="icon"
-                              className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                              onClick={() => setSignatureBase64(null)}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <SignaturePad onSave={(base64) => setSignatureBase64(base64)} />
-                        )}
-                      </div>
-                      <div className="flex justify-between items-center pt-4">
-                        <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)}>
-                          Atrás
-                        </Button>
-                        <Button type="submit" disabled={inscribirMutation.isPending}>
-                          {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción"}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </form>
-              </DialogContent>
-            </Dialog>
-          </div>
-        </div>
+                  <div className="flex justify-between items-center pt-4">
+                    <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)}>
+                      Atrás
+                    </Button>
+                    <Button type="submit" disabled={inscribirMutation.isPending}>
+                      {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
 
         <Card>
           <CardContent className="p-0">
