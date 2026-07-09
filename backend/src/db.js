@@ -174,6 +174,10 @@ function mapInscripcion(row) {
     asistio: row.asistio,
     notas: row.notas,
     creadoEn: row.creado_en,
+    autorizacionFirmada: row.autorizacion_firmada,
+    firmaImagen: row.firma_imagen,
+    firmaFecha: row.firma_fecha,
+    autorizacionFisica: row.autorizacion_fisica,
   };
 }
 
@@ -2028,8 +2032,12 @@ async function listInscripciones(eventoId, filters = {}) {
 
 async function createInscripcion(payload) {
   const result = await query(
-    `INSERT INTO evento_inscripciones (evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, estado_pago, monto_pagado, asistio, notas)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    `INSERT INTO evento_inscripciones (
+      evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, 
+      estado_pago, monto_pagado, asistio, notas, 
+      autorizacion_firmada, firma_imagen, firma_fecha, autorizacion_fisica
+    )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING *`,
     [
       payload.eventoId,
@@ -2043,16 +2051,41 @@ async function createInscripcion(payload) {
       payload.montoPagado || 0,
       payload.asistio || false,
       payload.notas || "",
+      payload.autorizacionFirmada || false,
+      payload.firmaImagen || null,
+      payload.firmaFecha || null,
+      payload.autorizacionFisica || false,
     ]
   );
-  return mapInscripcion(result.rows[0]);
+
+  const newIns = mapInscripcion(result.rows[0]);
+
+  // Si hay un monto pagado inicial, lo registramos en la tabla de pagos
+  if (payload.montoPagado > 0) {
+    const tipoPago = payload.estadoPago === 'pagado' ? 'pago_completo' : 'abono';
+    await query(
+      `INSERT INTO evento_pagos (inscripcion_id, monto, tipo, nota, registrado_por)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        newIns.id,
+        payload.montoPagado,
+        tipoPago,
+        'Pago inicial en la inscripción',
+        payload.registradoPor || 'Sistema'
+      ]
+    );
+  }
+
+  return newIns;
 }
 
 async function updateInscripcion(id, payload) {
   const result = await query(
     `UPDATE evento_inscripciones
-     SET nombre_nino = $1, edad = $2, grupo = $3, responsable = $4, telefono_responsable = $5, estado_pago = $6, monto_pagado = $7, asistio = $8, notas = $9
-     WHERE id = $10
+     SET nombre_nino = $1, edad = $2, grupo = $3, responsable = $4, telefono_responsable = $5, 
+         estado_pago = $6, monto_pagado = $7, asistio = $8, notas = $9,
+         autorizacion_firmada = $10, firma_imagen = $11, firma_fecha = $12, autorizacion_fisica = $13
+     WHERE id = $14
      RETURNING *`,
     [
       payload.nombreNino,
@@ -2064,6 +2097,10 @@ async function updateInscripcion(id, payload) {
       payload.montoPagado,
       payload.asistio,
       payload.notas,
+      payload.autorizacionFirmada,
+      payload.firmaImagen,
+      payload.firmaFecha,
+      payload.autorizacionFisica,
       id,
     ]
   );
@@ -2078,6 +2115,25 @@ async function updateInscripcionPayment(id, payload) {
      RETURNING *`,
     [payload.estadoPago, payload.montoPagado, id]
   );
+
+  // Si el usuario edita directamente el pago, agregamos un registro en la bitácora
+  if (payload.montoPagado > 0) {
+    // Primero limpiamos historial previo si es que quieren sobrescribir totalmente,
+    // o simplemente agregamos un registro explicativo para consistencia de auditoría:
+    const tipoPago = payload.estadoPago === 'pagado' ? 'pago_completo' : 'abono';
+    await query(
+      `INSERT INTO evento_pagos (inscripcion_id, monto, tipo, nota, registrado_por)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        id,
+        payload.montoPagado,
+        tipoPago,
+        'Actualización manual de pago',
+        payload.registradoPor || 'Sistema'
+      ]
+    );
+  }
+
   return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
 }
 
@@ -2097,12 +2153,13 @@ async function deleteInscripcion(id) {
 async function getEventoSummary(eventoId) {
   const stats = await query(
     `SELECT
-       COUNT(*)::int AS total_inscritos,
+       COUNT(CASE WHEN estado_pago != 'cancelado' THEN 1 END)::int AS total_inscritos,
        SUM(CASE WHEN estado_pago = 'pagado' THEN 1 ELSE 0 END)::int AS pagados,
        SUM(CASE WHEN estado_pago = 'pendiente' THEN 1 ELSE 0 END)::int AS pendientes,
        SUM(CASE WHEN estado_pago = 'exonerado' THEN 1 ELSE 0 END)::int AS exonerados,
-       SUM(monto_pagado)::decimal AS total_recaudado,
-       SUM(CASE WHEN asistio = TRUE THEN 1 ELSE 0 END)::int AS total_asistentes
+       SUM(CASE WHEN estado_pago = 'abono' THEN 1 ELSE 0 END)::int AS abonos,
+       SUM(CASE WHEN estado_pago != 'cancelado' THEN monto_pagado ELSE 0 END)::decimal AS total_recaudado,
+       SUM(CASE WHEN estado_pago != 'cancelado' AND asistio = TRUE THEN 1 ELSE 0 END)::int AS total_asistentes
      FROM evento_inscripciones
      WHERE evento_id = $1`,
     [eventoId]
@@ -2116,10 +2173,125 @@ async function getEventoSummary(eventoId) {
     pagados: row.pagados || 0,
     pendientes: row.pendientes || 0,
     exonerados: row.exonerados || 0,
+    abonos: row.abonos || 0,
     totalRecaudado: Number(row.total_recaudado || 0),
     totalAsistentes: row.total_asistentes || 0,
-    cuposDisponibles: evento?.cuposLimite ? Math.max(0, evento.cuposLimite - row.total_inscritos) : null,
+    cuposDisponibles: evento?.cuposLimite ? Math.max(0, evento.cuposLimite - (row.total_inscritos || 0)) : null,
   };
+}
+
+async function listInscripcionPagos(inscripcionId) {
+  const result = await query(
+    `SELECT * FROM evento_pagos WHERE inscripcion_id = $1 ORDER BY creado_en DESC`,
+    [inscripcionId]
+  );
+  return result.rows.map(row => ({
+    id: row.id,
+    inscripcionId: row.inscripcion_id,
+    monto: Number(row.monto),
+    tipo: row.tipo,
+    nota: row.nota,
+    registradoPor: row.registrado_por,
+    creadoEn: row.creado_en,
+  }));
+}
+
+async function recalculateAndUpdatePaymentStatus(inscripcionId) {
+  const pagos = await query(
+    `SELECT * FROM evento_pagos WHERE inscripcion_id = $1`,
+    [inscripcionId]
+  );
+  
+  let totalPaid = 0;
+  for (const pago of pagos.rows) {
+    const amt = Number(pago.monto);
+    if (pago.tipo === 'devolucion') {
+      totalPaid -= amt;
+    } else {
+      totalPaid += amt;
+    }
+  }
+
+  const insResult = await query(
+    `SELECT i.*, e.inversion 
+     FROM evento_inscripciones i 
+     JOIN eventos e ON i.evento_id = e.id 
+     WHERE i.id = $1`,
+    [inscripcionId]
+  );
+  
+  if (insResult.rows.length === 0) return null;
+  const ins = insResult.rows[0];
+  const inversion = Number(ins.inversion || 0);
+
+  let newStatus = ins.estado_pago;
+  if (ins.estado_pago !== 'cancelado') {
+    if (totalPaid <= 0) {
+      newStatus = ins.estado_pago === 'exonerado' ? 'exonerado' : 'pendiente';
+    } else if (totalPaid > 0 && totalPaid < inversion) {
+      newStatus = 'abono';
+    } else if (totalPaid >= inversion) {
+      newStatus = 'pagado';
+    }
+  }
+
+  const updated = await query(
+    `UPDATE evento_inscripciones 
+     SET monto_pagado = $1, estado_pago = $2 
+     WHERE id = $3 
+     RETURNING *`,
+    [totalPaid, newStatus, inscripcionId]
+  );
+
+  return mapInscripcion(updated.rows[0]);
+}
+
+async function createInscripcionPago(inscripcionId, payload) {
+  const result = await query(
+    `INSERT INTO evento_pagos (inscripcion_id, monto, tipo, nota, registrado_por)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING *`,
+    [
+      inscripcionId,
+      payload.monto,
+      payload.tipo,
+      payload.nota || null,
+      payload.registradoPor || null,
+    ]
+  );
+  
+  const updatedIns = await recalculateAndUpdatePaymentStatus(inscripcionId);
+  return { pago: result.rows[0], inscripcion: updatedIns };
+}
+
+async function cancelInscripcion(inscripcionId, refundAmount, nota, registradoPor) {
+  await query(
+    `UPDATE evento_inscripciones 
+     SET estado_pago = 'cancelado' 
+     WHERE id = $1`,
+    [inscripcionId]
+  );
+
+  if (refundAmount > 0) {
+    await query(
+      `INSERT INTO evento_pagos (inscripcion_id, monto, tipo, nota, registrado_por)
+       VALUES ($1, $2, 'devolucion', $3, $4)`,
+      [inscripcionId, refundAmount, nota || 'Devolución por cancelación', registradoPor]
+    );
+  }
+
+  return await recalculateAndUpdatePaymentStatus(inscripcionId);
+}
+
+async function updateAutorizacionFisica(inscripcionId, autorizacionFisica) {
+  const result = await query(
+    `UPDATE evento_inscripciones 
+     SET autorizacion_fisica = $1 
+     WHERE id = $2 
+     RETURNING *`,
+    [autorizacionFisica, inscripcionId]
+  );
+  return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
 }
 
 module.exports = {
@@ -2178,6 +2350,10 @@ module.exports = {
   updateInscripcionAsistencia,
   deleteInscripcion,
   getEventoSummary,
+  listInscripcionPagos,
+  createInscripcionPago,
+  cancelInscripcion,
+  updateAutorizacionFisica,
   isServiceExpired,
   query,
 };

@@ -394,3 +394,23 @@ UPDATE role_permissions
 SET permissions = permissions || '["eventos.manage"]'::jsonb
 WHERE role IN ('admin', 'supervisor')
 AND NOT (permissions @> '["eventos.manage"]'::jsonb);
+
+-- ── MEJORAS DE EVENTOS ──
+ALTER TABLE evento_inscripciones DROP CONSTRAINT IF EXISTS evento_inscripciones_estado_pago_check;
+ALTER TABLE evento_inscripciones ADD CONSTRAINT evento_inscripciones_estado_pago_check CHECK (estado_pago IN ('pendiente', 'pagado', 'exonerado', 'abono', 'cancelado'));
+
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS autorizacion_firmada BOOLEAN DEFAULT FALSE;
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS firma_imagen TEXT;
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS firma_fecha TIMESTAMP;
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS autorizacion_fisica BOOLEAN DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS evento_pagos (
+  id SERIAL PRIMARY KEY,
+  inscripcion_id INTEGER NOT NULL REFERENCES evento_inscripciones(id) ON DELETE CASCADE,
+  monto DECIMAL(10,2) NOT NULL,
+  tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('abono', 'pago_completo', 'devolucion')),
+  nota TEXT,
+  registrado_por VARCHAR(150),
+  creado_en TIMESTAMP DEFAULT NOW()
+);
+

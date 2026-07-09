@@ -11,6 +11,10 @@ const {
   updateInscripcionAsistencia,
   deleteInscripcion,
   getEventoSummary,
+  listInscripcionPagos,
+  createInscripcionPago,
+  cancelInscripcion,
+  updateAutorizacionFisica,
 } = require("../db");
 const { readJsonBody, sendJson, sendError, parseId: originalParseId } = require("../http");
 const { validateRequired } = require("../middleware/validator");
@@ -180,6 +184,47 @@ async function handleGetEventoSummary(req, res) {
   sendJson(res, 200, await getEventoSummary(id));
 }
 
+async function handleListInscripcionPagos(req, res) {
+  const id = parseId(req.url);
+  sendJson(res, 200, await listInscripcionPagos(id));
+}
+
+async function handleCreateInscripcionPago(req, res) {
+  const id = parseId(req.url);
+  const payload = await readJsonBody(req);
+  const required = validateRequired(payload, ["monto", "tipo"]);
+  if (!required.valid) {
+    sendError(res, 400, required.error);
+    return;
+  }
+  const result = await createInscripcionPago(id, payload);
+  sendJson(res, 201, result);
+}
+
+async function handleCancelInscripcion(req, res) {
+  const id = parseId(req.url);
+  const payload = await readJsonBody(req);
+  // payload can contain: refundAmount, nota, registradoPor
+  const refundAmount = Number(payload.refundAmount || 0);
+  const updated = await cancelInscripcion(id, refundAmount, payload.nota, payload.registradoPor);
+  if (!updated) {
+    sendError(res, 404, "Inscripción no encontrada");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+async function handleUpdateAutorizacionFisica(req, res) {
+  const id = parseId(req.url);
+  const { autorizacionFisica } = await readJsonBody(req);
+  const updated = await updateAutorizacionFisica(id, autorizacionFisica);
+  if (!updated) {
+    sendError(res, 404, "Inscripción no encontrada");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
 module.exports = {
   handleListEventos,
   handleGetEvento,
@@ -193,4 +238,8 @@ module.exports = {
   handleUpdateInscripcionAsistencia,
   handleDeleteInscripcion,
   handleGetEventoSummary,
+  handleListInscripcionPagos,
+  handleCreateInscripcionPago,
+  handleCancelInscripcion,
+  handleUpdateAutorizacionFisica,
 };

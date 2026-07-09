@@ -41,6 +41,10 @@ const {
   handleUpdateInscripcionAsistencia,
   handleDeleteInscripcion,
   handleGetEventoSummary,
+  handleListInscripcionPagos,
+  handleCreateInscripcionPago,
+  handleCancelInscripcion,
+  handleUpdateAutorizacionFisica,
 } = require("./routes/eventos");
 
 // WebSocket
@@ -593,6 +597,30 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "eventos.manage");
       if (!auth) return;
       await handleCreateInscripcion(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/pagos") && req.method === "GET") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleListInscripcionPagos(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/pagos") && req.method === "POST") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleCreateInscripcionPago(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/cancelar") && req.method === "POST") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleCancelInscripcion(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/autorizacion-fisica") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleUpdateAutorizacionFisica(req, res);
       return;
     }
     if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/payment") && req.method === "PUT") {
