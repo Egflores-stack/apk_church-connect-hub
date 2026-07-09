@@ -45,6 +45,7 @@ const {
   handleCreateInscripcionPago,
   handleCancelInscripcion,
   handleUpdateAutorizacionFisica,
+  handleUpdateInscripcionDigital,
 } = require("./routes/eventos");
 
 // WebSocket
@@ -161,6 +162,11 @@ const server = http.createServer(async (req, res) => {
           "GET /api/reportes/asistencia",
           "GET /api/reportes/avanzados",
           "GET|POST|PUT|DELETE /api/eventos",
+          "GET|POST|PUT|DELETE /api/inscripciones",
+          "GET|POST /api/inscripciones/:id/pagos",
+          "POST /api/inscripciones/:id/cancelar",
+          "PUT /api/inscripciones/:id/autorizacion-digital",
+          "PUT /api/inscripciones/:id/autorizacion-fisica",
         ],
       });
       return;
@@ -621,6 +627,12 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "eventos.manage");
       if (!auth) return;
       await handleUpdateAutorizacionFisica(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/autorizacion-digital") && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleUpdateInscripcionDigital(req, res);
       return;
     }
     if (pathname.startsWith("/api/inscripciones/") && pathname.endsWith("/payment") && req.method === "PUT") {
