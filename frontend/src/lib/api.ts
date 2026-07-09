@@ -138,7 +138,7 @@ function buildPathWithParams(path: string, params: URLSearchParams) {
 }
 
 async function apiFetchPaginatedArray<T>(path: string, params: URLSearchParams = new URLSearchParams()) {
-  const pageSize = 100;
+  const pageSize = 500;
   const firstParams = new URLSearchParams(params);
   firstParams.set("page", "1");
   firstParams.set("limit", String(pageSize));
@@ -462,10 +462,10 @@ export async function saveAsistenciaMaestro(payload: {
   });
 }
 
-export async function closeAttendance(fecha: string, servicioId: number, grupo?: string) {
+export async function closeAttendance(fecha: string, servicioId: number, grupo?: string, force: boolean = false) {
   return apiFetch<{ success: boolean }>("/api/asistencias/close", {
     method: "POST",
-    body: JSON.stringify({ fecha, servicioId, grupo }),
+    body: JSON.stringify({ fecha, servicioId, grupo, force }),
   });
 }
 

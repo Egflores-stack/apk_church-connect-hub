@@ -19,7 +19,7 @@ const emptyForm: Omit<StaffMember, "id"> = {
   telefono: "",
   email: "",
   fechaCumpleanos: "",
-  genero: "M",
+  genero: "Varon",
   cargo: "Asistente",
   grupo: "grupo-a",
   estado: "activo",
@@ -79,7 +79,7 @@ export default function StaffPage() {
       telefono: member.telefono || "",
       email: member.email || "",
       fechaCumpleanos: initialFecha,
-      genero: member.genero || "M",
+      genero: member.genero === "M" ? "Varon" : (member.genero === "F" ? "Mujer" : (member.genero || "Varon")),
       cargo: member.cargo,
       grupo: member.grupo || "grupo-a",
       estado: member.estado,
@@ -251,7 +251,7 @@ export default function StaffPage() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Género</Label>
-                  <p className="text-sm">{viewingStaff.genero === "F" ? "Femenino" : "Masculino"}</p>
+                  <p className="text-sm">{(viewingStaff.genero === "F" || viewingStaff.genero === "Mujer") ? "Femenino" : "Masculino"}</p>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Cumpleaños</Label>
@@ -286,11 +286,11 @@ export default function StaffPage() {
             </div>
             <div>
               <Label htmlFor="genero">Genero</Label>
-              <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
+              <Select value={form.genero || "Varon"} onValueChange={(value) => setForm({ ...form, genero: value })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="M">Masculino</SelectItem>
-                  <SelectItem value="F">Femenino</SelectItem>
+                  <SelectItem value="Varon">Masculino</SelectItem>
+                  <SelectItem value="Mujer">Femenino</SelectItem>
                 </SelectContent>
               </Select>
             </div>

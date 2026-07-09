@@ -184,14 +184,11 @@ CREATE TABLE IF NOT EXISTS servicios (
   hora TIME NOT NULL,
   tipo VARCHAR(20) NOT NULL DEFAULT 'regular' CHECK (tipo IN ('regular', 'especial')),
   fecha_especial DATE,
-  estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (tipo IN ('regular', 'especial')), -- Fix check constraint to allow regular/especial
+  duracion_minutos INTEGER NOT NULL DEFAULT 90,
+  estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
-
--- Fix check constraint on servicios
-ALTER TABLE servicios DROP CONSTRAINT IF EXISTS servicios_estado_check;
-ALTER TABLE servicios ADD CONSTRAINT servicios_estado_check CHECK (estado IN ('activo', 'inactivo'));
 
 INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, estado)
 VALUES
@@ -333,6 +330,9 @@ ALTER TABLE ninos ALTER COLUMN fecha_nacimiento DROP NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_ninos_estado_grupo ON ninos(estado, grupo);
 CREATE INDEX IF NOT EXISTS idx_maestros_estado_grupo ON maestros(estado, grupo);
 CREATE INDEX IF NOT EXISTS idx_maestros_grupo_trabajo ON maestros(grupo_trabajo);
+
+CREATE INDEX IF NOT EXISTS idx_asistencias_fecha_servicio ON asistencias(fecha, servicio_id);
+CREATE INDEX IF NOT EXISTS idx_asistencias_maestros_fecha_servicio ON asistencias_maestros(fecha, servicio_id);
 
 CREATE TABLE IF NOT EXISTS attendance_reopen_requests (
   id SERIAL PRIMARY KEY,

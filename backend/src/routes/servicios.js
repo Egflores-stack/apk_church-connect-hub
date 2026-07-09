@@ -16,6 +16,7 @@ function normalizePayload(payload) {
     hora: String(payload.hora || "").trim(),
     tipo: String(payload.tipo || "regular").trim().toLowerCase(),
     fechaEspecial: payload.fechaEspecial || payload.fecha_especial || null,
+    duracionMinutos: Number(payload.duracionMinutos || payload.duracion_minutos) || 90,
     estado: String(payload.estado || "activo").trim().toLowerCase(),
   };
 }

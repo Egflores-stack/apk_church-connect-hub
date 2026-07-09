@@ -135,6 +135,7 @@ function mapServicio(row) {
     hora: typeof row.hora === "string" ? row.hora.slice(0, 5) : row.hora,
     tipo: row.tipo,
     fechaEspecial: row.fecha_especial,
+    duracionMinutos: row.duracion_minutos,
     estado: row.estado,
     creadoEn: row.creado_en,
     actualizadoEn: row.actualizado_en,
@@ -559,7 +560,7 @@ async function listServicios(filters = {}) {
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const result = await query(
-    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en
+    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en
      FROM servicios
      ${whereClause}
      ORDER BY
@@ -583,7 +584,7 @@ async function listServicios(filters = {}) {
 
 async function getServicioById(id) {
   const result = await query(
-    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en
+    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en
      FROM servicios
      WHERE id = $1`,
     [id],
@@ -594,15 +595,16 @@ async function getServicioById(id) {
 
 async function createServicio(payload) {
   const result = await query(
-    `INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, estado)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en`,
+    `INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, duracion_minutos, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en`,
     [
       payload.nombre,
       payload.diaSemana,
       payload.hora,
       payload.tipo,
       payload.tipo === "especial" ? payload.fechaEspecial : null,
+      payload.duracionMinutos || 90,
       payload.estado || "activo",
     ],
   );
@@ -618,16 +620,18 @@ async function updateServicio(id, payload) {
          hora = $3,
          tipo = $4,
          fecha_especial = $5,
-         estado = $6,
+         duracion_minutos = $6,
+         estado = $7,
          actualizado_en = NOW()
-     WHERE id = $7
-     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, estado, creado_en, actualizado_en`,
+     WHERE id = $8
+     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en`,
     [
       payload.nombre,
       payload.diaSemana,
       payload.hora,
       payload.tipo,
       payload.tipo === "especial" ? payload.fechaEspecial : null,
+      payload.duracionMinutos || 90,
       payload.estado || "activo",
       id,
     ],
@@ -955,6 +959,42 @@ async function deleteStaff(id) {
   return result.rowCount > 0;
 }
 
+async function isServiceExpired(fecha, servicioId) {
+  const s = await getServicioById(servicioId);
+  if (!s) return false;
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const todayLocal = `${year}-${month}-${day}`;
+
+  if (fecha < todayLocal) return true;
+  if (fecha > todayLocal) return false;
+
+  const [h, m] = s.hora.split(":").map(Number);
+  const start = new Date();
+  start.setHours(h, m, 0, 0);
+  const end = new Date(start.getTime() + (s.duracionMinutos || 90) * 60000);
+  return now > end;
+}
+
+async function checkAndApplyAutoClosure(fecha, servicioId) {
+  if (await isServiceExpired(fecha, servicioId)) {
+    const res = await query(
+      `SELECT 1 FROM asistencias WHERE fecha = $1 AND servicio_id = $2 AND cerrada = FALSE
+       UNION
+       SELECT 1 FROM asistencias_maestros WHERE fecha = $1 AND servicio_id = $2 AND cerrada = FALSE
+       LIMIT 1`,
+      [fecha, servicioId],
+    );
+    if (res.rows.length > 0) {
+      await closeAttendance(fecha, servicioId, "Sistema (Automático)");
+      return true;
+    }
+  }
+  return false;
+}
+
 async function listAttendances(filters = {}) {
   const conditions = [];
   const params = [];
@@ -1078,9 +1118,15 @@ async function listTeacherAttendances(filters = {}) {
 }
 
 async function upsertAttendance(payload) {
+  if (await isServiceExpired(payload.fecha, payload.servicioId)) {
+    // Intentar cerrar formalmente los registros existentes si no se ha hecho
+    await checkAndApplyAutoClosure(payload.fecha, payload.servicioId);
+    throw new Error("El tiempo para registrar asistencia en este servicio ha expirado (Cierre Automático).");
+  }
+
   const check = await query(
     "SELECT cerrada FROM asistencias WHERE fecha = $1 AND servicio_id = $2 AND nino_id = $3 LIMIT 1",
-    [payload.fecha, payload.servicioId, payload.ninoId]
+    [payload.fecha, payload.servicioId, payload.ninoId],
   );
   if (check.rows[0]?.cerrada) {
     throw new Error("La asistencia para esta fecha y servicio esta cerrada.");
@@ -1153,9 +1199,14 @@ async function upsertAttendance(payload) {
 }
 
 async function upsertTeacherAttendance(payload) {
+  if (await isServiceExpired(payload.fecha, payload.servicioId)) {
+    await checkAndApplyAutoClosure(payload.fecha, payload.servicioId);
+    throw new Error("El tiempo para registrar asistencia en este servicio ha expirado (Cierre Automático).");
+  }
+
   const check = await query(
     "SELECT cerrada FROM asistencias_maestros WHERE fecha = $1 AND servicio_id = $2 AND maestro_id = $3 LIMIT 1",
-    [payload.fecha, payload.servicioId, payload.maestroId]
+    [payload.fecha, payload.servicioId, payload.maestroId],
   );
   if (check.rows[0]?.cerrada) {
     throw new Error("La asistencia para esta fecha y servicio esta cerrada.");
@@ -1218,6 +1269,10 @@ async function upsertTeacherAttendance(payload) {
 }
 
 async function getDashboardSummary(filters = {}) {
+  if (filters.fecha && filters.servicioId) {
+    await checkAndApplyAutoClosure(filters.fecha, Number(filters.servicioId));
+  }
+
   const todayRes = await query("SELECT CURRENT_DATE::text as today");
   const todayStr = todayRes.rows[0].today;
 
@@ -1371,8 +1426,8 @@ async function getDashboardSummary(filters = {}) {
   const ninosPorAula = await query(
     `SELECT
        grupo,
-       SUM(CASE WHEN genero = 'Varon' THEN 1 ELSE 0 END)::int AS ninos,
-       SUM(CASE WHEN genero = 'Mujer' THEN 1 ELSE 0 END)::int AS ninas,
+       SUM(CASE WHEN genero = 'Varon' OR genero = 'M' THEN 1 ELSE 0 END)::int AS ninos,
+       SUM(CASE WHEN genero = 'Mujer' OR genero = 'F' THEN 1 ELSE 0 END)::int AS ninas,
        COUNT(*)::int AS total
      FROM ninos
      WHERE estado = 'activo'
@@ -1397,9 +1452,9 @@ async function getDashboardSummary(filters = {}) {
     const childStats = await query(
       `SELECT
          n.grupo,
-         SUM(CASE WHEN n.genero = 'Varon' THEN 1 ELSE 0 END)::int AS ninos_presentes,
-         SUM(CASE WHEN n.genero = 'Mujer' THEN 1 ELSE 0 END)::int AS ninas_presentes,
-         SUM(CASE WHEN (n.genero IS NULL OR n.genero NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar_presentes,
+         SUM(CASE WHEN n.genero = 'Varon' OR n.genero = 'M' THEN 1 ELSE 0 END)::int AS ninos_presentes,
+         SUM(CASE WHEN n.genero = 'Mujer' OR n.genero = 'F' THEN 1 ELSE 0 END)::int AS ninas_presentes,
+         SUM(CASE WHEN (n.genero IS NULL OR n.genero NOT IN ('Varon', 'Mujer', 'M', 'F')) THEN 1 ELSE 0 END)::int AS sin_especificar_presentes,
          COUNT(*)::int AS total_registrados,
          COUNT(*)::int AS total_presentes
        FROM asistencias a
@@ -1413,9 +1468,9 @@ async function getDashboardSummary(filters = {}) {
     // Stats for teachers
     const teacherStats = await query(
       `SELECT
-         SUM(CASE WHEN m.genero = 'Varon' THEN 1 ELSE 0 END)::int AS varones,
-         SUM(CASE WHEN m.genero = 'Mujer' THEN 1 ELSE 0 END)::int AS mujeres,
-         SUM(CASE WHEN (m.genero IS NULL OR m.genero NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar,
+         SUM(CASE WHEN m.genero = 'Varon' OR m.genero = 'M' THEN 1 ELSE 0 END)::int AS varones,
+         SUM(CASE WHEN m.genero = 'Mujer' OR m.genero = 'F' THEN 1 ELSE 0 END)::int AS mujeres,
+         SUM(CASE WHEN (m.genero IS NULL OR m.genero NOT IN ('Varon', 'Mujer', 'M', 'F')) THEN 1 ELSE 0 END)::int AS sin_especificar,
          COUNT(*)::int AS total
        FROM asistencias_maestros am
        INNER JOIN maestros m ON m.id = am.maestro_id
@@ -1426,9 +1481,9 @@ async function getDashboardSummary(filters = {}) {
     // Stats for staff
     const staffStats = await query(
       `SELECT
-         SUM(CASE WHEN s.genero = 'Varon' THEN 1 ELSE 0 END)::int AS varones,
-         SUM(CASE WHEN s.genero = 'Mujer' THEN 1 ELSE 0 END)::int AS mujeres,
-         SUM(CASE WHEN (s.genero IS NULL OR s.genero NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar,
+         SUM(CASE WHEN s.genero = 'Varon' OR s.genero = 'M' THEN 1 ELSE 0 END)::int AS varones,
+         SUM(CASE WHEN s.genero = 'Mujer' OR s.genero = 'F' THEN 1 ELSE 0 END)::int AS mujeres,
+         SUM(CASE WHEN (s.genero IS NULL OR s.genero NOT IN ('Varon', 'Mujer', 'M', 'F')) THEN 1 ELSE 0 END)::int AS sin_especificar,
          COUNT(*)::int AS total
        FROM asistencias_staff ast
        INNER JOIN staff s ON s.id = ast.staff_id
@@ -1455,9 +1510,9 @@ async function getDashboardSummary(filters = {}) {
            )
        )
        SELECT
-         SUM(CASE WHEN COALESCE(m.genero, s.genero) = 'Varon' THEN 1 ELSE 0 END)::int AS varones,
-         SUM(CASE WHEN COALESCE(m.genero, s.genero) = 'Mujer' THEN 1 ELSE 0 END)::int AS mujeres,
-         SUM(CASE WHEN (COALESCE(m.genero, s.genero) IS NULL OR COALESCE(m.genero, s.genero) NOT IN ('Varon', 'Mujer')) THEN 1 ELSE 0 END)::int AS sin_especificar,
+         SUM(CASE WHEN COALESCE(m.genero, s.genero) IN ('Varon', 'M') THEN 1 ELSE 0 END)::int AS varones,
+         SUM(CASE WHEN COALESCE(m.genero, s.genero) IN ('Mujer', 'F') THEN 1 ELSE 0 END)::int AS mujeres,
+         SUM(CASE WHEN (COALESCE(m.genero, s.genero) IS NULL OR COALESCE(m.genero, s.genero) NOT IN ('Varon', 'Mujer', 'M', 'F')) THEN 1 ELSE 0 END)::int AS sin_especificar,
          COUNT(*)::int AS total
        FROM present_supervisors ps
        LEFT JOIN maestros m ON m.id = ps.maestro_id
@@ -1661,20 +1716,49 @@ async function reopenAttendance(fecha, servicioId, grupo = null) {
 }
 
 async function getAulasStatus(fecha, servicioId) {
+  await checkAndApplyAutoClosure(fecha, Number(servicioId));
+
+  const { getCatalogSettings } = require("./catalogs");
+  const catalogs = await getCatalogSettings();
+  const aulas = catalogs.aulas;
+
   const result = await query(
     `SELECT n.grupo, MAX(a.cerrada::int) as cerrada, MAX(a.cerrada_por) as cerrada_por, MAX(a.cerrada_en::text) as cerrada_en
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      WHERE a.fecha = $1 AND a.servicio_id = $2
      GROUP BY n.grupo`,
-    [fecha, servicioId]
+    [fecha, servicioId],
   );
-  return result.rows.map(row => ({
-    grupo: row.grupo,
-    cerrada: row.cerrada === 1,
-    cerradaPor: row.cerrada_por,
-    cerradaEn: row.cerrada_en,
-  }));
+
+  const statusMap = new Map(result.rows.map((row) => [row.grupo, row]));
+  const isExpired = await isServiceExpired(fecha, Number(servicioId));
+
+  return aulas.map((aula) => {
+    const status = statusMap.get(aula);
+    if (status?.cerrada === 1) {
+      return {
+        grupo: aula,
+        cerrada: true,
+        cerradaPor: status.cerrada_por,
+        cerradaEn: status.cerrada_en,
+      };
+    }
+    if (isExpired) {
+      return {
+        grupo: aula,
+        cerrada: true,
+        cerradaPor: "Sistema (Automático)",
+        cerradaEn: new Date().toISOString(),
+      };
+    }
+    return {
+      grupo: aula,
+      cerrada: false,
+      cerradaPor: null,
+      cerradaEn: null,
+    };
+  });
 }
 
 async function createReopenRequest(fecha, servicioId, grupo, solicitadoPor) {
@@ -1729,14 +1813,14 @@ async function getAdvancedReports(month) {
          SUM(CASE WHEN presente = TRUE THEN 1 ELSE 0 END)::int AS total_presentes,
          ROUND((SUM(CASE WHEN presente = TRUE THEN 1.0 ELSE 0 END) / NULLIF(COUNT(*), 0)) * 100, 2) AS porcentaje_general,
          (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo') AS total_ninos_activos,
-         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND genero = 'Varon') AS total_ninos_m,
-         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND genero = 'Mujer') AS total_ninos_f,
+         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND (genero = 'Varon' OR genero = 'M')) AS total_ninos_m,
+         (SELECT COUNT(*)::int FROM ninos WHERE estado = 'activo' AND (genero = 'Mujer' OR genero = 'F')) AS total_ninos_f,
          (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo') AS total_maestros_activos,
-         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND genero = 'Varon') AS total_maestros_m,
-         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND genero = 'Mujer') AS total_maestros_f,
+         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND (genero = 'Varon' OR genero = 'M')) AS total_maestros_m,
+         (SELECT COUNT(*)::int FROM maestros WHERE estado = 'activo' AND (genero = 'Mujer' OR genero = 'F')) AS total_maestros_f,
          (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo') AS total_staff_activo,
-         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND genero = 'Varon') AS total_staff_m,
-         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND genero = 'Mujer') AS total_staff_f,
+         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND (genero = 'Varon' OR genero = 'M')) AS total_staff_m,
+         (SELECT COUNT(*)::int FROM staff WHERE estado = 'activo' AND (genero = 'Mujer' OR genero = 'F')) AS total_staff_f,
          (
            SELECT COUNT(*)::int
            FROM asistencias_maestros
@@ -2094,6 +2178,7 @@ module.exports = {
   updateInscripcionAsistencia,
   deleteInscripcion,
   getEventoSummary,
+  isServiceExpired,
   query,
 };
 
