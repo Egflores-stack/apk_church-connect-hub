@@ -15,6 +15,7 @@ const {
   createInscripcionPago,
   cancelInscripcion,
   updateAutorizacionFisica,
+  updateInscripcionDigital,
 } = require("../db");
 const { readJsonBody, sendJson, sendError, parseId: originalParseId } = require("../http");
 const { validateRequired } = require("../middleware/validator");
@@ -102,6 +103,7 @@ async function handleListInscripciones(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const filters = {
     search: url.searchParams.get("search") || undefined,
+    estadoPago: url.searchParams.get("estadoPago") || undefined,
   };
   sendJson(res, 200, await listInscripciones(eventoId, filters));
 }
@@ -225,6 +227,18 @@ async function handleUpdateAutorizacionFisica(req, res) {
   sendJson(res, 200, updated);
 }
 
+async function handleUpdateInscripcionDigital(req, res) {
+  const id = parseId(req.url);
+  const payload = await readJsonBody(req);
+  // payload: { autorizacionFirmada, firmaImagen, firmaFecha }
+  const updated = await updateInscripcionDigital(id, payload);
+  if (!updated) {
+    sendError(res, 404, "Inscripción no encontrada");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
 module.exports = {
   handleListEventos,
   handleGetEvento,
@@ -242,4 +256,5 @@ module.exports = {
   handleCreateInscripcionPago,
   handleCancelInscripcion,
   handleUpdateAutorizacionFisica,
+  handleUpdateInscripcionDigital,
 };

@@ -2022,6 +2022,11 @@ async function listInscripciones(eventoId, filters = {}) {
     params.push(`%${filters.search}%`);
   }
 
+  if (filters.estadoPago) {
+    conditions.push(`estado_pago = $${index++}`);
+    params.push(filters.estadoPago);
+  }
+
   const whereClause = `WHERE ${conditions.join(" AND ")}`;
   const result = await query(
     `SELECT * FROM evento_inscripciones ${whereClause} ORDER BY nombre_nino ASC`,
@@ -2176,6 +2181,7 @@ async function getEventoSummary(eventoId) {
     abonos: row.abonos || 0,
     totalRecaudado: Number(row.total_recaudado || 0),
     totalAsistentes: row.total_asistentes || 0,
+    cuposLimite: evento?.cuposLimite || null,
     cuposDisponibles: evento?.cuposLimite ? Math.max(0, evento.cuposLimite - (row.total_inscritos || 0)) : null,
   };
 }
@@ -2294,6 +2300,22 @@ async function updateAutorizacionFisica(inscripcionId, autorizacionFisica) {
   return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
 }
 
+async function updateInscripcionDigital(id, payload) {
+  const result = await query(
+    `UPDATE evento_inscripciones
+     SET autorizacion_firmada = $1, firma_imagen = $2, firma_fecha = $3
+     WHERE id = $4
+     RETURNING *`,
+    [
+      payload.autorizacionFirmada,
+      payload.firmaImagen,
+      payload.firmaFecha,
+      id
+    ]
+  );
+  return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
+}
+
 module.exports = {
   pool,
   initializeDatabase,
@@ -2354,6 +2376,7 @@ module.exports = {
   createInscripcionPago,
   cancelInscripcion,
   updateAutorizacionFisica,
+  updateInscripcionDigital,
   isServiceExpired,
   query,
 };

@@ -336,11 +336,15 @@ export interface EventoInscripcion {
   grupo?: string;
   responsable?: string;
   telefonoResponsable?: string;
-  estadoPago: "pendiente" | "pagado" | "exonerado";
+  estadoPago: "pendiente" | "pagado" | "exonerado" | "abono" | "cancelado";
   montoPagado: number;
   asistio: boolean;
   notas?: string;
   creadoEn?: string;
+  autorizacionFirmada?: boolean;
+  firmaImagen?: string | null;
+  firmaFecha?: string | null;
+  autorizacionFisica?: boolean;
 }
 
 export interface EventoSummary {
@@ -348,7 +352,19 @@ export interface EventoSummary {
   pagados: number;
   pendientes: number;
   exonerados: number;
+  abonos: number;
   totalRecaudado: number;
   totalAsistentes: number;
+  cuposLimite: number | null;
   cuposDisponibles: number | null;
+}
+
+export interface EventoPago {
+  id: number;
+  inscripcionId: number;
+  monto: number;
+  tipo: "abono" | "pago_completo" | "devolucion";
+  nota?: string;
+  registradoPor?: string;
+  creadoEn: string;
 }

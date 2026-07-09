@@ -4,6 +4,7 @@ import type {
   AsistenciaRegistro,
   Evento,
   EventoInscripcion,
+  EventoPago,
   EventoSummary,
   AsistenciaMaestroRegistro,
   AttendanceReportRow,
@@ -636,10 +637,13 @@ export async function getEventoSummary(id: number) {
   return apiFetch<EventoSummary>(`/api/eventos/${id}/summary`);
 }
 
-export async function getEventoInscripciones(eventoId: number, filters?: { search?: string }) {
+export async function getEventoInscripciones(eventoId: number, filters?: { search?: string; estadoPago?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {
     params.set("search", filters.search);
+  }
+  if (filters?.estadoPago && filters.estadoPago !== "todos") {
+    params.set("estadoPago", filters.estadoPago);
   }
   const query = params.toString();
   return asArray<EventoInscripcion>(await apiFetch<unknown>(`/api/eventos/${eventoId}/inscripciones${query ? `?${query}` : ""}`));
@@ -676,6 +680,38 @@ export async function updateInscripcionAsistencia(id: number, asistio: boolean) 
 export async function deleteEventoInscripcion(id: number) {
   return apiFetch<{ message: string }>(`/api/inscripciones/${id}`, {
     method: "DELETE",
+  });
+}
+
+export async function getInscripcionPagos(inscripcionId: number) {
+  return asArray<EventoPago>(await apiFetch<unknown>(`/api/inscripciones/${inscripcionId}/pagos`));
+}
+
+export async function createInscripcionPago(inscripcionId: number, payload: { monto: number; tipo: string; nota?: string; registradoPor?: string }) {
+  return apiFetch<{ pago: EventoPago; inscripcion: EventoInscripcion }>(`/api/inscripciones/${inscripcionId}/pagos`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function cancelInscripcion(id: number, payload: { refundAmount: number; nota?: string; registradoPor?: string }) {
+  return apiFetch<EventoInscripcion>(`/api/inscripciones/${id}/cancelar`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAutorizacionFisica(id: number, autorizacionFisica: boolean) {
+  return apiFetch<EventoInscripcion>(`/api/inscripciones/${id}/autorizacion-fisica`, {
+    method: "PUT",
+    body: JSON.stringify({ autorizacionFisica }),
+  });
+}
+
+export async function updateInscripcionDigital(id: number, payload: { autorizacionFirmada: boolean; firmaImagen: string; firmaFecha: string }) {
+  return apiFetch<EventoInscripcion>(`/api/inscripciones/${id}/autorizacion-digital`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
   });
 }
 
