@@ -416,15 +416,22 @@ export default function AsistenciaPage() {
     }
   }
 
-  const handleCloseAttendance = async (general: boolean = false) => {
+  const handleCloseAttendance = async (general: boolean = false, force: boolean = false) => {
     if (!window.confirm(`¿Estás seguro de cerrar la asistencia ${general ? 'general (todas las aulas)' : 'de esta aula'}? No podrás modificar los registros después.`)) return;
     try {
-      await closeAttendance(fecha, Number(servicioId), general ? undefined : grupo);
+      await closeAttendance(fecha, Number(servicioId), general ? undefined : grupo, force);
       if (!general) setIsCerrada(true);
       setAulasStatus(prev => prev.map(a => (!general && a.grupo !== grupo) ? a : { ...a, cerrada: true, cerradaPor: user?.nombre || user?.email || "" }));
       toast.success("Asistencia cerrada correctamente.");
-    } catch (error) {
-      toast.error("No se pudo cerrar la asistencia.");
+    } catch (error: any) {
+      if (error.context?.code === "SHIFT_ACTIVE") {
+        if (window.confirm(`${error.message}\n\n¿Deseas forzar el cierre de todas formas?`)) {
+          handleCloseAttendance(general, true);
+          return;
+        }
+      } else {
+        toast.error(error.message || "No se pudo cerrar la asistencia.");
+      }
     }
   };
 
@@ -651,7 +658,7 @@ export default function AsistenciaPage() {
                 <span className="text-sm font-medium">Aula {aula}:</span>
                 <span className="text-sm text-muted-foreground">
                   {isClosed 
-                    ? `Cerrada${status.cerradaPor ? ` por ${status.cerradaPor}` : ''}${status.cerradaEn ? ` a las ${new Date(status.cerradaEn).toLocaleTimeString()}` : ''}`
+                    ? `Cerrada${status?.cerradaPor ? ` por ${status.cerradaPor}` : ''}${status?.cerradaEn ? ` a las ${new Date(status.cerradaEn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
                     : "Abierta"}
                 </span>
                 {isAdminOrSupervisor && isClosed && (

@@ -9,6 +9,7 @@ const {
   createReopenRequest,
   getReopenRequests,
   resolveReopenRequest,
+  isServiceExpired,
 } = require("../db");
 const { readJsonBody, sendJson, sendError } = require("../http");
 const { validateRequired, validateDate, validateEnum } = require("../middleware/validator");
@@ -135,6 +136,15 @@ async function handleCloseAttendance(req, res, auth) {
   const required = validateRequired(payload, ["fecha", "servicioId"]);
   if (!required.valid) {
     sendError(res, 400, required.error);
+    return;
+  }
+
+  const expired = await isServiceExpired(payload.fecha, Number(payload.servicioId));
+  if (!expired && !payload.force) {
+    sendError(res, 400, "El turno sigue activo. El cierre manual solo se permite una vez finalizado el horario del turno (o usa el parametro force).", {
+      code: "SHIFT_ACTIVE",
+      detail: "No se puede cerrar manualmente un turno que todavia esta en curso segun su horario definido."
+    });
     return;
   }
 

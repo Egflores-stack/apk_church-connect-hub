@@ -51,6 +51,7 @@ const emptyServiceForm: Omit<Servicio, "id"> = {
   hora: "08:00",
   tipo: "regular",
   fechaEspecial: null,
+  duracionMinutos: 90,
   estado: "activo",
 };
 
@@ -137,6 +138,7 @@ export default function ConfiguracionPage() {
       hora: servicio.hora,
       tipo: servicio.tipo,
       fechaEspecial: servicio.fechaEspecial || null,
+      duracionMinutos: servicio.duracionMinutos || 90,
       estado: servicio.estado,
     });
   }
@@ -258,6 +260,10 @@ export default function ConfiguracionPage() {
                 <Input type="time" value={serviceForm.hora} onChange={(e) => setServiceForm({ ...serviceForm, hora: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-3 items-center">
+                <div className="space-y-1">
+                  <Label className="text-[10px] uppercase">Duracion (min)</Label>
+                  <Input type="number" value={serviceForm.duracionMinutos} onChange={(e) => setServiceForm({ ...serviceForm, duracionMinutos: Number(e.target.value) || 0 })} />
+                </div>
                 <Select value={serviceForm.tipo} onValueChange={(value) => setServiceForm({ ...serviceForm, tipo: value as Servicio["tipo"] })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
