@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Download, FileBarChart, FileSpreadsheet, TriangleAlert, Users, Users2 } from "lucide-react";
+import { useCallback, useEffect, useState, useMemo } from "react";
+import { Download, FileSpreadsheet, Users, Users2, AlertTriangle, CalendarDays } from "lucide-react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -7,9 +7,9 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getAdvancedReport } from "@/lib/api";
+import { getAdvancedReport, getServicios } from "@/lib/api";
 import { hasPermission } from "@/lib/auth";
-import type { AdvancedReportResponse } from "@/types";
+import type { AdvancedReportResponse, Servicio } from "@/types";
 
 function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
   const separator = ",";
@@ -52,17 +52,35 @@ function downloadXlsx(filename: string, sheets: Record<string, Array<Array<strin
 }
 
 export default function ReportesPage() {
-  const [mes, setMes] = useState(new Date().toISOString().slice(5, 7));
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    return d.toISOString().slice(0, 10);
+  });
+  const [serviceFilter, setServiceFilter] = useState<string>("todos");
+  const [groupFilter, setGroupFilter] = useState<string>("todos");
+  const [aulaFilter, setAulaFilter] = useState<string>("todos");
+
+  const [activeTab, setActiveTab] = useState<"daily" | "teachers" | "children" | "staff">("daily");
+
   const [report, setReport] = useState<AdvancedReportResponse | null>(null);
+  const [servicios, setServicios] = useState<Servicio[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const currentYear = String(new Date().getFullYear());
+
+  const monthToFetch = useMemo(() => {
+    if (!startDate) return new Date().toISOString().slice(0, 7);
+    return startDate.slice(0, 7);
+  }, [startDate]);
 
   const loadReport = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
-      setReport(await getAdvancedReport(`${currentYear}-${mes}`));
+      setReport(await getAdvancedReport(monthToFetch));
     } catch (err) {
       const message = err instanceof Error ? err.message : "No se pudo cargar el reporte avanzado.";
       setReport(null);
@@ -71,82 +89,146 @@ export default function ReportesPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentYear, mes]);
+  }, [monthToFetch]);
 
   useEffect(() => {
     void loadReport();
   }, [loadReport]);
 
-  function exportTeacherCsv() {
-    if (!report) {
-      return;
+  useEffect(() => {
+    async function loadServicios() {
+      try {
+        const data = await getServicios({ estado: "activo" });
+        setServicios(Array.isArray(data) ? data : []);
+      } catch (err) {
+        console.error("Error loading servicios", err);
+      }
     }
+    void loadServicios();
+  }, []);
 
-    downloadCsv(
-      `reporte-maestros-${currentYear}-${mes}.csv`,
-      ["Nombre", "Aula", "Turno", "Registros", "Dias presente", "Porcentaje"],
-      report.teachers.map((row) => [row.nombre, row.grupo || "Sin aula", row.turno, row.total_registros, row.dias_presente, row.porcentaje]),
-    );
-  }
+  // ── Frontend filters application ──
 
-  function exportChildrenAlertsCsv() {
-    if (!report) {
-      return;
-    }
+  const filteredDaily = useMemo(() => {
+    if (!report?.daily) return [];
+    return report.daily.filter((row) => {
+      const rowDate = row.fecha.slice(0, 10);
+      const isWithinDate = rowDate >= startDate && rowDate <= endDate;
 
-    downloadCsv(
-      `alertas-ninos-${currentYear}-${mes}.csv`,
-      ["Nombre", "Aula", "Turno", "Registros", "Presentes", "Ausencias", "Porcentaje"],
-      report.childrenAlerts.map((row) => [row.nombre, row.grupo, row.turno, row.total_registros, row.total_presentes, row.total_ausencias, row.porcentaje]),
-    );
-  }
+      let isServiceMatch = true;
+      if (serviceFilter !== "todos") {
+        const serviceName = servicios.find(s => String(s.id) === serviceFilter)?.nombre || "";
+        isServiceMatch = row.turno.toLowerCase().includes(serviceName.toLowerCase()) ||
+                         row.turno.toLowerCase().includes(serviceFilter.toLowerCase()) ||
+                         serviceName.toLowerCase().includes(row.turno.toLowerCase());
+      }
+      return isWithinDate && isServiceMatch;
+    });
+  }, [report, startDate, endDate, serviceFilter, servicios]);
+
+  const filteredTeachers = useMemo(() => {
+    if (!report?.teachers) return [];
+    return report.teachers.filter((row) => {
+      const isAulaMatch = aulaFilter === "todos" || row.grupo === aulaFilter;
+      const isGroupMatch = groupFilter === "todos" || (row.turno && row.turno.toUpperCase() === groupFilter.toUpperCase());
+
+      let isServiceMatch = true;
+      if (serviceFilter !== "todos") {
+        const serviceName = servicios.find(s => String(s.id) === serviceFilter)?.nombre || "";
+        isServiceMatch = row.turno.toLowerCase().includes(serviceName.toLowerCase()) ||
+                         row.turno.toLowerCase().includes(serviceFilter.toLowerCase()) ||
+                         serviceName.toLowerCase().includes(row.turno.toLowerCase());
+      }
+      return isAulaMatch && isGroupMatch && isServiceMatch;
+    });
+  }, [report, aulaFilter, groupFilter, serviceFilter, servicios]);
+
+  const filteredChildren = useMemo(() => {
+    if (!report?.childrenAlerts) return [];
+    return report.childrenAlerts.filter((row) => {
+      const isAulaMatch = aulaFilter === "todos" || row.grupo === aulaFilter;
+      const isGroupMatch = groupFilter === "todos" || (row.turno && row.turno.toUpperCase() === groupFilter.toUpperCase());
+      return isAulaMatch && isGroupMatch;
+    });
+  }, [report, aulaFilter, groupFilter]);
+
+  const filteredStaff = useMemo(() => {
+    if (!report?.staff) return [];
+    return report.staff.filter(() => {
+      return true;
+    });
+  }, [report]);
+
+  // ── Export Actions ──
 
   function exportXlsx() {
-    if (!report) {
-      return;
-    }
-
     const sheets: Record<string, Array<Array<string | number>>> = {};
 
     // Hoja: Resumen Consolidado
     const consolidatedHeaders = ["Tipo", "Nombre", "Aula/Cargo", "Turno", "Registros", "Presentes/Dias", "Porcentaje"];
     const consolidatedRows: Array<Array<string | number>> = [];
-    report.teachers.forEach((m) => {
+    filteredTeachers.forEach((m) => {
       consolidatedRows.push(["Maestro", m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
     });
-    report.childrenAlerts.forEach((n) => {
+    filteredChildren.forEach((n) => {
       consolidatedRows.push(["Alerta Niño", n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, `${n.porcentaje}%`]);
     });
-    if (report.staff) {
-      report.staff.forEach((s) => {
-        consolidatedRows.push(["Staff", s.nombre, s.cargo, "N/A", s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
-      });
-    }
+    filteredStaff.forEach((s) => {
+      consolidatedRows.push(["Staff", s.nombre, s.cargo, "N/A", s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
+    });
     sheets["Resumen Consolidado"] = [consolidatedHeaders, ...consolidatedRows];
 
     // Hoja: Histórico de Asistencia Diaria
     const historyHeaders = ["Fecha", "Turno", "Registros", "Presentes", "Porcentaje %"];
-    const historyRows = report.daily.map(d => [d.fecha, d.turno, d.total_registros, d.total_presentes, `${d.porcentaje}%`]);
+    const historyRows = filteredDaily.map(d => [d.fecha, d.turno, d.total_registros, d.total_presentes, `${d.porcentaje}%`]);
     sheets["Histórico Diaria"] = [historyHeaders, ...historyRows];
 
     // Hoja: Maestros
     const teachersHeaders = ["Nombre", "Aula", "Turno", "Registros", "Días Presente", "Porcentaje %"];
-    const teachersRows = report.teachers.map(m => [m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
+    const teachersRows = filteredTeachers.map(m => [m.nombre, m.grupo || "Sin aula", m.turno, m.total_registros, m.dias_presente, `${m.porcentaje}%`]);
     sheets["Maestros"] = [teachersHeaders, ...teachersRows];
 
     // Hoja: Alertas Niños
     const alertsHeaders = ["Nombre", "Aula", "Turno", "Registros", "Presentes", "Ausencias", "Porcentaje %"];
-    const alertsRows = report.childrenAlerts.map(n => [n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, n.total_ausencias, `${n.porcentaje}%`]);
+    const alertsRows = filteredChildren.map(n => [n.nombre, n.grupo, n.turno, n.total_registros, n.total_presentes, n.total_ausencias, `${n.porcentaje}%`]);
     sheets["Alertas Niños"] = [alertsHeaders, ...alertsRows];
 
     // Hoja: Staff
-    if (report.staff && report.staff.length > 0) {
+    if (filteredStaff.length > 0) {
       const staffHeaders = ["Nombre", "Cargo", "Registros", "Días Presente", "Porcentaje %"];
-      const staffRows = report.staff.map(s => [s.nombre, s.cargo, s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
+      const staffRows = filteredStaff.map(s => [s.nombre, s.cargo, s.total_registros, s.dias_presente, `${s.porcentaje}%`]);
       sheets["Staff"] = [staffHeaders, ...staffRows];
     }
 
-    downloadXlsx(`reporte-consolidado-${currentYear}-${mes}.xlsx`, sheets);
+    downloadXlsx(`reporte-consolidado-filtrado.xlsx`, sheets);
+  }
+
+  function exportActiveTabCsv() {
+    if (activeTab === "daily") {
+      downloadCsv(
+        `reporte-asistencia-diaria-filtrado.csv`,
+        ["Fecha", "Turno", "Registros", "Presentes", "Porcentaje %"],
+        filteredDaily.map((row) => [row.fecha, row.turno, row.total_registros, row.total_presentes, `${row.porcentaje}%`]),
+      );
+    } else if (activeTab === "teachers") {
+      downloadCsv(
+        `reporte-maestros-filtrado.csv`,
+        ["Nombre", "Aula", "Turno", "Registros", "Días Presente", "Porcentaje %"],
+        filteredTeachers.map((row) => [row.nombre, row.grupo || "Sin aula", row.turno, row.total_registros, row.dias_presente, `${row.porcentaje}%`]),
+      );
+    } else if (activeTab === "children") {
+      downloadCsv(
+        `reporte-alertas-ninos-filtrado.csv`,
+        ["Nombre", "Aula", "Turno", "Registros", "Presentes", "Ausencias", "Porcentaje %"],
+        filteredChildren.map((row) => [row.nombre, row.grupo, row.turno, row.total_registros, row.total_presentes, row.total_ausencias, `${row.porcentaje}%`]),
+      );
+    } else if (activeTab === "staff") {
+      downloadCsv(
+        `reporte-staff-filtrado.csv`,
+        ["Nombre", "Cargo", "Registros", "Días Presente", "Porcentaje %"],
+        filteredStaff.map((row) => [row.nombre, row.cargo, row.total_registros, row.dias_presente, `${row.porcentaje}%`]),
+      );
+    }
   }
 
   if (!hasPermission("reports.view")) {
@@ -161,8 +243,8 @@ export default function ReportesPage() {
   }
 
   return (
-      <AppLayout>
-      <PageHeader title="Reportes Avanzados" description="Consolidado mensual por turno, aula, maestros y alertas de inasistencia" />
+    <AppLayout>
+      <PageHeader title="Extracción y Exportación de Reportes" description="Filtra y exporta consolidados mensuales por turno, aula, maestros y alertas de inasistencia." />
 
       <div className="space-y-6">
         {error && (
@@ -177,231 +259,304 @@ export default function ReportesPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <div className="space-y-4 rounded-xl border border-border/50 bg-card p-6 shadow-sm">
-            <h3 className="text-sm font-semibold text-foreground">Filtros y exportacion</h3>
+        {/* Filters and Exports Panel */}
+        <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+
+            {/* Fecha Inicio */}
             <div className="space-y-2">
-              <Label className="text-sm font-medium text-foreground">Mes</Label>
-              <Select value={mes} onValueChange={setMes}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Fecha Inicio</Label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </div>
+
+            {/* Fecha Fin */}
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Fecha Fin</Label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </div>
+
+            {/* Servicio */}
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Servicio</Label>
+              <Select value={serviceFilter} onValueChange={setServiceFilter}>
+                <SelectTrigger className="h-10">
+                  <SelectValue placeholder="Todos" />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="01">Enero</SelectItem>
-                  <SelectItem value="02">Febrero</SelectItem>
-                  <SelectItem value="03">Marzo</SelectItem>
-                  <SelectItem value="04">Abril</SelectItem>
-                  <SelectItem value="05">Mayo</SelectItem>
-                  <SelectItem value="06">Junio</SelectItem>
-                  <SelectItem value="07">Julio</SelectItem>
-                  <SelectItem value="08">Agosto</SelectItem>
-                  <SelectItem value="09">Septiembre</SelectItem>
-                  <SelectItem value="10">Octubre</SelectItem>
-                  <SelectItem value="11">Noviembre</SelectItem>
-                  <SelectItem value="12">Diciembre</SelectItem>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  {servicios.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>
+                      {s.nombre}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-col gap-2 pt-2">
-              <Button className="gap-2" onClick={exportXlsx} disabled={!report || !hasPermission("reports.export")}>
-                <FileSpreadsheet className="h-4 w-4" /> Exportar Excel (.xlsx)
-              </Button>
-              <Button variant="outline" className="gap-2" onClick={exportTeacherCsv} disabled={!report || !hasPermission("reports.export")}>
-                <Download className="h-4 w-4" /> Exportar maestros CSV
-              </Button>
-              <Button variant="outline" className="gap-2" onClick={exportChildrenAlertsCsv} disabled={!report || !hasPermission("reports.export")}>
-                <Download className="h-4 w-4" /> Exportar alertas CSV
-              </Button>
+
+            {/* Grupo (Work group) */}
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Grupo</Label>
+              <Select value={groupFilter} onValueChange={setGroupFilter}>
+                <SelectTrigger className="h-10">
+                  <SelectValue placeholder="Todos" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="A">Grupo A</SelectItem>
+                  <SelectItem value="B">Grupo B</SelectItem>
+                  <SelectItem value="C">Grupo C</SelectItem>
+                  <SelectItem value="D">Grupo D</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
+            {/* Aula (Classroom) */}
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Aula</Label>
+              <Select value={aulaFilter} onValueChange={setAulaFilter}>
+                <SelectTrigger className="h-10">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todas</SelectItem>
+                  <SelectItem value="3-6">Aula 3-6</SelectItem>
+                  <SelectItem value="7-9">Aula 7-9</SelectItem>
+                  <SelectItem value="10-12">Aula 10-12</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
           </div>
 
-          <div className="min-w-0 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Ninos presentes</p>
-                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosM ?? 0}</p>
-                <p className="text-xs text-muted-foreground mt-1">Varones</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Ninas presentes</p>
-                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosH ?? 0}</p>
-                <p className="text-xs text-muted-foreground mt-1">Mujeres</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Total ninos</p>
-                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalNinosActivos ?? 0}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Registros del mes</p>
-                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalRegistros ?? 0}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Presentes</p>
-                <p className="mt-2 text-3xl font-bold text-foreground">{report?.summary.totalPresentes ?? 0}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Maestros varones</p>
-                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosM ?? 0}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Maestras mujeres</p>
-                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosH ?? 0}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Total maestros</p>
-                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalMaestrosActivos ?? 0}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Staff presente</p>
-                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.totalStaffPresentes ?? 0}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-border/50 bg-card p-5 shadow-sm">
-                <p className="text-sm text-muted-foreground">Asistencia general</p>
-                <p className="mt-2 text-2xl font-bold text-foreground">{report?.summary.porcentajeGeneral ?? 0}%</p>
-              </div>
-            </div>
+          <div className="mt-6 flex flex-wrap gap-3 border-t pt-4">
+            <Button
+              className="gap-2"
+              onClick={exportXlsx}
+              disabled={!report || !hasPermission("reports.export")}
+            >
+              <FileSpreadsheet className="h-4 w-4" /> Exportar a Excel (.xlsx)
+            </Button>
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={exportActiveTabCsv}
+              disabled={!report || !hasPermission("reports.export")}
+            >
+              <Download className="h-4 w-4" /> Exportar a CSV (Pestaña Activa)
+            </Button>
           </div>
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-2">
-          <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2">
-              <FileBarChart className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-foreground">Asistencia por turno</h3>
-            </div>
-            <div className="space-y-3">
-              {(report?.byTurn || []).map((row) => (
-                <div key={row.turno} className="rounded-lg border border-border/50 px-4 py-3">
-                  <p className="text-sm font-medium text-foreground capitalize">{row.turno}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Presentes {row.total_presentes}/{row.total_registros} - {row.porcentaje}%
-                  </p>
-                </div>
-              ))}
-              {!loading && (report?.byTurn.length || 0) === 0 && (
-                <p className="text-sm text-muted-foreground">Sin registros por turno en este mes.</p>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2">
-              <Users className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-foreground">Asistencia por aula</h3>
-            </div>
-            <div className="space-y-3">
-              {(report?.byGroup || []).map((row) => (
-                <div key={row.grupo} className="rounded-lg border border-border/50 px-4 py-3">
-                  <p className="text-sm font-medium text-foreground">Aula {row.grupo}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Presentes {row.total_presentes}/{row.total_registros} - {row.porcentaje}%
-                  </p>
-                </div>
-              ))}
-              {!loading && (report?.byGroup.length || 0) === 0 && (
-                <p className="text-sm text-muted-foreground">Sin registros por aula en este mes.</p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-6 xl:grid-cols-3">
-          <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm xl:col-span-2">
-            <div className="mb-4 flex items-center gap-2">
-              <Users className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-foreground">Resumen de maestros y maestras</h3>
-            </div>
-              {report && report.teachers.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                      <th className="px-3 py-3">Nombre</th>
-                      <th className="px-3 py-3">Genero</th>
-                      <th className="px-3 py-3">Aula</th>
-                      <th className="px-3 py-3">Turno</th>
-                      <th className="px-3 py-3">Presentes</th>
-                      <th className="px-3 py-3">% </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.teachers.map((row) => (
-                      <tr key={row.id} className="border-b border-border/30">
-                        <td className="px-3 py-3 text-sm">{row.nombre}</td>
-                        <td className="px-3 py-3 text-sm capitalize">{row.genero || "—"}</td>
-                        <td className="px-3 py-3 text-sm">{row.grupo || "Sin aula"}</td>
-                        <td className="px-3 py-3 text-sm capitalize">{row.turno}</td>
-                        <td className="px-3 py-3 text-sm">{row.dias_presente}/{row.total_registros}</td>
-                        <td className="px-3 py-3 text-sm">{row.porcentaje}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : error ? (
-              <p className="text-sm text-muted-foreground">Corrige el problema de carga para ver el resumen de maestros.</p>
-            ) : (
-              <p className="text-sm text-muted-foreground">Sin datos de maestros para este mes.</p>
+        {/* Tabs for Data Lists */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2 border-b pb-1">
+            <button
+              onClick={() => setActiveTab("daily")}
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === "daily"
+                  ? "border-primary text-primary"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <CalendarDays className="h-4 w-4" /> Asistencia Diaria ({filteredDaily.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("teachers")}
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === "teachers"
+                  ? "border-primary text-primary"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Users className="h-4 w-4" /> Maestros y Maestras ({filteredTeachers.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("children")}
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === "children"
+                  ? "border-primary text-primary"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <AlertTriangle className="h-4 w-4" /> Inasistencias de Niños ({filteredChildren.length})
+            </button>
+            {report?.staff && report.staff.length > 0 && (
+              <button
+                onClick={() => setActiveTab("staff")}
+                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === "staff"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Users2 className="h-4 w-4" /> Personal de Staff ({filteredStaff.length})
+              </button>
             )}
           </div>
 
           <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2">
-              <TriangleAlert className="h-4 w-4 text-amber-600" />
-              <h3 className="font-semibold text-foreground">Ninos con mas ausencias</h3>
-            </div>
-            <div className="space-y-3">
-              {(report?.childrenAlerts || []).slice(0, 5).map((row) => (
-                <div key={row.id} className="rounded-lg border border-border/50 px-4 py-3">
-                  <p className="text-sm font-medium text-foreground">{row.nombre}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Aula {row.grupo} - Turno {row.turno}
-                  </p>
-                  <p className="mt-1 text-xs text-amber-700">
-                    Ausencias: {row.total_ausencias} de {row.total_registros} registros
-                  </p>
-                </div>
-              ))}
-              {!loading && !error && (report?.childrenAlerts.length || 0) === 0 && (
-                <p className="text-sm text-muted-foreground">No hay alertas de inasistencia para este mes.</p>
-              )}
-            </div>
+            {loading ? (
+              <div className="py-12 text-center text-sm text-muted-foreground">
+                Cargando datos filtrados...
+              </div>
+            ) : (
+              <>
+                {activeTab === "daily" && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                          <th className="px-3 py-3">Fecha</th>
+                          <th className="px-3 py-3">Turno / Servicio</th>
+                          <th className="px-3 py-3">Registros Totales</th>
+                          <th className="px-3 py-3">Presentes</th>
+                          <th className="px-3 py-3">Porcentaje %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredDaily.map((row, idx) => (
+                          <tr key={idx} className="border-b border-border/30 hover:bg-muted/10">
+                            <td className="px-3 py-3 text-sm font-medium">{row.fecha}</td>
+                            <td className="px-3 py-3 text-sm capitalize">{row.turno}</td>
+                            <td className="px-3 py-3 text-sm">{row.total_registros}</td>
+                            <td className="px-3 py-3 text-sm">{row.total_presentes}</td>
+                            <td className="px-3 py-3 text-sm font-semibold">{row.porcentaje}%</td>
+                          </tr>
+                        ))}
+                        {filteredDaily.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                              Sin registros de asistencia diaria que coincidan con los filtros.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {activeTab === "teachers" && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                          <th className="px-3 py-3">Nombre</th>
+                          <th className="px-3 py-3">Género</th>
+                          <th className="px-3 py-3">Aula</th>
+                          <th className="px-3 py-3">Grupo / Turno</th>
+                          <th className="px-3 py-3">Días Presente</th>
+                          <th className="px-3 py-3">Porcentaje %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredTeachers.map((row) => (
+                          <tr key={row.id} className="border-b border-border/30 hover:bg-muted/10">
+                            <td className="px-3 py-3 text-sm font-medium">{row.nombre}</td>
+                            <td className="px-3 py-3 text-sm capitalize">{row.genero || "—"}</td>
+                            <td className="px-3 py-3 text-sm">{row.grupo || "Sin aula"}</td>
+                            <td className="px-3 py-3 text-sm capitalize">{row.turno}</td>
+                            <td className="px-3 py-3 text-sm">{row.dias_presente}/{row.total_registros}</td>
+                            <td className="px-3 py-3 text-sm font-semibold">{row.porcentaje}%</td>
+                          </tr>
+                        ))}
+                        {filteredTeachers.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                              Sin registros de maestros que coincidan con los filtros.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {activeTab === "children" && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                          <th className="px-3 py-3">Nombre</th>
+                          <th className="px-3 py-3">Aula</th>
+                          <th className="px-3 py-3">Grupo</th>
+                          <th className="px-3 py-3">Registros</th>
+                          <th className="px-3 py-3">Presentes</th>
+                          <th className="px-3 py-3 text-amber-600">Ausencias</th>
+                          <th className="px-3 py-3">Porcentaje %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredChildren.map((row) => (
+                          <tr key={row.id} className="border-b border-border/30 hover:bg-muted/10">
+                            <td className="px-3 py-3 text-sm font-medium">{row.nombre}</td>
+                            <td className="px-3 py-3 text-sm">{row.grupo}</td>
+                            <td className="px-3 py-3 text-sm capitalize">{row.turno}</td>
+                            <td className="px-3 py-3 text-sm">{row.total_registros}</td>
+                            <td className="px-3 py-3 text-sm">{row.total_presentes}</td>
+                            <td className="px-3 py-3 text-sm font-semibold text-amber-600">{row.total_ausencias}</td>
+                            <td className="px-3 py-3 text-sm font-semibold">{row.porcentaje}%</td>
+                          </tr>
+                        ))}
+                        {filteredChildren.length === 0 && (
+                          <tr>
+                            <td colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
+                              No hay alertas de inasistencia para este período con los filtros seleccionados.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {activeTab === "staff" && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                          <th className="px-3 py-3">Nombre</th>
+                          <th className="px-3 py-3">Género</th>
+                          <th className="px-3 py-3">Cargo</th>
+                          <th className="px-3 py-3">Días Presente</th>
+                          <th className="px-3 py-3">Porcentaje %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredStaff.map((row) => (
+                          <tr key={row.id} className="border-b border-border/30 hover:bg-muted/10">
+                            <td className="px-3 py-3 text-sm font-medium">{row.nombre}</td>
+                            <td className="px-3 py-3 text-sm capitalize">{row.genero || "—"}</td>
+                            <td className="px-3 py-3 text-sm">{row.cargo}</td>
+                            <td className="px-3 py-3 text-sm">{row.dias_presente}/{row.total_registros}</td>
+                            <td className="px-3 py-3 text-sm font-semibold">{row.porcentaje}%</td>
+                          </tr>
+                        ))}
+                        {filteredStaff.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                              Sin registros de staff en este período.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
 
-        {report?.staff && report.staff.length > 0 && (
-          <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2">
-              <Users2 className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-foreground">Staff (Personal de apoyo)</h3>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-              <thead>
-                <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                  <th className="px-3 py-3">Nombre</th>
-                  <th className="px-3 py-3">Genero</th>
-                  <th className="px-3 py-3">Cargo</th>
-                  <th className="px-3 py-3">Presentes</th>
-                  <th className="px-3 py-3">% </th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.staff.map((row) => (
-                  <tr key={row.id} className="border-b border-border/30">
-                    <td className="px-3 py-3 text-sm">{row.nombre}</td>
-                    <td className="px-3 py-3 text-sm capitalize">{row.genero || "—"}</td>
-                    <td className="px-3 py-3 text-sm">{row.cargo}</td>
-                    <td className="px-3 py-3 text-sm">{row.dias_presente}/{row.total_registros}</td>
-                    <td className="px-3 py-3 text-sm">{row.porcentaje}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          </div>
-        )}
       </div>
     </AppLayout>
   );
