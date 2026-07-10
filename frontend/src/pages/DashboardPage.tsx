@@ -450,55 +450,6 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* Sección Personal Presente */}
-            <div>
-              <h4 className="text-md font-semibold text-foreground mb-4 flex items-center gap-2">
-                <Users className="h-4 w-4 text-success" /> Personal Presente
-              </h4>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
-                  <p className="text-xs font-medium text-muted-foreground uppercase">Maestros Varones</p>
-                  <p className="mt-1 text-2xl font-bold text-foreground">{dashboard.ultimoServicio.personal?.maestros.varones}</p>
-                </div>
-                <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
-                  <p className="text-xs font-medium text-muted-foreground uppercase">Maestras Mujeres</p>
-                  <p className="mt-1 text-2xl font-bold text-foreground">{dashboard.ultimoServicio.personal?.maestros.mujeres}</p>
-                </div>
-                <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
-                  <p className="text-xs font-medium text-muted-foreground uppercase">Staff Varones</p>
-                  <p className="mt-1 text-2xl font-bold text-foreground">{dashboard.ultimoServicio.personal?.staff.varones}</p>
-                </div>
-                <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
-                  <p className="text-xs font-medium text-muted-foreground uppercase">Staff Mujeres</p>
-                  <p className="mt-1 text-2xl font-bold text-foreground">{dashboard.ultimoServicio.personal?.staff.mujeres}</p>
-                </div>
-                <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
-                  <p className="text-xs font-medium text-muted-foreground uppercase">Supervisores</p>
-                  <p className="mt-1 text-2xl font-bold text-foreground">{dashboard.ultimoServicio.personal?.supervisores.total}</p>
-                </div>
-                {((dashboard.ultimoServicio.personal?.maestros.sinEspecificar || 0) > 0 ||
-                  (dashboard.ultimoServicio.personal?.staff.sinEspecificar || 0) > 0 ||
-                  (dashboard.ultimoServicio.personal?.supervisores.sinEspecificar || 0) > 0) && (
-                  <div className="rounded-xl border border-border/40 bg-muted/5 p-4">
-                    <p className="text-xs font-medium text-muted-foreground uppercase">Género no especif.</p>
-                    <p className="mt-1 text-2xl font-bold text-foreground">
-                      {(dashboard.ultimoServicio.personal?.maestros.sinEspecificar || 0) +
-                       (dashboard.ultimoServicio.personal?.staff.sinEspecificar || 0) +
-                       (dashboard.ultimoServicio.personal?.supervisores.sinEspecificar || 0)}
-                    </p>
-                  </div>
-                )}
-                <div className="rounded-xl bg-success/10 border border-success/20 p-4">
-                  <p className="text-xs font-bold text-success uppercase">Total Personal</p>
-                  <p className="mt-1 text-2xl font-bold text-success">
-                    {(dashboard.ultimoServicio.personal?.maestros.total || 0) +
-                     (dashboard.ultimoServicio.personal?.staff.total || 0) +
-                     (dashboard.ultimoServicio.personal?.supervisores.total || 0)}
-                  </p>
-                </div>
-              </div>
-            </div>
-
             {/* Sección Niños Presentes por Aula */}
             <div>
               <h4 className="text-md font-semibold text-foreground mb-4 flex items-center gap-2">
