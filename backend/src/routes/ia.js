@@ -9,7 +9,7 @@ async function callNvidia(prompt) {
   }
 
   const url = process.env.NVIDIA_API_URL || "https://integrate.api.nvidia.com/v1/chat/completions";
-  const model = process.env.NVIDIA_MODEL || "minimax-ai/minimax-m3";
+  const model = process.env.NVIDIA_MODEL || "minimaxai/minimax-m3";
 
   console.log(`[IA] Llamando a NVIDIA con modelo ${model}...`);
   const response = await fetch(url, {
