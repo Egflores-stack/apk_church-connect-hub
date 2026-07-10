@@ -1564,10 +1564,17 @@ async function getDashboardSummary(filters = {}) {
     const totalAdultosSinEspecificar = (tStats.sin_especificar || 0) + (sStats.sin_especificar || 0) + (supStats.sin_especificar || 0);
     const totalAdultos = totalAdultosVarones + totalAdultosMujeres + totalAdultosSinEspecificar;
 
+    const resumenIARes = await query(
+      "SELECT resumen FROM servicio_resumenes_ia WHERE fecha = $1 AND servicio_id = $2 LIMIT 1",
+      [targetFecha, targetServicioId]
+    );
+    const resumenIAVal = resumenIARes.rows[0]?.resumen || null;
+
     ultimoServicio = {
       fecha: targetFecha,
       servicioId: targetServicioId,
       servicioNombre: targetServicioNombre,
+      resumenIA: resumenIAVal,
       stats: finalStats,
       personal: {
         maestros: {

@@ -28,6 +28,7 @@ const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: han
 const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance, handleCloseAttendance, handleReopenAttendance, handleGetAulasStatus, handleCreateReopenRequest, handleGetReopenRequests, handleResolveReopenRequest } = require("./routes/asistencia");
 const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
 const { handleList: handleListServicios, handleCreate: handleCreateServicio, handleUpdate: handleUpdateServicio } = require("./routes/servicios");
+const { handlePrediccionAsistencia, handleResumenServicio, handleIaChat } = require("./routes/ia");
 const {
   handleListEventos,
   handleGetEvento,
@@ -508,6 +509,30 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "settings.manage");
       if (!auth) return;
       await handleUpdateServicio(req, res);
+      return;
+    }
+
+    // ── Inteligencia Artificial ──
+    if (pathname === "/api/ia/prediccion-asistencia" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "dashboard.view");
+      if (!auth) return;
+      await handlePrediccionAsistencia(req, res);
+      return;
+    }
+    if (pathname === "/api/ia/resumen-servicio" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "attendance.manage");
+      if (!auth) return;
+      await handleResumenServicio(req, res);
+      return;
+    }
+    if (pathname === "/api/ia/chat" && req.method === "POST") {
+      const auth = await authenticateRequest(req, res);
+      if (!auth) return;
+      if (auth.user.role !== "admin" && auth.user.role !== "supervisor") {
+        sendError(res, 403, "No tienes permiso para acceder al Asistente IA.");
+        return;
+      }
+      await handleIaChat(req, res);
       return;
     }
 

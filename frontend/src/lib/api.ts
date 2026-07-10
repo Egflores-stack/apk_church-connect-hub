@@ -715,4 +715,27 @@ export async function updateInscripcionDigital(id: number, payload: { autorizaci
   });
 }
 
+export async function getIaPrediccionAsistencia(servicioId?: string) {
+  const params = new URLSearchParams();
+  if (servicioId && servicioId !== "auto") {
+    params.set("servicioId", servicioId);
+  }
+  const query = params.toString();
+  return apiFetch<{ prediccion: string }>(`/api/ia/prediccion-asistencia${query ? `?${query}` : ""}`);
+}
+
+export async function generarResumenServicio(servicioId: number, fecha: string) {
+  return apiFetch<{ resumen: string }>("/api/ia/resumen-servicio", {
+    method: "POST",
+    body: JSON.stringify({ servicioId, fecha }),
+  });
+}
+
+export async function enviarIaChat(message: string) {
+  return apiFetch<{ response: string }>("/api/ia/chat", {
+    method: "POST",
+    body: JSON.stringify({ message }),
+  });
+}
+
 export { ApiError, API_BASE_URL };

@@ -416,3 +416,11 @@ CREATE TABLE IF NOT EXISTS evento_pagos (
   creado_en TIMESTAMP DEFAULT NOW()
 );
 
+-- ── INTELIGENCIA ARTIFICIAL ──
+CREATE TABLE IF NOT EXISTS servicio_resumenes_ia (
+  fecha DATE NOT NULL,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  resumen TEXT NOT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
+  CONSTRAINT servicio_resumenes_ia_pkey PRIMARY KEY (fecha, servicio_id)
+);

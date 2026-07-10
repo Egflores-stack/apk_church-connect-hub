@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Baby, Users, ClipboardCheck, Cake, BellRing, CalendarIcon } from "lucide-react";
+import { Baby, Users, ClipboardCheck, Cake, BellRing, CalendarIcon, Sparkles, Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getAppNotifications, getAdvancedReport, getDashboard, getUpcomingBirthdays, getServicios } from "@/lib/api";
+import { getAppNotifications, getAdvancedReport, getDashboard, getUpcomingBirthdays, getServicios, getIaPrediccionAsistencia } from "@/lib/api";
 import { hasPermission } from "@/lib/auth";
 import type { AdvancedReportResponse, AppNotification, DashboardSummary, UpcomingBirthday, Servicio } from "@/types";
 
@@ -141,6 +141,38 @@ export default function DashboardPage() {
   const [selectedFecha, setSelectedFecha] = useState<string>("");
   const [selectedServicioId, setSelectedServicioId] = useState<string>("auto");
   const [calendarOpen, setCalendarOpen] = useState(false);
+
+  const [prediction, setPrediction] = useState<string>("");
+  const [loadingPrediction, setLoadingPrediction] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function fetchPrediction() {
+      setLoadingPrediction(true);
+      try {
+        const data = await getIaPrediccionAsistencia(selectedServicioId);
+        if (mounted) {
+          setPrediction(data.prediccion);
+        }
+      } catch (err) {
+        console.error("Error fetching IA prediction:", err);
+        if (mounted) {
+          setPrediction("No se pudo cargar la predicción de asistencia de IA.");
+        }
+      } finally {
+        if (mounted) {
+          setLoadingPrediction(false);
+        }
+      }
+    }
+
+    fetchPrediction();
+
+    return () => {
+      mounted = false;
+    };
+  }, [selectedServicioId]);
 
   useEffect(() => {
     async function loadServicios() {
@@ -450,6 +482,19 @@ export default function DashboardPage() {
               </div>
             )}
 
+            {/* Resumen Inteligente del Servicio (IA) */}
+            {dashboard.ultimoServicio.resumenIA && (
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/20 p-6 shadow-sm animate-fade-in space-y-3">
+                <div className="flex items-center gap-2 text-emerald-800">
+                  <Sparkles className="h-5 w-5" />
+                  <h4 className="font-bold text-base">Resumen Inteligente del Servicio (IA)</h4>
+                </div>
+                <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
+                  {dashboard.ultimoServicio.resumenIA}
+                </p>
+              </div>
+            )}
+
             {/* Sección Niños Presentes por Aula */}
             <div>
               <h4 className="text-md font-semibold text-foreground mb-4 flex items-center gap-2">
@@ -521,6 +566,23 @@ export default function DashboardPage() {
               <p className="text-sm text-muted-foreground">No hay registros de asistencia recientes para mostrar.</p>
             </div>
           )
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in space-y-4">
+        <div className="flex items-center gap-2 text-primary">
+          <Sparkles className="h-5 w-5" />
+          <h3 className="font-bold text-lg text-foreground">Predicción IA — Próximo Servicio</h3>
+        </div>
+        {loadingPrediction ? (
+          <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground justify-center">
+            <Loader2 className="h-5 w-5 animate-spin" />
+            <span>Calculando predicción con IA...</span>
+          </div>
+        ) : (
+          <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
+            {prediction || "No hay predicción disponible para este servicio."}
+          </p>
         )}
       </div>
 

@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Users,
   X,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/auth";
@@ -38,6 +39,7 @@ const navItems = [
   { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.view" },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.view" },
   { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
+  { path: "/asistente-ia", label: "Asistente IA", icon: Sparkles, permission: "users.manage" },
   { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio, permission: "walkie-talkie.view" },
   { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },

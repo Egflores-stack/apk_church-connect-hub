@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock, UserPlus } from "lucide-react";
+import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock, UserPlus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { NinoForm } from "@/components/ninos/NinoForm";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -30,6 +30,7 @@ import {
   createReopenRequest,
   getReopenRequests,
   resolveReopenRequest,
+  generarResumenServicio,
 } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
 import { hasPermission } from "@/lib/auth";
@@ -79,6 +80,25 @@ export default function AsistenciaPage() {
   const [reopenRequests, setReopenRequests] = useState<{ id: number; grupo: string; solicitado_por: string; estado: string; }[]>([]);
 
   const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
+
+  const [generatingResumen, setGeneratingResumen] = useState(false);
+
+  const handleGenerateResumenIA = async () => {
+    if (!servicioId || !fecha) {
+      toast.error("Servicio y fecha son requeridos para generar el resumen.");
+      return;
+    }
+
+    setGeneratingResumen(true);
+    try {
+      await generarResumenServicio(Number(servicioId), fecha);
+      toast.success("Resumen IA generado correctamente. Podrás verlo en el Dashboard.");
+    } catch (error: any) {
+      toast.error(error.message || "No se pudo generar el resumen IA.");
+    } finally {
+      setGeneratingResumen(false);
+    }
+  };
 
   const specialServiceDates = useMemo(() => {
     if (!Array.isArray(servicios)) return [];
@@ -522,6 +542,24 @@ export default function AsistenciaPage() {
             {isAdminOrSupervisor && (
               <Button variant="destructive" className="gap-2" onClick={() => handleCloseAttendance(true)}>
                 <Lock className="h-4 w-4" /> Cierre General
+              </Button>
+            )}
+            {isAdminOrSupervisor && (
+              <Button
+                variant="outline"
+                className="gap-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50"
+                onClick={handleGenerateResumenIA}
+                disabled={generatingResumen}
+              >
+                {generatingResumen ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Generando...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" /> Generar Resumen IA
+                  </>
+                )}
               </Button>
             )}
             <Button disabled className="gap-2">
