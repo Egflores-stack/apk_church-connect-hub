@@ -5,6 +5,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -569,14 +570,14 @@ export default function DashboardPage() {
 
             {/* Resumen Inteligente del Servicio (IA) */}
             {dashboard.ultimoServicio.resumenIA && (
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/20 p-6 shadow-sm animate-fade-in space-y-3">
-                <div className="flex items-center gap-2 text-emerald-800">
-                  <Sparkles className="h-5 w-5" />
-                  <h4 className="font-bold text-base">Resumen Inteligente del Servicio (IA)</h4>
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/25 p-6 shadow-sm animate-fade-in flex flex-col space-y-4">
+                <div className="flex items-center gap-2 text-emerald-800 border-b border-emerald-100/50 pb-3">
+                  <Sparkles className="h-5 w-5 text-emerald-600" />
+                  <h4 className="font-bold text-lg font-display text-emerald-950">Resumen Inteligente del Servicio (IA)</h4>
                 </div>
-                <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
-                  {dashboard.ultimoServicio.resumenIA}
-                </p>
+                <div className="text-sm text-foreground/90 leading-relaxed space-y-3">
+                  <MarkdownRenderer content={dashboard.ultimoServicio.resumenIA} />
+                </div>
               </div>
             )}
 

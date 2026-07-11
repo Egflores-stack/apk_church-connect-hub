@@ -76,8 +76,11 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
             {children}
           </pre>
         ),
+        hr: () => (
+          <hr className="my-6 border-t border-border/80" />
+        ),
         strong: ({ children }) => (
-          <strong className="font-semibold text-[#1e293b]">
+          <strong className="font-bold text-[#1e293b]">
             {children}
           </strong>
         ),
