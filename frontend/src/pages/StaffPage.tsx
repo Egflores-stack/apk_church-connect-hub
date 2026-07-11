@@ -74,12 +74,20 @@ export default function StaffPage() {
   function openEdit(member: StaffMember) {
     setEditingStaff(member);
     const initialFecha = member.fechaCumpleanos ? new Date(member.fechaCumpleanos).toISOString().slice(0, 10) : "";
+    let normalizedGenero = member.genero;
+    if (normalizedGenero === "M" || normalizedGenero === "Masculino" || normalizedGenero === "masculino" || normalizedGenero === "Varon") {
+      normalizedGenero = "Varon";
+    } else if (normalizedGenero === "F" || normalizedGenero === "Femenino" || normalizedGenero === "femenino" || normalizedGenero === "Mujer") {
+      normalizedGenero = "Mujer";
+    } else {
+      normalizedGenero = "Varon";
+    }
     setForm({
       nombre: member.nombre,
       telefono: member.telefono || "",
       email: member.email || "",
       fechaCumpleanos: initialFecha,
-      genero: member.genero === "M" ? "Varon" : (member.genero === "F" ? "Mujer" : (member.genero || "Varon")),
+      genero: normalizedGenero,
       cargo: member.cargo,
       grupo: member.grupo || "grupo-a",
       estado: member.estado,
@@ -251,7 +259,7 @@ export default function StaffPage() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Género</Label>
-                  <p className="text-sm">{(viewingStaff.genero === "F" || viewingStaff.genero === "Mujer") ? "Femenino" : "Masculino"}</p>
+                  <p className="text-sm">{(viewingStaff.genero === "F" || viewingStaff.genero === "Mujer" || viewingStaff.genero === "Femenino" || viewingStaff.genero === "femenino") ? "Femenino" : "Masculino"}</p>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Cumpleaños</Label>

@@ -13,7 +13,7 @@ import type { Estado, Nino, Servicio } from "@/types";
 const emptyForm = {
   nombre: "",
   fechaNacimiento: "",
-  genero: "M" as string,
+  genero: "Varon" as string,
   fotoUrl: "",
   grupo: "3-6",
   servicioId: "" as string,
@@ -81,10 +81,18 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
   useEffect(() => {
     if (editingNino) {
       const initialFecha = editingNino.fechaNacimiento ? new Date(editingNino.fechaNacimiento).toISOString().slice(0, 10) : "";
+      let normalizedGenero = editingNino.genero;
+      if (normalizedGenero === "M" || normalizedGenero === "Masculino" || normalizedGenero === "masculino" || normalizedGenero === "Varon") {
+        normalizedGenero = "Varon";
+      } else if (normalizedGenero === "F" || normalizedGenero === "Femenino" || normalizedGenero === "femenino" || normalizedGenero === "Mujer") {
+        normalizedGenero = "Mujer";
+      } else {
+        normalizedGenero = "Varon";
+      }
       setForm({
         nombre: editingNino.nombre,
         fechaNacimiento: initialFecha,
-        genero: editingNino.genero || "M",
+        genero: normalizedGenero,
         fotoUrl: editingNino.fotoUrl || "",
         grupo: editingNino.grupo,
         servicioId: editingNino.servicioId ? String(editingNino.servicioId) : "",
@@ -162,11 +170,11 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
           </div>
           <div className="space-y-1 md:space-y-2">
             <Label className="text-xs md:text-sm">Género</Label>
-            <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
+            <Select value={form.genero || "Varon"} onValueChange={(value) => setForm({ ...form, genero: value })}>
               <SelectTrigger className="h-9 md:h-10 text-xs md:text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="M">Varón</SelectItem>
-                <SelectItem value="F">Mujer</SelectItem>
+                <SelectItem value="Varon">Varón</SelectItem>
+                <SelectItem value="Mujer">Mujer</SelectItem>
               </SelectContent>
             </Select>
           </div>
