@@ -43,6 +43,18 @@ async function callNvidia(prompt) {
 
 async function handlePrediccionAsistencia(req, res) {
   try {
+    const isPost = req.method === "POST";
+    let message = null;
+    let history = null;
+    let historyData = null;
+
+    if (isPost) {
+      const body = await readJsonBody(req);
+      message = body.message;
+      history = body.history;
+      historyData = body.historyData;
+    }
+
     const url = new URL(req.url, `http://${req.headers.host}`);
     let servicioId = url.searchParams.get("servicioId");
 
@@ -64,59 +76,82 @@ async function handlePrediccionAsistencia(req, res) {
       }
     }
 
-    if (!servicioId) {
-      return sendJson(res, 200, {
-        prediccion: "No hay servicios registrados en el sistema para realizar la predicción."
-      });
+    if (!historyData && servicioId) {
+      // Consultar el historial de asistencia de los últimos 4 servicios de este tipo
+      const datesRes = await query(
+        `SELECT DISTINCT fecha FROM asistencias WHERE servicio_id = $1 ORDER BY fecha DESC LIMIT 4`,
+        [servicioId]
+      );
+
+      if (datesRes.rows.length > 0) {
+        const targetDates = datesRes.rows.map(r => r.fecha);
+
+        // Obtener los datos completos
+        const dataRes = await query(
+          `SELECT a.fecha::text as fecha, n.grupo, COUNT(*)::int as presentes
+           FROM asistencias a
+           JOIN ninos n ON n.id = a.nino_id
+           WHERE a.servicio_id = $1 AND a.presente = TRUE AND a.fecha = ANY($2)
+           GROUP BY a.fecha, n.grupo
+           ORDER BY a.fecha DESC, n.grupo ASC`,
+          [servicioId, targetDates]
+        );
+
+        historyData = dataRes.rows;
+      }
     }
 
-    // Consultar el historial de asistencia de los últimos 4 servicios de este tipo
-    const datesRes = await query(
-      `SELECT DISTINCT fecha FROM asistencias WHERE servicio_id = $1 ORDER BY fecha DESC LIMIT 4`,
-      [servicioId]
-    );
-
-    if (datesRes.rows.length === 0) {
+    if (!historyData || historyData.length === 0) {
       return sendJson(res, 200, {
-        prediccion: "No hay datos de asistencia histórica para este servicio."
+        prediccion: "No hay datos de asistencia histórica para este servicio para realizar la predicción.",
+        historyData: []
       });
     }
-
-    const targetDates = datesRes.rows.map(r => r.fecha);
-
-    // Obtener los datos completos
-    const dataRes = await query(
-      `SELECT a.fecha::text as fecha, n.grupo, COUNT(*)::int as presentes
-       FROM asistencias a
-       JOIN ninos n ON n.id = a.nino_id
-       WHERE a.servicio_id = $1 AND a.presente = TRUE AND a.fecha = ANY($2)
-       GROUP BY a.fecha, n.grupo
-       ORDER BY a.fecha DESC, n.grupo ASC`,
-      [servicioId, targetDates]
-    );
-
-    const historyData = dataRes.rows;
 
     let prediccion;
     const apiKey = process.env.NVIDIA_API_KEY;
-    if (!apiKey) {
-      // Calcular promedio por aula para la predicción en modo fallback
-      const promedios = {};
-      historyData.forEach(row => {
-        if (!promedios[row.grupo]) promedios[row.grupo] = [];
-        promedios[row.grupo].push(row.presentes);
-      });
 
-      let totalEsperado = 0;
-      let analisisAulas = [];
-      for (const [grupo, valores] of Object.entries(promedios)) {
-        const sum = valores.reduce((a, b) => a + b, 0);
-        const avg = Math.round(sum / valores.length);
-        totalEsperado += avg;
-        analisisAulas.push(`- **Aula ${grupo}**: Se espera una asistencia de aproximadamente **${avg} niños** (basado en el promedio de los últimos ${valores.length} servicios).`);
+    if (isPost) {
+      // Ajuste solicitado por el usuario
+      if (!apiKey) {
+        prediccion = `### Predicción Ajustada (Modo Demo - Sin API Key)
+
+[Ajuste solicitado por el usuario: "${message}"]
+
+Basándome en los datos históricos originales:
+- Total de registros: ${historyData.length}
+
+*Nota: En el modo Demo local, no se puede procesar el ajuste interactivo con inteligencia artificial avanzada porque no se ha configurado la API Key de NVIDIA. Sin embargo, en producción la IA recalculará las tendencias considerando tu factor adicional: "${message}".*`;
+      } else {
+        const historyContext = buildHistoryContext(history);
+        const prompt = `Eres el Asistente IA del sistema LIDERA. El usuario está interactuando para ajustar una predicción de asistencia del ministerio de niños.
+Datos históricos de asistencia: ${JSON.stringify(historyData)}.
+
+${historyContext}El usuario solicita el siguiente ajuste o hace la siguiente pregunta de seguimiento: "${message}".
+
+Responde en español de forma amigable y profesional. Recalcula o ajusta la predicción según lo solicitado por el usuario de forma coherente con los datos históricos y la conversación previa. Muestra el total esperado y un análisis de las aulas utilizando formato markdown (tablas si es apropiado, negritas, viñetas).`;
+        prediccion = await callNvidia(prompt);
       }
+    } else {
+      // Predicción inicial (GET)
+      if (!apiKey) {
+        // Calcular promedio por aula para la predicción en modo fallback
+        const promedios = {};
+        historyData.forEach(row => {
+          if (!promedios[row.grupo]) promedios[row.grupo] = [];
+          promedios[row.grupo].push(row.presentes);
+        });
 
-      prediccion = `### Predicción de Asistencia IA (Modo Demo - Sin API Key)
+        let totalEsperado = 0;
+        let analisisAulas = [];
+        for (const [grupo, valores] of Object.entries(promedios)) {
+          const sum = valores.reduce((a, b) => a + b, 0);
+          const avg = Math.round(sum / valores.length);
+          totalEsperado += avg;
+          analisisAulas.push(`- **Aula ${grupo}**: Se espera una asistencia de aproximadamente **${avg} niños** (basado en el promedio de los últimos ${valores.length} servicios).`);
+        }
+
+        prediccion = `### Predicción de Asistencia IA (Modo Demo - Sin API Key)
 
 Basándome en los datos históricos recientes de este servicio, se proyecta una asistencia estimada de **${totalEsperado} niños** en el próximo servicio.
 
@@ -124,12 +159,13 @@ Basándome en los datos históricos recientes de este servicio, se proyecta una 
 ${analisisAulas.length > 0 ? analisisAulas.join("\n") : "No hay suficientes registros históricos por aula para el análisis detallado."}
 
 *Nota: Esta predicción se estimó usando el promedio histórico local del sistema debido a que no se ha configurado la API Key de NVIDIA.*`;
-    } else {
-      const prompt = `Basándote en estos datos históricos de asistencia del ministerio de niños, predice cuántos niños llegarán al próximo servicio por aula. Datos: ${JSON.stringify(historyData)}. Responde en español con un análisis breve por aula y el total esperado.`;
-      prediccion = await callNvidia(prompt);
+      } else {
+        const prompt = `Basándote en estos datos históricos de asistencia del ministerio de niños, predice cuántos niños llegarán al próximo servicio por aula. Datos: ${JSON.stringify(historyData)}. Responde en español con un análisis breve por aula y el total esperado. Utiliza formato markdown (tablas, listas, negritas) para presentarlo de manera limpia.`;
+        prediccion = await callNvidia(prompt);
+      }
     }
 
-    sendJson(res, 200, { prediccion });
+    sendJson(res, 200, { prediccion, historyData });
   } catch (error) {
     console.error("[IA - prediccion]", error);
     sendError(res, 500, "Error al generar predicción de asistencia con IA.", {
@@ -281,9 +317,19 @@ El servicio **${serviceName}** del **${fecha}** se completó con éxito, registr
   }
 }
 
+function buildHistoryContext(history) {
+  if (!history || !Array.isArray(history) || history.length === 0) {
+    return "";
+  }
+  // Tomar los últimos 6 mensajes (usuario + asistente)
+  const recentHistory = history.slice(-6);
+  return "Historial reciente de la conversación para contexto:\n" +
+    recentHistory.map(m => `${m.sender === 'user' ? 'Usuario' : 'Asistente'}: ${m.text}`).join("\n") + "\n\n";
+}
+
 async function handleIaChat(req, res) {
   try {
-    const { message } = await readJsonBody(req);
+    const { message, history } = await readJsonBody(req);
 
     if (!message || typeof message !== "string" || !message.trim()) {
       return sendError(res, 400, "El mensaje es requerido.", {
@@ -292,6 +338,7 @@ async function handleIaChat(req, res) {
     }
 
     const question = message.trim();
+    const historyContext = buildHistoryContext(history);
 
     // 1. Traducir pregunta a SQL usando NVIDIA LLM
     const systemPromptSql = `
@@ -324,7 +371,7 @@ Instrucciones para generar SQL:
 - Si pregunta por el domingo con más asistencia, puedes contar asistencias con presente = TRUE agrupado por fecha donde EXTRACT(DOW FROM fecha) = 0 o TO_CHAR(fecha, 'DY') o similar y ordenar desc limite 1.
 - Si pregunta por cuántos niños nuevos se registraron este mes, usa la fecha de creado_en de la tabla ninos.
 
-Pregunta del usuario: "${question}"
+${historyContext}Pregunta del usuario (o seguimiento): "${question}"
 SQL:`;
 
     let generatedSql;
@@ -400,17 +447,18 @@ ${rowsText}
       }
     } else {
       const systemPromptResponse = `
-Eres el Asistente IA del sistema LIDERA para un ministerio de niños de una iglesia.
+Eres el Asistente del sistema LIDERA para un ministerio de niños de una iglesia.
 El usuario te ha hecho la siguiente pregunta sobre la base de datos: "${question}".
 
-Para responder de forma exacta y basada en la realidad, el sistema tradujo su pregunta a SQL y la ejecutó en la base de datos.
+${historyContext}Para responder de forma exacta y basada en la realidad, el sistema tradujo su pregunta a SQL y la ejecutó en la base de datos.
 Consulta SQL ejecutada: "${generatedSql}"
 ${queryError ? `Error al ejecutar la consulta: ${queryError}` : `Resultados obtenidos en formato JSON: ${JSON.stringify(queryResults)}`}
 
 Instrucciones:
-- Genera una respuesta amigable, clara, precisa y directa en español que responda a la pregunta original del usuario usando los datos provistos.
+- Genera una respuesta amigable, clara, precisa y directa en español que responda a la pregunta original o de seguimiento del usuario usando los datos provistos y el contexto de la conversación.
 - No muestres la consulta SQL ni los datos JSON crudos al usuario a menos que te lo pida explícitamente, pero puedes citar los números y nombres específicos con total confianza.
 - Si hubo un error en la consulta o el resultado está vacío, explica de manera amable que no se encontraron registros que coincidan o que no tienes suficiente información para responder a esa pregunta exacta en este momento.
+- Ten en cuenta el historial de mensajes anterior para comprender a qué se refieren las palabras de seguimiento como "otro", "el segundo", "el maestro que faltó", etc., y mantén la coherencia de la conversación.
 `;
       answer = await callNvidia(systemPromptResponse);
     }
@@ -418,7 +466,7 @@ Instrucciones:
     sendJson(res, 200, { response: answer });
   } catch (error) {
     console.error("[IA - chat]", error);
-    sendError(res, 500, "Error al procesar la consulta con el Asistente IA.", {
+    sendError(res, 500, "Error al procesar la consulta con el Asistente.", {
       operation: "handleIaChat",
       detail: error.message
     });

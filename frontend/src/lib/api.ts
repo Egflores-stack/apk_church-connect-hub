@@ -721,7 +721,31 @@ export async function getIaPrediccionAsistencia(servicioId?: string) {
     params.set("servicioId", servicioId);
   }
   const query = params.toString();
-  return apiFetch<{ prediccion: string }>(`/api/ia/prediccion-asistencia${query ? `?${query}` : ""}`);
+  return apiFetch<{ prediccion: string; historyData: any[] }>(`/api/ia/prediccion-asistencia${query ? `?${query}` : ""}`);
+}
+
+export async function ajustarIaPrediccionAsistencia(payload: {
+  message: string;
+  history: { sender: "user" | "ia"; text: string }[];
+  historyData: any[];
+  servicioId?: string;
+}) {
+  const params = new URLSearchParams();
+  if (payload.servicioId && payload.servicioId !== "auto") {
+    params.set("servicioId", payload.servicioId);
+  }
+  const query = params.toString();
+  return apiFetch<{ prediccion: string; historyData: any[] }>(
+    `/api/ia/prediccion-asistencia${query ? `?${query}` : ""}`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        message: payload.message,
+        history: payload.history,
+        historyData: payload.historyData,
+      }),
+    }
+  );
 }
 
 export async function generarResumenServicio(servicioId: number, fecha: string) {
@@ -731,10 +755,10 @@ export async function generarResumenServicio(servicioId: number, fecha: string) 
   });
 }
 
-export async function enviarIaChat(message: string) {
+export async function enviarIaChat(message: string, history?: { sender: "user" | "ia"; text: string }[]) {
   return apiFetch<{ response: string }>("/api/ia/chat", {
     method: "POST",
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, history }),
   });
 }
 
