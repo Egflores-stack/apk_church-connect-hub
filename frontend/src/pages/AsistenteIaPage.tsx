@@ -39,8 +39,30 @@ export default function AsistenteIaPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [progressMessage, setProgressMessage] = useState("Analizando tu pregunta...");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Perceived loading message transitions
+  useEffect(() => {
+    if (!loading) {
+      setProgressMessage("Analizando tu pregunta...");
+      return;
+    }
+
+    const stage1 = setTimeout(() => {
+      setProgressMessage("Buscando información exacta en la base de datos...");
+    }, 2000);
+
+    const stage2 = setTimeout(() => {
+      setProgressMessage("Redactando una respuesta clara y detallada...");
+    }, 4500);
+
+    return () => {
+      clearTimeout(stage1);
+      clearTimeout(stage2);
+    };
+  }, [loading]);
 
   // Auto scroll to bottom when messages change
   useEffect(() => {
@@ -90,8 +112,8 @@ export default function AsistenteIaPage() {
   return (
     <AppLayout>
       <PageHeader
-        title="Asistente de Consultas IA"
-        description="Pregunta en lenguaje natural sobre la asistencia, maestros, niños y estadísticas del ministerio. La IA formulará la consulta SQL segura correspondiente y responderá con los datos exactos."
+        title="¡Hola! Soy tu Asistente IA 👋"
+        description="Pregúntame lo que quieras sobre la asistencia, los niños, los maestros o el ministerio, y te ayudo a encontrar la respuesta."
       />
 
       <div className="flex flex-col h-[calc(100vh-14rem)] min-h-[480px] rounded-2xl border border-border/50 bg-card overflow-hidden shadow-sm animate-fade-in">
@@ -170,7 +192,7 @@ export default function AsistenteIaPage() {
                   </div>
                   <div className="rounded-2xl px-4 py-3.5 bg-muted/40 border border-border/40 text-sm text-muted-foreground rounded-tl-none flex items-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span>Consultando base de datos y redactando respuesta...</span>
+                    <span>{progressMessage}</span>
                   </div>
                 </div>
               )}
