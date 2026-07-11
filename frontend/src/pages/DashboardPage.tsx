@@ -11,9 +11,11 @@ import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getAppNotifications, getAdvancedReport, getDashboard, getUpcomingBirthdays, getServicios, getIaPrediccionAsistencia } from "@/lib/api";
+import { getAppNotifications, getAdvancedReport, getDashboard, getUpcomingBirthdays, getServicios, getIaPrediccionAsistencia, ajustarIaPrediccionAsistencia } from "@/lib/api";
 import { hasPermission } from "@/lib/auth";
 import type { AdvancedReportResponse, AppNotification, DashboardSummary, UpcomingBirthday, Servicio } from "@/types";
+import { MarkdownRenderer } from "@/components/shared/MarkdownRenderer";
+import { toast } from "sonner";
 
 function getMonthFromIsoDate(value?: string) {
   if (!value || typeof value !== "string") {
@@ -142,8 +144,18 @@ export default function DashboardPage() {
   const [selectedServicioId, setSelectedServicioId] = useState<string>("auto");
   const [calendarOpen, setCalendarOpen] = useState(false);
 
-  const [prediction, setPrediction] = useState<string>("");
+  interface PredictionMessage {
+    id: string;
+    sender: "user" | "ia";
+    text: string;
+    timestamp: Date;
+  }
+
+  const [predictionMessages, setPredictionMessages] = useState<PredictionMessage[]>([]);
+  const [predictionInput, setPredictionInput] = useState("");
   const [loadingPrediction, setLoadingPrediction] = useState(false);
+  const [loadingPredictionAdjustment, setLoadingPredictionAdjustment] = useState(false);
+  const [originalHistoryData, setOriginalHistoryData] = useState<any[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -153,12 +165,28 @@ export default function DashboardPage() {
       try {
         const data = await getIaPrediccionAsistencia(selectedServicioId);
         if (mounted) {
-          setPrediction(data.prediccion);
+          setPredictionMessages([
+            {
+              id: "initial",
+              sender: "ia",
+              text: data.prediccion,
+              timestamp: new Date(),
+            }
+          ]);
+          setOriginalHistoryData(data.historyData || []);
         }
       } catch (err) {
         console.error("Error fetching IA prediction:", err);
         if (mounted) {
-          setPrediction("No se pudo cargar la predicción de asistencia de IA.");
+          setPredictionMessages([
+            {
+              id: "error",
+              sender: "ia",
+              text: "No se pudo cargar la predicción de asistencia de IA.",
+              timestamp: new Date(),
+            }
+          ]);
+          setOriginalHistoryData([]);
         }
       } finally {
         if (mounted) {
@@ -173,6 +201,55 @@ export default function DashboardPage() {
       mounted = false;
     };
   }, [selectedServicioId]);
+
+  const handlePredictionAdjustment = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!predictionInput.trim() || loadingPredictionAdjustment) return;
+
+    const textToSend = predictionInput.trim();
+    const userMsg: PredictionMessage = {
+      id: Math.random().toString(36).substring(7),
+      sender: "user",
+      text: textToSend,
+      timestamp: new Date(),
+    };
+
+    setPredictionMessages((prev) => [...prev, userMsg]);
+    setPredictionInput("");
+    setLoadingPredictionAdjustment(true);
+
+    try {
+      const historyToSend = predictionMessages.map(m => ({ sender: m.sender, text: m.text }));
+      const data = await ajustarIaPrediccionAsistencia({
+        message: textToSend,
+        history: historyToSend,
+        historyData: originalHistoryData,
+        servicioId: selectedServicioId,
+      });
+
+      const iaMsg: PredictionMessage = {
+        id: Math.random().toString(36).substring(7),
+        sender: "ia",
+        text: data.prediccion,
+        timestamp: new Date(),
+      };
+
+      setPredictionMessages((prev) => [...prev, iaMsg]);
+    } catch (err) {
+      console.error("Error adjusting prediction:", err);
+      toast.error("Error al ajustar la predicción con IA.");
+
+      const errMsg: PredictionMessage = {
+        id: Math.random().toString(36).substring(7),
+        sender: "ia",
+        text: "Lo siento, ocurrió un error al intentar ajustar la predicción. Por favor, intenta de nuevo.",
+        timestamp: new Date(),
+      };
+      setPredictionMessages((prev) => [...prev, errMsg]);
+    } finally {
+      setLoadingPredictionAdjustment(false);
+    }
+  };
 
   useEffect(() => {
     async function loadServicios() {
@@ -611,9 +688,71 @@ export default function DashboardPage() {
               <span>Calculando predicción con IA...</span>
             </div>
           ) : (
-            <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
-              {prediction || "No hay predicción disponible para este servicio."}
-            </p>
+            <div className="space-y-4">
+              {/* Conversational flow */}
+              <div className="space-y-4 max-h-[400px] overflow-y-auto pr-1">
+                {predictionMessages.map((msg) => {
+                  const isUser = msg.sender === "user";
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex items-start gap-3 ${isUser ? "justify-end" : "justify-start"}`}
+                    >
+                      {!isUser && (
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-600">
+                          <Sparkles className="h-4 w-4" />
+                        </div>
+                      )}
+                      <div
+                        className={`rounded-2xl px-4 py-3 max-w-[85%] text-sm leading-relaxed shadow-sm ${
+                          isUser
+                            ? "bg-violet-600 text-white rounded-tr-none"
+                            : "bg-slate-50 border border-slate-100 text-foreground rounded-tl-none"
+                        }`}
+                      >
+                        {isUser ? msg.text : <MarkdownRenderer content={msg.text} />}
+                        <div
+                          className={`text-[10px] mt-1 ${
+                            isUser ? "text-violet-200 text-right" : "text-muted-foreground text-left"
+                          }`}
+                        >
+                          {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {loadingPredictionAdjustment && (
+                  <div className="flex items-start gap-3 justify-start animate-pulse">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-600">
+                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                    </div>
+                    <div className="rounded-2xl px-4 py-3 bg-slate-50 border border-slate-100 text-sm text-muted-foreground rounded-tl-none flex items-center gap-2">
+                      <span>Ajustando predicción con IA...</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Follow up box */}
+              <form onSubmit={handlePredictionAdjustment} className="flex gap-2 pt-2 border-t">
+                <Input
+                  value={predictionInput}
+                  onChange={(e) => setPredictionInput(e.target.value)}
+                  placeholder="¿Deseas que ajuste las predicciones considerando algún factor adicional? (ej: lluvia, evento especial, feriado...)"
+                  disabled={loadingPredictionAdjustment}
+                  className="flex-1 text-sm h-10 rounded-xl"
+                />
+                <Button
+                  type="submit"
+                  disabled={loadingPredictionAdjustment || !predictionInput.trim()}
+                  className="h-10 px-4 bg-violet-600 hover:bg-violet-700 text-white rounded-xl shrink-0"
+                >
+                  Enviar
+                </Button>
+              </form>
+            </div>
           )}
         </div>
       </div>

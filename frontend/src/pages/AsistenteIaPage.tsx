@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
+import { MarkdownRenderer } from "@/components/shared/MarkdownRenderer";
 import { enviarIaChat } from "@/lib/api";
 import { getAuthUser, hasPermission } from "@/lib/auth";
 
@@ -31,7 +32,7 @@ export default function AsistenteIaPage() {
   // Restricción de acceso para Admin y Supervisor
   useEffect(() => {
     if (!user || (user.role !== "admin" && user.role !== "supervisor")) {
-      toast.error("No tienes acceso al Asistente IA.");
+      toast.error("No tienes acceso al Asistente.");
       navigate("/", { replace: true });
     }
   }, [user, navigate]);
@@ -79,12 +80,14 @@ export default function AsistenteIaPage() {
       timestamp: new Date()
     };
 
+    const historyToSend = messages.map((m) => ({ sender: m.sender, text: m.text }));
+
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setLoading(true);
 
     try {
-      const response = await enviarIaChat(textToSend.trim());
+      const response = await enviarIaChat(textToSend.trim(), historyToSend);
 
       const iaMessage: ChatMessage = {
         id: Math.random().toString(36).substring(7),
@@ -112,7 +115,7 @@ export default function AsistenteIaPage() {
   return (
     <AppLayout>
       <PageHeader
-        title="¡Hola! Soy tu Asistente IA 👋"
+        title="¡Hola! Soy tu Asistente 👋"
         description="Pregúntame lo que quieras sobre la asistencia, los niños, los maestros o el ministerio, y te ayudo a encontrar la respuesta."
       />
 
@@ -125,7 +128,7 @@ export default function AsistenteIaPage() {
                 <Sparkles className="h-8 w-8 animate-pulse" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-bold text-foreground">¡Bienvenido al Asistente Ministerial con IA!</h3>
+                <h3 className="text-xl font-bold text-foreground">¡Bienvenido al Asistente Ministerial!</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Puedes preguntarme lo que quieras sobre el ministerio infantil en lenguaje natural. Yo analizaré la base de datos de LIDERA en tiempo real para darte respuestas exactas.
                 </p>
@@ -164,10 +167,10 @@ export default function AsistenteIaPage() {
                       className={`rounded-2xl px-4 py-3.5 max-w-[80%] text-sm leading-relaxed shadow-sm ${
                         isUser
                           ? "bg-primary text-primary-foreground rounded-tr-none"
-                          : "bg-muted/40 border border-border/40 text-foreground rounded-tl-none whitespace-pre-line"
+                          : "bg-muted/40 border border-border/40 text-foreground rounded-tl-none"
                       }`}
                     >
-                      {message.text}
+                      {isUser ? message.text : <MarkdownRenderer content={message.text} />}
                       <div
                         className={`text-[10px] mt-1.5 ${
                           isUser ? "text-primary-foreground/75 text-right" : "text-muted-foreground text-left"

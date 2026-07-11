@@ -513,7 +513,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ── Inteligencia Artificial ──
-    if (pathname === "/api/ia/prediccion-asistencia" && req.method === "GET") {
+    if (pathname === "/api/ia/prediccion-asistencia" && (req.method === "GET" || req.method === "POST")) {
       const auth = await requirePermission(req, res, "dashboard.view");
       if (!auth) return;
       await handlePrediccionAsistencia(req, res);
@@ -529,7 +529,7 @@ const server = http.createServer(async (req, res) => {
       const auth = await authenticateRequest(req, res);
       if (!auth) return;
       if (auth.user.role !== "admin" && auth.user.role !== "supervisor") {
-        sendError(res, 403, "No tienes permiso para acceder al Asistente IA.");
+        sendError(res, 403, "No tienes permiso para acceder al Asistente.");
         return;
       }
       await handleIaChat(req, res);
