@@ -19,7 +19,7 @@ const emptyForm: Omit<Maestro, "id"> = {
   telefono: "",
   email: "",
   fechaCumpleanos: "",
-  genero: "M",
+  genero: "Varon",
   grupo: "3-6",
   turno: "grupo-a",
   estado: "activo",
@@ -74,12 +74,20 @@ export default function MaestrosPage() {
   function openEdit(maestro: Maestro) {
     setEditingMaestro(maestro);
     const initialFecha = maestro.fechaCumpleanos ? new Date(maestro.fechaCumpleanos).toISOString().slice(0, 10) : "";
+    let normalizedGenero = maestro.genero;
+    if (normalizedGenero === "M" || normalizedGenero === "Masculino" || normalizedGenero === "masculino" || normalizedGenero === "Varon") {
+      normalizedGenero = "Varon";
+    } else if (normalizedGenero === "F" || normalizedGenero === "Femenino" || normalizedGenero === "femenino" || normalizedGenero === "Mujer") {
+      normalizedGenero = "Mujer";
+    } else {
+      normalizedGenero = "Varon";
+    }
     setForm({
       nombre: maestro.nombre,
       telefono: maestro.telefono || "",
       email: maestro.email || "",
       fechaCumpleanos: initialFecha,
-      genero: maestro.genero || "M",
+      genero: normalizedGenero,
       grupo: maestro.grupo || "3-6",
       turno: maestro.turno,
       estado: maestro.estado,
@@ -227,7 +235,7 @@ export default function MaestrosPage() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Género</Label>
-                  <p className="text-sm">{viewingMaestro.genero === "F" ? "Femenino" : "Masculino"}</p>
+                  <p className="text-sm">{(viewingMaestro.genero === "F" || viewingMaestro.genero === "Mujer" || viewingMaestro.genero === "Femenino" || viewingMaestro.genero === "femenino") ? "Femenino" : "Masculino"}</p>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Cumpleaños</Label>
@@ -281,11 +289,11 @@ export default function MaestrosPage() {
               </div>
               <div className="space-y-2">
                 <Label>Genero</Label>
-                <Select value={form.genero || "M"} onValueChange={(value) => setForm({ ...form, genero: value })}>
+                <Select value={form.genero || "Varon"} onValueChange={(value) => setForm({ ...form, genero: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="M">Masculino</SelectItem>
-                    <SelectItem value="F">Femenino</SelectItem>
+                    <SelectItem value="Varon">Masculino</SelectItem>
+                    <SelectItem value="Mujer">Femenino</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
