@@ -1,52 +1,19 @@
 const { getNotificationSettings } = require("./reminders");
+const { enviarWhatsApp } = require("./whatsapp");
 
 /**
- * Envia un mensaje de WhatsApp generico a traves de WaSender
+ * Envia un mensaje de WhatsApp a traves de la integración Baileys
  */
 async function sendWhatsApp(phone, message) {
   try {
     const settings = await getNotificationSettings();
 
     if (!settings.wasenderEnabled) {
-      console.log(`[wasender] Envío de WhatsApp deshabilitado. Mensaje no enviado a ${phone}`);
+      console.log(`[wasender] Envío de WhatsApp deshabilitado en configuración. Mensaje no enviado a ${phone}`);
       return false;
     }
 
-    if (!settings.wasenderBaseUrl || !settings.wasenderApiKey) {
-      console.log(`[wasender] WaSender no configurado (falta API Key o URL). Intento de mensaje a ${phone}: "${message}"`);
-      return false;
-    }
-
-    const cleanPhone = String(phone).replace(/\D/g, "");
-    if (!cleanPhone) {
-      console.warn("[wasender] Teléfono vacío o inválido para envío de WhatsApp.");
-      return false;
-    }
-
-    const url = `${settings.wasenderBaseUrl.replace(/\/$/, "")}/api/send`;
-    
-    console.log(`[wasender] Enviando WhatsApp a ${cleanPhone} a traves de ${url}...`);
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${settings.wasenderApiKey}`
-      },
-      body: JSON.stringify({
-        phone: cleanPhone,
-        message: message
-      })
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`[wasender] Error al enviar WhatsApp: ${response.status} ${response.statusText} - ${errorText}`);
-      return false;
-    }
-
-    console.log(`[wasender] Mensaje enviado con éxito a ${cleanPhone}`);
-    return true;
+    return await enviarWhatsApp(phone, message);
   } catch (error) {
     console.error(`[wasender] Error de conexión al enviar WhatsApp a ${phone}:`, error.message);
     return false;
