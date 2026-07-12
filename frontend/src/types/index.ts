@@ -290,6 +290,8 @@ export interface Servicio {
   hora: string;
   tipo: "regular" | "especial";
   fechaEspecial?: string | null;
+  duracionMinutos?: number;
+  cierreAutomatico?: boolean;
   estado: Estado;
 }
 

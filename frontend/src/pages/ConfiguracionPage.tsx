@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell, CalendarDays, Pencil, Plus, Save, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { getAuthUser } from "@/lib/auth";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -52,6 +53,7 @@ const emptyServiceForm: Omit<Servicio, "id"> = {
   tipo: "regular",
   fechaEspecial: null,
   duracionMinutos: 90,
+  cierreAutomatico: true,
   estado: "activo",
 };
 
@@ -84,6 +86,28 @@ export default function ConfiguracionPage() {
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
   const [birthdays, setBirthdays] = useState<UpcomingBirthday[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const user = getAuthUser();
+  const canEdit = user?.role === "admin" || user?.role === "supervisor";
+
+  async function handleToggleCierreAutomatico(servicio: Servicio) {
+    try {
+      const updated = await updateServicio(servicio.id, {
+        nombre: servicio.nombre,
+        diaSemana: servicio.diaSemana,
+        hora: servicio.hora,
+        tipo: servicio.tipo,
+        fechaEspecial: servicio.fechaEspecial || null,
+        duracionMinutos: servicio.duracionMinutos,
+        estado: servicio.estado,
+        cierreAutomatico: servicio.cierreAutomatico === false ? true : false,
+      });
+      setServicios((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      toast.success(updated.cierreAutomatico ? "Cierre automático activado." : "Cierre automático desactivado.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo actualizar el servicio.");
+    }
+  }
 
   useEffect(() => {
     async function loadData() {
@@ -139,6 +163,7 @@ export default function ConfiguracionPage() {
       tipo: servicio.tipo,
       fechaEspecial: servicio.fechaEspecial || null,
       duracionMinutos: servicio.duracionMinutos || 90,
+      cierreAutomatico: servicio.cierreAutomatico !== false,
       estado: servicio.estado,
     });
   }
@@ -210,16 +235,17 @@ export default function ConfiguracionPage() {
 
           <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
             <div className="overflow-hidden rounded-lg border border-border/50">
-              <div className="grid grid-cols-[1.5fr_1fr_0.8fr_0.8fr_auto] gap-3 border-b border-border/50 bg-muted/50 px-4 py-3 text-xs font-semibold uppercase text-muted-foreground">
+              <div className="grid grid-cols-[1.5fr_1fr_0.8fr_1.1fr_0.8fr_auto] gap-3 border-b border-border/50 bg-muted/50 px-4 py-3 text-xs font-semibold uppercase text-muted-foreground">
                 <span>Nombre</span>
                 <span>Dia</span>
                 <span>Hora</span>
+                <span>Cierre auto.</span>
                 <span>Estado</span>
                 <span className="text-right">Acciones</span>
               </div>
               <div className="divide-y divide-border/30">
                 {servicios.map((servicio) => (
-                  <div key={servicio.id} className="grid grid-cols-[1.5fr_1fr_0.8fr_0.8fr_auto] items-center gap-3 px-4 py-3">
+                  <div key={servicio.id} className="grid grid-cols-[1.5fr_1fr_0.8fr_1.1fr_0.8fr_auto] items-center gap-3 px-4 py-3">
                     <div>
                       <p className="text-sm font-medium text-foreground">{servicio.nombre}</p>
                       <p className="text-xs text-muted-foreground">
@@ -228,6 +254,13 @@ export default function ConfiguracionPage() {
                     </div>
                     <span className="text-sm capitalize text-muted-foreground">{servicio.diaSemana}</span>
                     <span className="text-sm text-muted-foreground">{servicio.hora}</span>
+                    <div>
+                      <Switch
+                        checked={servicio.cierreAutomatico !== false}
+                        disabled={!canEdit}
+                        onCheckedChange={() => handleToggleCierreAutomatico(servicio)}
+                      />
+                    </div>
                     <Badge variant={servicio.estado === "activo" ? "default" : "secondary"}>{servicio.estado}</Badge>
                     <div className="flex justify-end gap-1">
                       <Button type="button" variant="ghost" size="icon" onClick={() => editService(servicio)}>
@@ -271,6 +304,8 @@ export default function ConfiguracionPage() {
                     <SelectItem value="especial">Especial</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-3 items-center pt-1">
                 <Select value={serviceForm.estado} onValueChange={(value) => setServiceForm({ ...serviceForm, estado: value as Servicio["estado"] })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -278,6 +313,15 @@ export default function ConfiguracionPage() {
                     <SelectItem value="inactivo">Inactivo</SelectItem>
                   </SelectContent>
                 </Select>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="form-cierre-auto"
+                    checked={serviceForm.cierreAutomatico !== false}
+                    onCheckedChange={(checked) => setServiceForm({ ...serviceForm, cierreAutomatico: checked })}
+                    disabled={!canEdit}
+                  />
+                  <Label htmlFor="form-cierre-auto" className="text-xs cursor-pointer">Cierre auto.</Label>
+                </div>
               </div>
               {serviceForm.tipo === "especial" && (
                 <Input type="date" value={serviceForm.fechaEspecial || ""} onChange={(e) => setServiceForm({ ...serviceForm, fechaEspecial: e.target.value })} />

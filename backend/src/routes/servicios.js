@@ -17,6 +17,7 @@ function normalizePayload(payload) {
     tipo: String(payload.tipo || "regular").trim().toLowerCase(),
     fechaEspecial: payload.fechaEspecial || payload.fecha_especial || null,
     duracionMinutos: Number(payload.duracionMinutos || payload.duracion_minutos) || 90,
+    cierreAutomatico: payload.cierreAutomatico !== undefined ? !!payload.cierreAutomatico : (payload.cierre_automatico !== undefined ? !!payload.cierre_automatico : undefined),
     estado: String(payload.estado || "activo").trim().toLowerCase(),
   };
 }

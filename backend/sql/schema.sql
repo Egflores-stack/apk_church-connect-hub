@@ -185,10 +185,15 @@ CREATE TABLE IF NOT EXISTS servicios (
   tipo VARCHAR(20) NOT NULL DEFAULT 'regular' CHECK (tipo IN ('regular', 'especial')),
   fecha_especial DATE,
   duracion_minutos INTEGER NOT NULL DEFAULT 90,
+  cierre_automatico BOOLEAN NOT NULL DEFAULT TRUE,
   estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'inactivo')),
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+-- Migración: Agregar columna cierre_automatico a servicios
+ALTER TABLE servicios ADD COLUMN IF NOT EXISTS cierre_automatico BOOLEAN NOT NULL DEFAULT TRUE;
+UPDATE servicios SET cierre_automatico = FALSE WHERE nombre = 'Domingo 10AM';
 
 ALTER TABLE servicios ADD COLUMN IF NOT EXISTS duracion_minutos INTEGER NOT NULL DEFAULT 90;
 
