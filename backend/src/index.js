@@ -566,10 +566,10 @@ const server = http.createServer(async (req, res) => {
 
     // ── Cumpleanos ──
     if (pathname === "/api/cumpleanos/proximos" && req.method === "GET") {
-      const auth = await requirePermission(req, res, "dashboard.view");
+      const auth = await requireAnyPermission(req, res, ["dashboard.view", "attendance.manage", "ninos.manage"]);
       if (!auth) return;
       const days = Number(url.searchParams.get("days") || 30);
-      sendJson(res, 200, await listUpcomingBirthdays(days));
+      sendJson(res, 200, await listUpcomingBirthdays(days, auth.user));
       return;
     }
     if (pathname === "/api/cumpleanos/sync-calendar" && req.method === "POST") {
