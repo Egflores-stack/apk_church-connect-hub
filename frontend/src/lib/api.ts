@@ -159,7 +159,7 @@ async function apiFetchPaginatedArray<T>(path: string, params: URLSearchParams =
   return items;
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
   let response: Response;
 

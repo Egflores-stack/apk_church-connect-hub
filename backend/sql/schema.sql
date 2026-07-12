@@ -424,3 +424,23 @@ CREATE TABLE IF NOT EXISTS servicio_resumenes_ia (
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT servicio_resumenes_ia_pkey PRIMARY KEY (fecha, servicio_id)
 );
+
+-- ── SISTEMA DE CHAT POR AULA CON ENRUTAMIENTO AUTOMÁTICO ──
+CREATE TABLE IF NOT EXISTS chats (
+  id SERIAL PRIMARY KEY,
+  grupo VARCHAR(20) NOT NULL,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
+  CONSTRAINT chats_grupo_servicio_unique UNIQUE (grupo, servicio_id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id SERIAL PRIMARY KEY,
+  chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  usuario_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  tipo_usuario VARCHAR(50) NOT NULL, -- 'digitador', 'maestro', 'staff', 'admin', 'supervisor'
+  contenido TEXT NOT NULL,
+  leido BOOLEAN NOT NULL DEFAULT FALSE,
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
+  actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
+);

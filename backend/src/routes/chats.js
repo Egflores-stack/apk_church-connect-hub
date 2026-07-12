@@ -1,6 +1,22 @@
 const db = require("../db");
 const { sendJson, sendError } = require("../http");
 const { validateRequired } = require("../middleware/validator");
+const { broadcastToRoom } = require("../websocket");
+
+async function getOrCreateChat(grupo, servicioId) {
+  const check = await db.query(
+    "SELECT * FROM chats WHERE grupo = $1 AND servicio_id = $2",
+    [grupo, servicioId]
+  );
+  if (check.rows.length > 0) {
+    return check.rows[0];
+  }
+  const result = await db.query(
+    "INSERT INTO chats (grupo, servicio_id) VALUES ($1, $2) ON CONFLICT (grupo, servicio_id) DO UPDATE SET grupo = EXCLUDED.grupo RETURNING *",
+    [grupo, servicioId]
+  );
+  return result.rows[0];
+}
 
 async function handleListChats(req, res, user) {
   if (!user.permissions.includes("chats.view")) {
@@ -8,43 +24,47 @@ async function handleListChats(req, res, user) {
   }
 
   try {
-    const { turno } = req.query;
-    const maestroResult = await db.query(
-      "SELECT grupo FROM maestros WHERE id IN (SELECT usuario_id FROM users WHERE id = $1)",
-      [user.id]
-    );
-    const staffResult = await db.query(
-      "SELECT * FROM staff WHERE id IN (SELECT usuario_id FROM users WHERE id = $1)",
-      [user.id]
-    );
+    const { servicioId } = req.query;
+    let targetServicioId = servicioId ? Number(servicioId) : null;
 
-    let chats = [];
-
-    if (maestroResult.rows.length > 0) {
-      const maestroGrupo = maestroResult.rows[0].grupo;
-      const query = turno
-        ? "SELECT * FROM chats WHERE grupo = $1 AND turno = $2"
-        : "SELECT * FROM chats WHERE grupo = $1";
-      const params = turno ? [maestroGrupo, turno] : [maestroGrupo];
-      const result = await db.query(query, params);
-      chats = result.rows;
-    } else if (staffResult.rows.length > 0) {
-      const query = turno
-        ? "SELECT * FROM chats WHERE turno = $1 ORDER BY grupo"
-        : "SELECT * FROM chats ORDER BY grupo";
-      const params = turno ? [turno] : [];
-      const result = await db.query(query, params);
-      chats = result.rows;
-    } else if (user.permissions.includes("chats.manage_participants")) {
-      const query = turno
-        ? "SELECT * FROM chats WHERE turno = $1 ORDER BY grupo"
-        : "SELECT * FROM chats ORDER BY grupo";
-      const params = turno ? [turno] : [];
-      const result = await db.query(query, params);
-      chats = result.rows;
+    if (!targetServicioId) {
+      const serviceResult = await db.query(
+        "SELECT id FROM servicios WHERE estado = 'activo' LIMIT 1"
+      );
+      targetServicioId = serviceResult.rows[0]?.id || null;
     }
 
-    sendJson(res, 200, { chats });
+    if (!targetServicioId) {
+      return sendJson(res, 200, { chats: [] });
+    }
+
+    // Auto-create/ensure chats exist for the basic catalog classrooms
+    const catalogResult = await db.query("SELECT aulas FROM system_catalogs WHERE id = 1");
+    const aulas = catalogResult.rows[0]?.aulas || ["3-6", "7-9", "10-12"];
+
+    for (const aula of aulas) {
+      await getOrCreateChat(aula, targetServicioId);
+    }
+
+    let queryStr = "SELECT * FROM chats WHERE servicio_id = $1";
+    let params = [targetServicioId];
+
+    if (user.role === "maestro") {
+      const maestroResult = await db.query(
+        "SELECT grupo FROM maestros WHERE id = $1 OR LOWER(email) = LOWER($2) LIMIT 1",
+        [user.maestroId, user.email]
+      );
+      if (maestroResult.rows.length > 0 && maestroResult.rows[0].grupo) {
+        queryStr += " AND grupo = $2";
+        params.push(maestroResult.rows[0].grupo);
+      } else {
+        // If teacher has no assigned classroom, return nothing
+        return sendJson(res, 200, { chats: [] });
+      }
+    }
+
+    const result = await db.query(queryStr, params);
+    sendJson(res, 200, { chats: result.rows });
   } catch (err) {
     sendError(res, 500, "Error al obtener chats", { error: err.message });
   }
@@ -56,7 +76,7 @@ async function handleGetChatMessages(req, res, user) {
   }
 
   const { chatId } = req.params;
-  const { limit = 50, offset = 0 } = req.query;
+  const { limit = 100, offset = 0 } = req.query;
 
   try {
     validateRequired(chatId, "chatId");
@@ -73,7 +93,7 @@ async function handleGetChatMessages(req, res, user) {
        FROM chat_messages m
        LEFT JOIN users u ON m.usuario_id = u.id
        WHERE m.chat_id = $1
-       ORDER BY m.creado_en DESC
+       ORDER BY m.creado_en ASC
        LIMIT $2 OFFSET $3`,
       [chatId, limit, offset]
     );
@@ -103,20 +123,38 @@ async function handleSaveMessage(req, res, user) {
       return sendError(res, 404, "Chat no encontrado");
     }
 
-    const tipoUsuario = user.role === "admin" || user.role === "supervisor"
-      ? "staff"
-      : user.role === "digitador"
-      ? "maestro"
-      : "staff";
-
     const result = await db.query(
       `INSERT INTO chat_messages (chat_id, usuario_id, tipo_usuario, contenido, leido)
        VALUES ($1, $2, $3, $4, FALSE)
        RETURNING *`,
-      [chatId, user.id, tipoUsuario, contenido]
+      [chatId, user.id, user.role, contenido]
     );
 
-    sendJson(res, 201, { message: result.rows[0] });
+    // Get user name to return formatted message
+    const withUser = {
+      ...result.rows[0],
+      usuario_nombre: user.nombre
+    };
+
+    // Broadcast to websocket room
+    const chatInfo = chatResult.rows[0];
+    broadcastToRoom(chatInfo.grupo, chatInfo.servicio_id, {
+      type: "text-message",
+      message: {
+        id: withUser.id,
+        chat_id: withUser.chat_id,
+        usuario_id: withUser.usuario_id,
+        usuario_nombre: withUser.usuario_nombre,
+        tipo_usuario: withUser.tipo_usuario,
+        contenido: withUser.contenido,
+        leido: withUser.leido,
+        creado_en: withUser.creado_en,
+      },
+      grupo: chatInfo.grupo,
+      servicioId: chatInfo.servicio_id
+    });
+
+    sendJson(res, 201, { message: withUser });
   } catch (err) {
     sendError(res, 500, "Error al guardar mensaje", { error: err.message });
   }
@@ -183,10 +221,51 @@ async function handleSearchMessages(req, res, user) {
   }
 }
 
+// Helper endpoint for auto-routing children
+async function handleResolveChildChat(req, res, user) {
+  if (!user.permissions.includes("chats.view")) {
+    return sendError(res, 403, "No tiene permisos");
+  }
+
+  try {
+    const { ninoId, servicioId } = req.query;
+    validateRequired(ninoId, "ninoId");
+
+    let targetServicioId = servicioId ? Number(servicioId) : null;
+    if (!targetServicioId) {
+      const serviceResult = await db.query(
+        "SELECT id FROM servicios WHERE estado = 'activo' LIMIT 1"
+      );
+      targetServicioId = serviceResult.rows[0]?.id || null;
+    }
+
+    if (!targetServicioId) {
+      return sendError(res, 400, "No hay servicios activos disponibles");
+    }
+
+    const ninoResult = await db.query(
+      "SELECT grupo FROM ninos WHERE id = $1",
+      [Number(ninoId)]
+    );
+
+    if (ninoResult.rows.length === 0) {
+      return sendError(res, 404, "Niño no encontrado");
+    }
+
+    const grupo = ninoResult.rows[0].grupo;
+    const chat = await getOrCreateChat(grupo, targetServicioId);
+
+    sendJson(res, 200, { chat, grupo });
+  } catch (err) {
+    sendError(res, 500, "Error al resolver chat del niño", { error: err.message });
+  }
+}
+
 module.exports = {
   handleListChats,
   handleGetChatMessages,
   handleSaveMessage,
   handleMarkMessageRead,
   handleSearchMessages,
+  handleResolveChildChat,
 };

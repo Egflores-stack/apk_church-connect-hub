@@ -23,6 +23,7 @@ import { hasPermission } from "@/lib/auth";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { BirthdayBell } from "./BirthdayBell";
+import { ChatBell } from "./ChatBell";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,7 +42,7 @@ const navItems = [
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.view" },
   { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
   { path: "/asistente-ia", label: "Asistente", icon: Sparkles, permission: "users.manage" },
-  { path: "/walkie-talkie", label: "Walkie-Talkie", icon: Radio, permission: "walkie-talkie.view" },
+  { path: "/walkie-talkie", label: "Chat por Aula", icon: Radio, permission: "walkie-talkie.view" },
   { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
 ];
@@ -74,6 +75,7 @@ export function MobileHeader() {
         </div>
         <div className="flex items-center gap-2">
           <BirthdayBell />
+          <ChatBell />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-10 gap-2 px-2 sm:px-3">

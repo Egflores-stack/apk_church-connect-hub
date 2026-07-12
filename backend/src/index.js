@@ -26,7 +26,7 @@ const { handleList: handleListMaestros, handleGet: handleGetMaestro, handleCreat
 const { handleList: handleListStaff, handleGet: handleGetStaff, handleCreate: handleCreateStaff, handleUpdate: handleUpdateStaff, handleDelete: handleDeleteStaff } = require("./routes/staff");
 const { handleList: handleListNinos, handleGet: handleGetNino, handleCreate: handleCreateNino, handleUpdate: handleUpdateNino, handleDelete: handleDeleteNino, handleSearch: handleSearchNinos } = require("./routes/ninos");
 const { handleListAttendances, handleSaveAttendance, handleListTeacherAttendances, handleSaveTeacherAttendance, handleCloseAttendance, handleReopenAttendance, handleGetAulasStatus, handleCreateReopenRequest, handleGetReopenRequests, handleResolveReopenRequest } = require("./routes/asistencia");
-const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages } = require("./routes/chats");
+const { handleListChats, handleGetChatMessages, handleSaveMessage, handleMarkMessageRead, handleSearchMessages, handleResolveChildChat } = require("./routes/chats");
 const { handleList: handleListServicios, handleCreate: handleCreateServicio, handleUpdate: handleUpdateServicio } = require("./routes/servicios");
 const { handlePrediccionAsistencia, handleResumenServicio, handleIaChat } = require("./routes/ia");
 const {
@@ -686,6 +686,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ── Chats ──
+    if (pathname === "/api/chats/resolve-child" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "chats.view");
+      if (!auth) return;
+      await handleResolveChildChat(req, res, auth.user);
+      return;
+    }
     if (pathname === "/api/chats" && req.method === "GET") {
       const auth = await requirePermission(req, res, "chats.view");
       if (!auth) return;
