@@ -16,7 +16,7 @@ function getTokenFromRequest(req) {
 }
 
 async function getAssignedClassroom(user) {
-  if (user.role === "admin" || user.role === "supervisor") {
+  if (user.role === "admin" || user.role === "supervisor" || user.role === "digitador") {
     return null;
   }
 
@@ -77,6 +77,14 @@ function sendTo(room, targetClientId, payload) {
   }
 }
 
+function broadcastToRoom(grupo, servicioId, payload) {
+  const key = roomKey(grupo, servicioId);
+  const room = walkieRooms.get(key);
+  if (room) {
+    broadcast(room, payload);
+  }
+}
+
 function initializeWebSocket(server) {
   const wss = new WebSocket.Server({ noServer: true });
 
@@ -117,7 +125,7 @@ function initializeWebSocket(server) {
       return;
     }
 
-    if (!auth.assignedClassroom && auth.user.role !== "admin" && auth.user.role !== "supervisor") {
+    if (!auth.assignedClassroom && auth.user.role !== "admin" && auth.user.role !== "supervisor" && auth.user.role !== "digitador") {
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
       return;
@@ -159,16 +167,68 @@ function initializeWebSocket(server) {
           servicioNombre: serviceResult.rows[0].nombre,
           clientId: clientData.clientId,
           peers: room.filter((client) => client.clientId !== clientData.clientId).map(serializeClient),
-          speaking: room.find((client) => client.speaking)?.speaking || null,
         }),
       );
 
       broadcast(room, { type: "peer-joined", peer: serializeClient(clientData) }, clientData.clientId);
 
-      ws.on("message", (message) => {
+      ws.on("message", async (message) => {
         try {
           const data = JSON.parse(message.toString());
 
+          // Handle real-time text message payload
+          if (data.type === "text-message") {
+            const { contenido } = data;
+            if (!contenido) return;
+
+            // Find or create chat
+            const chatCheck = await pool.query(
+              "SELECT id FROM chats WHERE grupo = $1 AND servicio_id = $2",
+              [grupo, Number(servicioId)]
+            );
+            let chatId;
+            if (chatCheck.rows.length > 0) {
+              chatId = chatCheck.rows[0].id;
+            } else {
+              const chatInsert = await pool.query(
+                "INSERT INTO chats (grupo, servicio_id) VALUES ($1, $2) RETURNING id",
+                [grupo, Number(servicioId)]
+              );
+              chatId = chatInsert.rows[0].id;
+            }
+
+            // Save message
+            const msgInsert = await pool.query(
+              `INSERT INTO chat_messages (chat_id, usuario_id, tipo_usuario, contenido, leido)
+               VALUES ($1, $2, $3, $4, FALSE)
+               RETURNING *`,
+              [chatId, auth.user.id, auth.user.role, contenido]
+            );
+
+            const savedMsg = msgInsert.rows[0];
+            const payload = {
+              type: "text-message",
+              message: {
+                id: savedMsg.id,
+                chat_id: savedMsg.chat_id,
+                usuario_id: savedMsg.usuario_id,
+                usuario_nombre: auth.user.nombre,
+                tipo_usuario: savedMsg.tipo_usuario,
+                contenido: savedMsg.contenido,
+                leido: savedMsg.leido,
+                creado_en: savedMsg.creado_en,
+              },
+              grupo,
+              servicioId
+            };
+
+            // Broadcast to everyone in the room
+            broadcast(room, payload);
+            return;
+          }
+
+          // Legacy Walkie-Talkie WebRTC signaling (comented/inactive)
+          /*
           if (data.type === "ptt-start") {
             const activeSpeaker = room.find((client) => client.speaking);
             if (activeSpeaker && activeSpeaker.clientId !== clientData.clientId) {
@@ -205,9 +265,10 @@ function initializeWebSocket(server) {
               usuarioNombre: auth.user.nombre,
             });
           }
+          */
         } catch (error) {
-          console.error("Walkie WebSocket message error:", error);
-          ws.send(JSON.stringify({ type: "error", message: "Error procesando senal de audio" }));
+          console.error("Chat WebSocket message error:", error);
+          ws.send(JSON.stringify({ type: "error", message: "Error procesando señal de chat" }));
         }
       });
 
@@ -218,9 +279,6 @@ function initializeWebSocket(server) {
           connections.splice(index, 1);
         }
         broadcast(connections, { type: "peer-left", clientId: clientData.clientId });
-        if (clientData.speaking) {
-          broadcast(connections, { type: "speaking-end", clientId: clientData.clientId });
-        }
         if (connections.length === 0) {
           walkieRooms.delete(key);
         }
@@ -235,4 +293,4 @@ function initializeWebSocket(server) {
   return wss;
 }
 
-module.exports = { initializeWebSocket };
+module.exports = { initializeWebSocket, broadcastToRoom };

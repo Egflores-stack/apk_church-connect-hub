@@ -214,6 +214,14 @@ async function seedDatabase() {
         [role, data.accessLevel, JSON.stringify(data.permissions)],
       );
     }
+  } else {
+    // Migration: ensure digitador and maestro roles have chats.view and chats.send_message
+    await query(
+      `UPDATE role_permissions
+       SET permissions = permissions || '["chats.view", "chats.send_message"]'::jsonb
+       WHERE role IN ('digitador', 'maestro')
+       AND NOT (permissions @> '["chats.view"]'::jsonb)`
+    );
   }
 
   const maestrosCount = await query("SELECT COUNT(*)::int AS total FROM maestros");

@@ -376,3 +376,22 @@ export interface EventoPago {
   registradoPor?: string;
   creadoEn: string;
 }
+
+export interface Chat {
+  id: number;
+  grupo: string;
+  servicio_id: number;
+  creado_en: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  chat_id: number;
+  usuario_id: number | null;
+  usuario_nombre: string;
+  tipo_usuario: string;
+  contenido: string;
+  leido: boolean;
+  creado_en: string;
+  actualizado_en?: string;
+}

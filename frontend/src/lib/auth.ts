@@ -93,11 +93,13 @@ const rolePermissions: Record<string, string[]> = {
     "attendance.view",
     "attendance.manage",
     "ninos.view",
+    "walkie-talkie.view",
   ],
   maestro: [
     "attendance.view",
     "attendance.manage",
     "ninos.view",
+    "walkie-talkie.view",
   ],
   visualizador: [
     "dashboard.view",

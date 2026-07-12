@@ -35,7 +35,12 @@ const defaultPermissions = {
   },
   digitador: {
     accessLevel: "operacion",
-    permissions: ["attendance.manage", "ninos.manage"],
+    permissions: [
+      "attendance.manage",
+      "ninos.manage",
+      "chats.view",
+      "chats.send_message"
+    ],
   },
   visualizador: {
     accessLevel: "lectura",
@@ -43,7 +48,12 @@ const defaultPermissions = {
   },
   maestro: {
     accessLevel: "aula",
-    permissions: ["attendance.manage", "ninos.manage"],
+    permissions: [
+      "attendance.manage",
+      "ninos.manage",
+      "chats.view",
+      "chats.send_message"
+    ],
   },
 };
 
