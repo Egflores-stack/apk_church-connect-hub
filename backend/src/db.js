@@ -104,6 +104,7 @@ function mapAttendance(row) {
     cerrada: row.cerrada,
     cerradaPor: row.cerrada_por,
     cerradaEn: row.cerrada_en,
+    reabiertaManualmente: row.reabierta_manualmente,
   };
 }
 
@@ -124,6 +125,7 @@ function mapTeacherAttendance(row) {
     cerrada: row.cerrada,
     cerradaPor: row.cerrada_por,
     cerradaEn: row.cerrada_en,
+    reabiertaManualmente: row.reabierta_manualmente,
   };
 }
 
@@ -993,9 +995,9 @@ async function isServiceExpired(fecha, servicioId) {
 async function checkAndApplyAutoClosure(fecha, servicioId) {
   if (await isServiceExpired(fecha, servicioId)) {
     const res = await query(
-      `SELECT 1 FROM asistencias WHERE fecha = $1 AND servicio_id = $2 AND cerrada = FALSE
+      `SELECT 1 FROM asistencias WHERE fecha = $1 AND servicio_id = $2 AND cerrada = FALSE AND reabierta_manualmente = FALSE
        UNION
-       SELECT 1 FROM asistencias_maestros WHERE fecha = $1 AND servicio_id = $2 AND cerrada = FALSE
+       SELECT 1 FROM asistencias_maestros WHERE fecha = $1 AND servicio_id = $2 AND cerrada = FALSE AND reabierta_manualmente = FALSE
        LIMIT 1`,
       [fecha, servicioId],
     );
@@ -1058,7 +1060,8 @@ async function listAttendances(filters = {}) {
        a.servicio_id,
        a.cerrada,
        a.cerrada_por,
-       a.cerrada_en
+       a.cerrada_en,
+       a.reabierta_manualmente
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      LEFT JOIN maestros m ON m.id = a.maestro_id
@@ -1118,7 +1121,8 @@ async function listTeacherAttendances(filters = {}) {
        am.servicio_id,
        am.cerrada,
        am.cerrada_por,
-       am.cerrada_en
+       am.cerrada_en,
+       am.reabierta_manualmente
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      ${whereClause}
@@ -1130,7 +1134,19 @@ async function listTeacherAttendances(filters = {}) {
 }
 
 async function upsertAttendance(payload) {
-  if (await isServiceExpired(payload.fecha, payload.servicioId)) {
+  const ninoResult = await query("SELECT grupo FROM ninos WHERE id = $1", [payload.ninoId]);
+  const grupo = ninoResult.rows[0]?.grupo || null;
+
+  const checkReopened = await query(
+    `SELECT 1 FROM asistencias a
+     INNER JOIN ninos n ON n.id = a.nino_id
+     WHERE a.fecha = $1 AND a.servicio_id = $2 AND n.grupo = $3 AND a.reabierta_manualmente = TRUE
+     LIMIT 1`,
+    [payload.fecha, payload.servicioId, grupo]
+  );
+  const isReopened = checkReopened.rows.length > 0;
+
+  if (await isServiceExpired(payload.fecha, payload.servicioId) && !isReopened) {
     // Intentar cerrar formalmente los registros existentes si no se ha hecho
     await checkAndApplyAutoClosure(payload.fecha, payload.servicioId);
     throw new Error("El tiempo para registrar asistencia en este servicio ha expirado (Cierre Automático).");
@@ -1155,8 +1171,9 @@ async function upsertAttendance(payload) {
        presente,
        maestro_presente,
        justificacion,
-       registrado_por
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       registrado_por,
+       reabierta_manualmente
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (fecha, servicio_id, nino_id)
      DO UPDATE SET
        maestro_id = EXCLUDED.maestro_id,
@@ -1164,7 +1181,8 @@ async function upsertAttendance(payload) {
        maestro_presente = EXCLUDED.maestro_presente,
        justificacion = EXCLUDED.justificacion,
        registrado_por = EXCLUDED.registrado_por,
-       grupo_trabajo = EXCLUDED.grupo_trabajo
+       grupo_trabajo = EXCLUDED.grupo_trabajo,
+       reabierta_manualmente = EXCLUDED.reabierta_manualmente
      RETURNING id`,
     [
       payload.fecha,
@@ -1177,6 +1195,7 @@ async function upsertAttendance(payload) {
       payload.maestroPresente,
       payload.justificacion || null,
       payload.registradoPor,
+      isReopened,
     ],
   );
 
@@ -1199,7 +1218,8 @@ async function upsertAttendance(payload) {
        a.creado_en,
        a.cerrada,
        a.cerrada_por,
-       a.cerrada_en
+       a.cerrada_en,
+       a.reabierta_manualmente
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      LEFT JOIN maestros m ON m.id = a.maestro_id
@@ -1211,7 +1231,19 @@ async function upsertAttendance(payload) {
 }
 
 async function upsertTeacherAttendance(payload) {
-  if (await isServiceExpired(payload.fecha, payload.servicioId)) {
+  const maestroResult = await query("SELECT grupo FROM maestros WHERE id = $1", [payload.maestroId]);
+  const grupo = maestroResult.rows[0]?.grupo || null;
+
+  const checkReopened = await query(
+    `SELECT 1 FROM asistencias_maestros am
+     INNER JOIN maestros m ON m.id = am.maestro_id
+     WHERE am.fecha = $1 AND am.servicio_id = $2 AND m.grupo = $3 AND am.reabierta_manualmente = TRUE
+     LIMIT 1`,
+    [payload.fecha, payload.servicioId, grupo]
+  );
+  const isReopened = checkReopened.rows.length > 0;
+
+  if (await isServiceExpired(payload.fecha, payload.servicioId) && !isReopened) {
     await checkAndApplyAutoClosure(payload.fecha, payload.servicioId);
     throw new Error("El tiempo para registrar asistencia en este servicio ha expirado (Cierre Automático).");
   }
@@ -1233,14 +1265,16 @@ async function upsertTeacherAttendance(payload) {
        maestro_id,
        presente,
        justificacion,
-       registrado_por
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       registrado_por,
+       reabierta_manualmente
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (fecha, servicio_id, maestro_id)
      DO UPDATE SET
        presente = EXCLUDED.presente,
        justificacion = EXCLUDED.justificacion,
        registrado_por = EXCLUDED.registrado_por,
-       grupo_trabajo = EXCLUDED.grupo_trabajo
+       grupo_trabajo = EXCLUDED.grupo_trabajo,
+       reabierta_manualmente = EXCLUDED.reabierta_manualmente
      RETURNING id`,
     [
       payload.fecha,
@@ -1251,6 +1285,7 @@ async function upsertTeacherAttendance(payload) {
       payload.presente,
       payload.justificacion || null,
       payload.registradoPor,
+      isReopened,
     ],
   );
 
@@ -1270,7 +1305,8 @@ async function upsertTeacherAttendance(payload) {
        am.creado_en,
        am.cerrada,
        am.cerrada_por,
-       am.cerrada_en
+       am.cerrada_en,
+       am.reabierta_manualmente
      FROM asistencias_maestros am
      INNER JOIN maestros m ON m.id = am.maestro_id
      WHERE am.id = $1`,
@@ -1675,33 +1711,65 @@ async function getAttendanceReport(month) {
 
 async function closeAttendance(fecha, servicioId, cerradaPor, grupo = null) {
   if (grupo) {
-    await Promise.all([
-      query(
-        `UPDATE asistencias a
-         SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW()
-         FROM ninos n
-         WHERE a.nino_id = n.id AND a.fecha = $2 AND a.servicio_id = $3 AND n.grupo = $4`,
-        [cerradaPor, fecha, servicioId, grupo],
-      ),
-      query(
-        `UPDATE asistencias_maestros am
-         SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW()
-         FROM maestros m
-         WHERE am.maestro_id = m.id AND am.fecha = $2 AND am.servicio_id = $3 AND m.grupo = $4`,
-        [cerradaPor, fecha, servicioId, grupo],
-      ),
-    ]);
+    if (cerradaPor === "Sistema (Automático)") {
+      await Promise.all([
+        query(
+          `UPDATE asistencias a
+           SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW()
+           FROM ninos n
+           WHERE a.nino_id = n.id AND a.fecha = $2 AND a.servicio_id = $3 AND n.grupo = $4 AND a.reabierta_manualmente = FALSE`,
+          [cerradaPor, fecha, servicioId, grupo],
+        ),
+        query(
+          `UPDATE asistencias_maestros am
+           SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW()
+           FROM maestros m
+           WHERE am.maestro_id = m.id AND am.fecha = $2 AND am.servicio_id = $3 AND m.grupo = $4 AND am.reabierta_manualmente = FALSE`,
+          [cerradaPor, fecha, servicioId, grupo],
+        ),
+      ]);
+    } else {
+      await Promise.all([
+        query(
+          `UPDATE asistencias a
+           SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW(), reabierta_manualmente = FALSE
+           FROM ninos n
+           WHERE a.nino_id = n.id AND a.fecha = $2 AND a.servicio_id = $3 AND n.grupo = $4`,
+          [cerradaPor, fecha, servicioId, grupo],
+        ),
+        query(
+          `UPDATE asistencias_maestros am
+           SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW(), reabierta_manualmente = FALSE
+           FROM maestros m
+           WHERE am.maestro_id = m.id AND am.fecha = $2 AND am.servicio_id = $3 AND m.grupo = $4`,
+          [cerradaPor, fecha, servicioId, grupo],
+        ),
+      ]);
+    }
   } else {
-    await Promise.all([
-      query(
-        "UPDATE asistencias SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW() WHERE fecha = $2 AND servicio_id = $3",
-        [cerradaPor, fecha, servicioId],
-      ),
-      query(
-        "UPDATE asistencias_maestros SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW() WHERE fecha = $2 AND servicio_id = $3",
-        [cerradaPor, fecha, servicioId],
-      ),
-    ]);
+    if (cerradaPor === "Sistema (Automático)") {
+      await Promise.all([
+        query(
+          "UPDATE asistencias SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW() WHERE fecha = $2 AND servicio_id = $3 AND reabierta_manualmente = FALSE",
+          [cerradaPor, fecha, servicioId],
+        ),
+        query(
+          "UPDATE asistencias_maestros SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW() WHERE fecha = $2 AND servicio_id = $3 AND reabierta_manualmente = FALSE",
+          [cerradaPor, fecha, servicioId],
+        ),
+      ]);
+    } else {
+      await Promise.all([
+        query(
+          "UPDATE asistencias SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW(), reabierta_manualmente = FALSE WHERE fecha = $2 AND servicio_id = $3",
+          [cerradaPor, fecha, servicioId],
+        ),
+        query(
+          "UPDATE asistencias_maestros SET cerrada = TRUE, cerrada_por = $1, cerrada_en = NOW(), reabierta_manualmente = FALSE WHERE fecha = $2 AND servicio_id = $3",
+          [cerradaPor, fecha, servicioId],
+        ),
+      ]);
+    }
   }
   return { success: true };
 }
@@ -1711,14 +1779,14 @@ async function reopenAttendance(fecha, servicioId, grupo = null) {
     await Promise.all([
       query(
         `UPDATE asistencias a
-         SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL
+         SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL, reabierta_manualmente = TRUE
          FROM ninos n
          WHERE a.nino_id = n.id AND a.fecha = $1 AND a.servicio_id = $2 AND n.grupo = $3`,
         [fecha, servicioId, grupo],
       ),
       query(
         `UPDATE asistencias_maestros am
-         SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL
+         SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL, reabierta_manualmente = TRUE
          FROM maestros m
          WHERE am.maestro_id = m.id AND am.fecha = $1 AND am.servicio_id = $2 AND m.grupo = $3`,
         [fecha, servicioId, grupo],
@@ -1727,11 +1795,11 @@ async function reopenAttendance(fecha, servicioId, grupo = null) {
   } else {
     await Promise.all([
       query(
-        "UPDATE asistencias SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL WHERE fecha = $1 AND servicio_id = $2",
+        "UPDATE asistencias SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL, reabierta_manualmente = TRUE WHERE fecha = $1 AND servicio_id = $2",
         [fecha, servicioId],
       ),
       query(
-        "UPDATE asistencias_maestros SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL WHERE fecha = $1 AND servicio_id = $2",
+        "UPDATE asistencias_maestros SET cerrada = FALSE, cerrada_por = NULL, cerrada_en = NULL, reabierta_manualmente = TRUE WHERE fecha = $1 AND servicio_id = $2",
         [fecha, servicioId],
       ),
     ]);
@@ -1747,7 +1815,11 @@ async function getAulasStatus(fecha, servicioId) {
   const aulas = catalogs.aulas;
 
   const result = await query(
-    `SELECT n.grupo, MAX(a.cerrada::int) as cerrada, MAX(a.cerrada_por) as cerrada_por, MAX(a.cerrada_en::text) as cerrada_en
+    `SELECT n.grupo,
+            MAX(a.cerrada::int) as cerrada,
+            MAX(a.cerrada_por) as cerrada_por,
+            MAX(a.cerrada_en::text) as cerrada_en,
+            MAX(a.reabierta_manualmente::int) as reabierta_manualmente
      FROM asistencias a
      INNER JOIN ninos n ON n.id = a.nino_id
      WHERE a.fecha = $1 AND a.servicio_id = $2
@@ -1768,7 +1840,7 @@ async function getAulasStatus(fecha, servicioId) {
         cerradaEn: status.cerrada_en,
       };
     }
-    if (isExpired) {
+    if (isExpired && (!status || status.reabierta_manualmente !== 1)) {
       return {
         grupo: aula,
         cerrada: true,

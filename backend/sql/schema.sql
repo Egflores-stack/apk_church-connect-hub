@@ -296,6 +296,7 @@ ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES 
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS cerrada_en TIMESTAMP;
+ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS reabierta_manualmente BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- Actualizar restriccion unica para incluir servicio_id en lugar de turno
 ALTER TABLE asistencias DROP CONSTRAINT IF EXISTS asistencias_unicas;
@@ -306,6 +307,7 @@ ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS servicio_id INTEGER RE
 ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada_por VARCHAR(150);
 ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS cerrada_en TIMESTAMP;
+ALTER TABLE asistencias_maestros ADD COLUMN IF NOT EXISTS reabierta_manualmente BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE asistencias_maestros DROP CONSTRAINT IF EXISTS asistencias_maestros_unicas;
 ALTER TABLE asistencias_maestros ADD CONSTRAINT asistencias_maestros_unicas UNIQUE (fecha, servicio_id, maestro_id);
