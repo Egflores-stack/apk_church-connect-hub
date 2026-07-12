@@ -1645,15 +1645,20 @@ async function getDashboardSummary(filters = {}) {
 async function getAttendanceReport(month) {
   const result = await query(
     `SELECT
-       fecha,
-       turno,
-       COUNT(*)::int AS total_registros,
-       SUM(CASE WHEN presente = TRUE THEN 1 ELSE 0 END)::int AS total_presentes,
-       ROUND((SUM(CASE WHEN presente = TRUE THEN 1.0 ELSE 0 END) / COUNT(*)) * 100, 2) AS porcentaje
-     FROM asistencias
-     WHERE TO_CHAR(fecha, 'YYYY-MM') = $1
-     GROUP BY fecha, turno
-     ORDER BY fecha DESC, turno ASC`,
+       a.id,
+       a.fecha::text as fecha,
+       a.turno,
+       a.grupo_trabajo,
+       a.nino_id,
+       n.nombre AS nino_nombre,
+       n.grupo,
+       a.presente,
+       a.justificacion,
+       a.servicio_id
+     FROM asistencias a
+     INNER JOIN ninos n ON n.id = a.nino_id
+     WHERE TO_CHAR(a.fecha, 'YYYY-MM') = $1
+     ORDER BY a.fecha DESC, n.nombre ASC`,
     [month],
   );
 

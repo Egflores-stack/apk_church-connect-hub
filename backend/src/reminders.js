@@ -114,7 +114,7 @@ async function updateNotificationSettings(payload) {
 async function getBirthdayPeople() {
   const [users, maestros, ninos] = await Promise.all([
     query(
-      `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, s.telefono
+      `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, s.telefono, s.cargo
        FROM users u
        LEFT JOIN staff s ON u.email = s.email OR u.nombre = s.nombre
        WHERE u.estado = 'activo' AND u.fecha_cumpleanos IS NOT NULL`,
@@ -140,6 +140,7 @@ async function getBirthdayPeople() {
       fechaCumpleanos: row.fecha_cumpleanos,
       grupo: null,
       telefono: row.telefono,
+      cargo: row.cargo || null,
     })),
     ...maestros.rows.map((row) => ({
       entityType: "maestro",
@@ -204,16 +205,26 @@ function buildNotificationTitle(person) {
 }
 
 function buildNotificationMessage(person) {
-  const roleLabel = person.entityType === "maestro" ? "maestro" : "staff";
+  let roleLabel = "Staff";
+  if (person.entityType === "nino") {
+    roleLabel = "niño/a";
+  } else if (person.entityType === "maestro") {
+    roleLabel = "maestro";
+  } else if (person.cargo) {
+    roleLabel = person.cargo;
+  }
+
+  const isChildOrMaestro = person.entityType === "nino" || person.entityType === "maestro";
+  const showAula = isChildOrMaestro && person.grupo;
 
   if (person.daysUntil === 0) {
-    return person.grupo
+    return showAula
       ? `${person.nombre} (${roleLabel} del aula ${person.grupo}) esta de cumpleanos hoy.`
       : `${person.nombre} (${roleLabel}) esta de cumpleanos hoy.`;
   }
 
   const dayLabel = person.daysUntil === 1 ? "manana" : `en ${person.daysUntil} dias`;
-  return person.grupo
+  return showAula
     ? `${person.nombre} (${roleLabel} del aula ${person.grupo}) cumple ${dayLabel}.`
     : `${person.nombre} (${roleLabel}) cumple ${dayLabel}.`;
 }
@@ -257,6 +268,7 @@ async function recalculateAppBirthdayNotifications() {
           grupo: person.grupo,
           email: person.email,
           nextBirthday: person.nextBirthday,
+          cargo: person.cargo || null,
         }),
       ],
     );

@@ -121,7 +121,11 @@ export function BirthdayBell() {
                           {b.nombre}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          {b.grupo ? `Aula ${b.grupo} • ` : ""}
+                          {b.entityType === "staff"
+                            ? `${b.cargo || "Staff"} • `
+                            : b.grupo
+                              ? `Aula ${b.grupo} • `
+                              : ""}
                           {formatBirthdayShort(b.fechaCumpleanos)}
                         </p>
                       </div>
