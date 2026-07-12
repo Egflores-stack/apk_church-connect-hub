@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/auth";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
+import { BirthdayBell } from "./BirthdayBell";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,6 +73,7 @@ export function MobileHeader() {
           <span className="hidden text-sm font-semibold text-muted-foreground lg:block">Gestion Ministerial</span>
         </div>
         <div className="flex items-center gap-2">
+          <BirthdayBell />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-10 gap-2 px-2 sm:px-3">

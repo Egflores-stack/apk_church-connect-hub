@@ -162,9 +162,24 @@ async function getBirthdayPeople() {
   ];
 }
 
-async function listUpcomingBirthdays(daysAhead = 30) {
-  const people = await getBirthdayPeople();
+async function listUpcomingBirthdays(daysAhead = 30, requestingUser = null) {
+  let people = await getBirthdayPeople();
   const maxDate = addDays(new Date(), Number(daysAhead));
+
+  if (requestingUser) {
+    const role = (requestingUser.role || "").trim().toLowerCase();
+    if (role === "maestro") {
+      // Perfil Maestro: debe ver únicamente los cumpleaños próximos de los NIÑOS de su aula/grupo asignado
+      const maestroAula = requestingUser.aula;
+      people = people.filter(
+        (person) =>
+          person.entityType === "nino" &&
+          person.grupo &&
+          maestroAula &&
+          person.grupo.trim().toLowerCase() === maestroAula.trim().toLowerCase()
+      );
+    }
+  }
 
   return people
     .map((person) => {
