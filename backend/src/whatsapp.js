@@ -33,15 +33,21 @@ async function connectToWhatsApp() {
 
     const { state, saveCreds } = await useMultiFileAuthState(authFolder);
 
-    sock = makeWASocket({
+    const s = makeWASocket({
       auth: state,
       printQRInTerminal: false,
       logger: pino({ level: "silent" })
     });
 
-    sock.ev.on("creds.update", saveCreds);
+    sock = s;
 
-    sock.ev.on("connection.update", async (update) => {
+    s.ev.on("creds.update", saveCreds);
+
+    s.ev.on("connection.update", async (update) => {
+      if (s !== sock) {
+        console.log("[whatsapp] Ignorando evento de conexión de un socket antiguo.");
+        return;
+      }
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
@@ -256,17 +262,62 @@ async function getWhatsAppStatus() {
     }
   }
 
+  const phone = sock?.user?.id ? sock.user.id.split(":")[0].split("@")[0] : null;
+
   return {
     connected: connectionStatus === "connected",
     status: connectionStatus,
     qr: qrDataUrl,
+    phone,
     dailyLimit: DAILY_LIMIT,
     sentToday: await getSentCountToday()
   };
 }
 
+/**
+ * Unlink the current WhatsApp session and reset the connection state
+ */
+async function desvincularWhatsApp() {
+  try {
+    console.log("[whatsapp] Iniciando desvinculación de WhatsApp...");
+    latestQr = null;
+    connectionStatus = "disconnected";
+
+    if (sock) {
+      try {
+        await sock.logout();
+      } catch (err) {
+        console.warn("[whatsapp] Error durante sock.logout():", err.message);
+        try {
+          sock.end();
+        } catch (e) {}
+      }
+      sock = null;
+    }
+
+    // Clean credentials folder
+    try {
+      if (fs.existsSync(authFolder)) {
+        fs.rmSync(authFolder, { recursive: true, force: true });
+      }
+      fs.mkdirSync(authFolder, { recursive: true });
+    } catch (err) {
+      console.error("[whatsapp] Error al limpiar carpeta de autenticación en desvincular:", err.message);
+    }
+
+    // Start a brand new connection so Baileys generates a new QR code immediately
+    connectToWhatsApp();
+
+    return { success: true };
+  } catch (err) {
+    console.error("[whatsapp] Error al desvincular WhatsApp:", err);
+    return { success: false, error: err.message };
+  }
+}
+
 module.exports = {
   connectToWhatsApp,
   enviarWhatsApp,
-  getWhatsAppStatus
+  getWhatsAppStatus,
+  desvincularWhatsApp
 };
