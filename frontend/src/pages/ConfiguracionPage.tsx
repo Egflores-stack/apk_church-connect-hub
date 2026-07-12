@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  apiFetch,
   createServicio,
   getCatalogSettings,
   getNotificationSettings,
@@ -87,6 +88,19 @@ export default function ConfiguracionPage() {
   const [birthdays, setBirthdays] = useState<UpcomingBirthday[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // WhatsApp states
+  interface WhatsAppStatus {
+    connected: boolean;
+    status: string;
+    qr: string | null;
+    dailyLimit: number;
+    sentToday: number;
+  }
+  const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatus | null>(null);
+  const [testPhone, setTestPhone] = useState("");
+  const [testMessage, setTestMessage] = useState("");
+  const [sendingTest, setSendingTest] = useState(false);
+
   const user = getAuthUser();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
@@ -108,6 +122,47 @@ export default function ConfiguracionPage() {
       toast.error(err instanceof Error ? err.message : "No se pudo actualizar el servicio.");
     }
   }
+
+  const fetchWhatsAppStatus = async () => {
+    try {
+      const data = await apiFetch<WhatsAppStatus>("/api/whatsapp/status");
+      setWhatsappStatus(data);
+    } catch (err) {
+      console.error("Error al obtener estado de WhatsApp:", err);
+    }
+  };
+
+  const handleSendTestMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testPhone || !testMessage) {
+      toast.error("Por favor ingresa un teléfono y un mensaje.");
+      return;
+    }
+    setSendingTest(true);
+    try {
+      const res = await apiFetch<{ success: boolean }>("/api/whatsapp/test", {
+        method: "POST",
+        body: JSON.stringify({ phone: testPhone, message: testMessage }),
+      });
+      if (res.success) {
+        toast.success("¡Mensaje de prueba enviado exitosamente!");
+        setTestMessage("");
+        fetchWhatsAppStatus();
+      } else {
+        toast.error("No se pudo enviar el mensaje. Verifica que el WhatsApp esté conectado.");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Error al enviar mensaje de prueba.");
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchWhatsAppStatus();
+    const interval = setInterval(fetchWhatsAppStatus, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     async function loadData() {
@@ -497,9 +552,16 @@ export default function ConfiguracionPage() {
         </div>
 
         <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
-          <div className="mb-4 flex items-center gap-2">
-            <Bell className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold text-foreground">Integración WhatsApp (WaSender)</h3>
+          <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-primary" />
+              <h3 className="font-semibold text-foreground">Integración WhatsApp (Baileys Gratuito)</h3>
+            </div>
+            {whatsappStatus && (
+              <Badge variant={whatsappStatus.connected ? "default" : "secondary"} className={whatsappStatus.connected ? "bg-emerald-500 text-white" : ""}>
+                {whatsappStatus.connected ? "Conectado" : whatsappStatus.status === "connecting" ? "Esperando Escaneo QR" : "Desconectado"}
+              </Badge>
+            )}
           </div>
 
           <div className="space-y-4">
@@ -511,25 +573,6 @@ export default function ConfiguracionPage() {
               <Switch checked={settings.wasenderEnabled} onCheckedChange={(value) => setSettings({ ...settings, wasenderEnabled: value })} />
             </div>
 
-            <div className="space-y-2 border-t border-border/50 pt-4">
-              <Label>WaSender Base URL</Label>
-              <Input
-                value={settings.wasenderBaseUrl}
-                onChange={(e) => setSettings({ ...settings, wasenderBaseUrl: e.target.value })}
-                placeholder="https://www.wasenderapi.com"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>WaSender API Key</Label>
-              <Input
-                type="password"
-                value={settings.wasenderApiKey}
-                onChange={(e) => setSettings({ ...settings, wasenderApiKey: e.target.value })}
-                placeholder="Tu API Key de WaSender"
-              />
-            </div>
-
             <div className="space-y-2">
               <Label>Teléfono del Coordinador (Notificaciones de Niños)</Label>
               <Input
@@ -538,9 +581,65 @@ export default function ConfiguracionPage() {
                 placeholder="Ej. +50212345678"
               />
             </div>
+
+            {/* QR Code and Connection Status */}
+            <div className="border-t border-border/50 pt-4 space-y-4">
+              <h4 className="text-sm font-medium text-foreground">Estado de Conexión</h4>
+
+              {whatsappStatus?.connected ? (
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 text-emerald-800 dark:text-emerald-300 text-sm">
+                  <p className="font-semibold">¡Línea vinculada correctamente!</p>
+                  <p className="text-xs mt-1">El servidor está conectado directamente a WhatsApp Web.</p>
+                  <div className="mt-2 text-xs flex gap-4 font-semibold">
+                    <span>Límite Diario: {whatsappStatus.sentToday} / {whatsappStatus.dailyLimit} mensajes enviados hoy.</span>
+                  </div>
+                </div>
+              ) : whatsappStatus?.qr ? (
+                <div className="flex flex-col items-center justify-center p-4 bg-muted/50 rounded-lg border border-border">
+                  <p className="text-sm font-medium text-foreground text-center mb-2">Escanea este código QR desde WhatsApp para vincular la cuenta:</p>
+                  <img src={whatsappStatus.qr} alt="WhatsApp QR Code" className="w-64 h-64 border border-border bg-white rounded-lg p-2 shadow-sm" />
+                  <p className="text-xs text-muted-foreground text-center mt-2 animate-pulse">
+                    Abra WhatsApp en su teléfono &gt; Configuración &gt; Dispositivos vinculados &gt; Vincular dispositivo.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 text-amber-800 dark:text-amber-300 text-sm">
+                  <p className="font-semibold">Cargando estado o conectando...</p>
+                  <p className="text-xs mt-1">Si es la primera vez o se acaba de iniciar, puede demorar unos segundos en generar el código QR.</p>
+                </div>
+              )}
+            </div>
+
+            {/* Manual test Form */}
+            {whatsappStatus?.connected && (
+              <div className="border-t border-border/50 pt-4 space-y-3">
+                <h4 className="text-sm font-medium text-foreground">Enviar Mensaje de Prueba Manual</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Número del Destinatario (ej. 50212345678)</Label>
+                    <Input
+                      value={testPhone}
+                      onChange={(e) => setTestPhone(e.target.value)}
+                      placeholder="Código de país + número"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Mensaje</Label>
+                    <Input
+                      value={testMessage}
+                      onChange={(e) => setTestMessage(e.target.value)}
+                      placeholder="Escribe un mensaje de prueba"
+                    />
+                  </div>
+                </div>
+                <Button onClick={handleSendTestMessage} variant="secondary" size="sm" disabled={sendingTest}>
+                  {sendingTest ? "Enviando..." : "Enviar Mensaje de Prueba"}
+                </Button>
+              </div>
+            )}
           </div>
 
-          <div className="mt-5">
+          <div className="mt-5 border-t border-border/50 pt-4">
             <Button onClick={handleSaveNotifications} className="gap-2">
               <Save className="h-4 w-4" /> Guardar Configuración de WhatsApp
             </Button>

@@ -191,6 +191,16 @@ CREATE TABLE IF NOT EXISTS servicios (
   actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+-- ── WHATSAPP INTEGRATION LOGS ──
+CREATE TABLE IF NOT EXISTS whatsapp_logs (
+  id SERIAL PRIMARY KEY,
+  destinatario VARCHAR(30) NOT NULL,
+  mensaje TEXT NOT NULL,
+  exito BOOLEAN NOT NULL DEFAULT TRUE,
+  error TEXT,
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
 -- Migración: Agregar columna cierre_automatico a servicios
 ALTER TABLE servicios ADD COLUMN IF NOT EXISTS cierre_automatico BOOLEAN NOT NULL DEFAULT TRUE;
 UPDATE servicios SET cierre_automatico = FALSE WHERE nombre = 'Domingo 10AM';

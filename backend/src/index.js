@@ -9,6 +9,7 @@ const {
   syncBirthdayCalendarEvents,
   scheduleDailyBirthdayReminderRefresh,
 } = require("./reminders");
+const { connectToWhatsApp } = require("./whatsapp");
 const { getCatalogSettings, updateCatalogSettings } = require("./catalogs");
 const { buildRolePermissions, getPermissionsForRole } = require("./permissions");
 const { verifySessionToken, getBearerToken } = require("./auth");
@@ -463,6 +464,29 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ── WhatsApp (Baileys) ──
+    if (pathname === "/api/whatsapp/status" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { getWhatsAppStatus } = require("./whatsapp");
+      sendJson(res, 200, await getWhatsAppStatus());
+      return;
+    }
+    if (pathname === "/api/whatsapp/test" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const { phone, message } = await readJsonBody(req);
+      if (!phone || !message) {
+        sendError(res, 400, "Faltan los parámetros 'phone' o 'message'.");
+        return;
+      }
+      const { enviarWhatsApp } = require("./whatsapp");
+      const success = await enviarWhatsApp(phone, message);
+      sendJson(res, 200, { success });
+      return;
+    }
+
     // ── Configuracion ──
     if (pathname === "/api/config/notificaciones" && req.method === "GET") {
       const auth = await requirePermission(req, res, "settings.manage");
@@ -767,6 +791,9 @@ const server = http.createServer(async (req, res) => {
 initializeDatabase()
   .then(() => {
     scheduleDailyBirthdayReminderRefresh();
+    connectToWhatsApp().catch(err => {
+      console.error("[startup] Error al iniciar WhatsApp:", err.message);
+    });
     initializeWebSocket(server);
     server.listen(PORT, HOST, () => {
       console.log(`Backend corriendo en http://${HOST}:${PORT}`);
