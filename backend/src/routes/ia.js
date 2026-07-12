@@ -353,9 +353,9 @@ Esquema de las tablas de la base de datos:
 2. maestros (id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en)
    - grupo es el aula asignada (valores: '3-6', '7-9', '10-12').
    - estado es 'activo' o 'inactivo'.
-3. asistencias (id, fecha, turno, grupo_trabajo, nino_id, maestro_id, presente, maestro_presente, servicio_id, cerrada, justificacion, registrado_por, creado_en)
+3. asistencias (id, fecha, turno, grupo_trabajo, nino_id, maestro_id, presente, maestro_presente, servicio_id, cerrada, justificacion, registrado_por, creado_en, reabierta_manualmente)
    - presente es BOOLEAN (TRUE para asistió, FALSE para inasistencia/pendiente).
-4. asistencias_maestros (id, fecha, turno, grupo_trabajo, maestro_id, presente, servicio_id, cerrada, justificacion, registrado_por, creado_en)
+4. asistencias_maestros (id, fecha, turno, grupo_trabajo, maestro_id, presente, servicio_id, cerrada, justificacion, registrado_por, creado_en, reabierta_manualmente)
    - presente es BOOLEAN (TRUE para asistió, FALSE para inasistencia/pendiente).
 5. servicios (id, nombre, dia_semana, hora, tipo, fecha_especial, duracion_minutos, estado, creado_en)
 6. staff (id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en)
