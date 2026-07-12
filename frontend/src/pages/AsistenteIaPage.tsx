@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/shared/MarkdownRenderer";
 import { enviarIaChat } from "@/lib/api";
-import { getAuthUser, hasPermission } from "@/lib/auth";
+import { getAuthUser, hasPermission, getDefaultRoute } from "@/lib/auth";
 
 interface ChatMessage {
   id: string;
@@ -28,14 +28,15 @@ const EXAMPLE_QUESTIONS = [
 export default function AsistenteIaPage() {
   const navigate = useNavigate();
   const user = getAuthUser();
+  const hasAccess = hasPermission("users.manage");
 
   // Restricción de acceso para Admin y Supervisor
   useEffect(() => {
-    if (!user || (user.role !== "admin" && user.role !== "supervisor")) {
+    if (!hasAccess) {
       toast.error("No tienes acceso al Asistente.");
-      navigate("/", { replace: true });
+      navigate(getDefaultRoute(), { replace: true });
     }
-  }, [user, navigate]);
+  }, [hasAccess, navigate]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -111,6 +112,10 @@ export default function AsistenteIaPage() {
       setLoading(false);
     }
   };
+
+  if (!hasAccess) {
+    return null;
+  }
 
   return (
     <AppLayout>

@@ -48,9 +48,19 @@ import * as XLSX from "xlsx";
 import { cn } from "@/lib/utils";
 import { jsPDF } from "jspdf";
 
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
+
 export default function EventoDetailPage() {
-  const { id } = useParams();
   const navigate = useNavigate();
+  const hasAccess = hasPermission("eventos.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
+  const { id } = useParams();
   const queryClient = useQueryClient();
   const eventoId = Number(id);
   const [search, setSearch] = useState("");
@@ -64,21 +74,25 @@ export default function EventoDetailPage() {
   const { data: evento, isLoading: isLoadingEvento } = useQuery({
     queryKey: ["evento", eventoId],
     queryFn: () => getEventoById(eventoId),
+    enabled: hasAccess,
   });
 
   const { data: summary, isLoading: isLoadingSummary } = useQuery({
     queryKey: ["evento-summary", eventoId],
     queryFn: () => getEventoSummary(eventoId),
+    enabled: hasAccess,
   });
 
   const { data: inscripciones, isLoading: isLoadingInscripciones } = useQuery({
     queryKey: ["evento-inscripciones", eventoId, { search, estadoPago: filterStatus }],
     queryFn: () => getEventoInscripciones(eventoId, { search, estadoPago: filterStatus }),
+    enabled: hasAccess,
   });
 
   const { data: ninosRegistrados } = useQuery({
     queryKey: ["ninos-compact"],
     queryFn: () => getNinos({ limit: "1000", estado: "activo" }),
+    enabled: hasAccess,
   });
 
   const inscribirMutation = useMutation({
@@ -278,6 +292,10 @@ export default function EventoDetailPage() {
     XLSX.writeFile(workbook, fileName);
     toast.success("Reporte exportado correctamente");
   };
+
+  if (!hasAccess) {
+    return null;
+  }
 
   if (isLoadingEvento) return <AppLayout><div className="p-8 text-center">Cargando evento...</div></AppLayout>;
   if (!evento) return <AppLayout><div className="p-8 text-center text-destructive">Evento no encontrado</div></AppLayout>;

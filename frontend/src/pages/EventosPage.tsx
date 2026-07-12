@@ -6,15 +6,26 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Plus, Search, Calendar, MapPin } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
+import { useEffect } from "react";
 
 export default function EventosPage() {
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("eventos.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -22,6 +33,7 @@ export default function EventosPage() {
   const { data: eventos, isLoading } = useQuery({
     queryKey: ["eventos", { search }],
     queryFn: () => getEventos({ search }),
+    enabled: hasAccess,
   });
 
   const createMutation = useMutation({
@@ -53,6 +65,10 @@ export default function EventosPage() {
     };
     createMutation.mutate(payload);
   };
+
+  if (!hasAccess) {
+    return null;
+  }
 
   return (
     <AppLayout>

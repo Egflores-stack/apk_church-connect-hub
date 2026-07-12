@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAdvancedReport, getServicios } from "@/lib/api";
-import { hasPermission } from "@/lib/auth";
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
 import type { AdvancedReportResponse, Servicio } from "@/types";
+import { useNavigate } from "react-router-dom";
 
 function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
   const separator = ",";
@@ -60,6 +61,15 @@ function formatReportDate(dateVal: string | undefined | null): string {
 }
 
 export default function ReportesPage() {
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("reports.view");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
@@ -85,6 +95,7 @@ export default function ReportesPage() {
   }, [startDate]);
 
   const loadReport = useCallback(async () => {
+    if (!hasAccess) return;
     try {
       setLoading(true);
       setError("");
@@ -97,13 +108,16 @@ export default function ReportesPage() {
     } finally {
       setLoading(false);
     }
-  }, [monthToFetch]);
+  }, [monthToFetch, hasAccess]);
 
   useEffect(() => {
-    void loadReport();
-  }, [loadReport]);
+    if (hasAccess) {
+      void loadReport();
+    }
+  }, [loadReport, hasAccess]);
 
   useEffect(() => {
+    if (!hasAccess) return;
     async function loadServicios() {
       try {
         const data = await getServicios({ estado: "activo" });
@@ -113,7 +127,7 @@ export default function ReportesPage() {
       }
     }
     void loadServicios();
-  }, []);
+  }, [hasAccess]);
 
   // ── Frontend filters application ──
 
@@ -260,15 +274,8 @@ export default function ReportesPage() {
     }
   }
 
-  if (!hasPermission("reports.view")) {
-    return (
-      <AppLayout>
-        <PageHeader title="Reportes" description="Acceso restringido" />
-        <div className="rounded-xl border border-border/50 bg-card p-8 text-sm text-muted-foreground shadow-sm">
-          Tu rol actual no tiene permiso para ver reportes.
-        </div>
-      </AppLayout>
-    );
+  if (!hasAccess) {
+    return null;
   }
 
   return (

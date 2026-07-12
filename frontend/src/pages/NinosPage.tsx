@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Plus, Search, Pencil, Trash2, User, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { NinoForm } from "@/components/ninos/NinoForm";
@@ -16,9 +17,19 @@ import { formatServicioOption } from "@/lib/servicios";
 import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import { useAuth } from "@/context/AuthContext";
 import type { Estado, Maestro, Nino, Servicio, Turno } from "@/types";
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
 
 export default function NinosPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("ninos.manage") || hasPermission("attendance.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [ninos, setNinos] = useState<Nino[]>([]);
   const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [servicios, setServicios] = useState<Servicio[]>([]);
@@ -33,8 +44,10 @@ export default function NinosPage() {
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (hasAccess) {
+      loadData();
+    }
+  }, [hasAccess]);
 
   async function loadData() {
     try {
@@ -116,6 +129,10 @@ export default function NinosPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo eliminar el nino.");
     }
+  }
+
+  if (!hasAccess) {
+    return null;
   }
 
   return (

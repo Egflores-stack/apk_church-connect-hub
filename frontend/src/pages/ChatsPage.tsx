@@ -12,6 +12,8 @@ import { createWalkieTalkieWebSocketClient } from "@/lib/websocket";
 import { useAuth } from "@/context/AuthContext";
 import { MessageList } from "@/components/chat/MessageList";
 import type { Maestro, Servicio, Chat, ChatMessage, Nino } from "@/types";
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
+import { useNavigate } from "react-router-dom";
 
 type Room = { grupo: string; chat: Chat };
 
@@ -42,6 +44,15 @@ const triggerVibration = () => {
 
 export default function ChatsPage() {
   const { user, token } = useAuth();
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("chats.view");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [activeService, setActiveService] = useState<Servicio | null>(null);
@@ -69,6 +80,7 @@ export default function ChatsPage() {
 
   // Load Initial Catalog Data
   useEffect(() => {
+    if (!hasAccess) return;
     async function loadData() {
       try {
         const [maestrosData, serviciosData] = await Promise.all([
@@ -94,7 +106,7 @@ export default function ChatsPage() {
 
   // Fetch rooms list whenever activeService changes
   useEffect(() => {
-    if (!activeService) return;
+    if (!activeService || !hasAccess) return;
 
     async function fetchChats() {
       try {
@@ -150,7 +162,7 @@ export default function ChatsPage() {
 
   // WebSocket Connection Management
   useEffect(() => {
-    if (!token || !selectedRoom) return;
+    if (!token || !selectedRoom || !hasAccess) return;
 
     const wsClient = wsClientRef.current;
     setConnected(false);
@@ -217,7 +229,7 @@ export default function ChatsPage() {
 
   // Autocomplete child search effect
   useEffect(() => {
-    if (searchQuery.trim().length < 2) {
+    if (searchQuery.trim().length < 2 || !hasAccess) {
       setChildrenOptions([]);
       return;
     }
@@ -327,6 +339,10 @@ export default function ChatsPage() {
     setSelectedChild(null);
     setSearchQuery("");
   };
+
+  if (!hasAccess) {
+    return null;
+  }
 
   if (loading) {
     return (

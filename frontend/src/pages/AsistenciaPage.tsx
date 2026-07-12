@@ -33,7 +33,7 @@ import {
   generarResumenServicio,
 } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula, getAllowedTurno } from "@/lib/aulas";
-import { hasPermission } from "@/lib/auth";
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
 import { useAuth } from "@/context/AuthContext";
 import type { Maestro, Nino, Turno, Servicio } from "@/types";
 
@@ -53,6 +53,14 @@ function calculateCurrentGroup(date: Date): Turno {
 export default function AsistenciaPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const hasAccess = hasPermission("attendance.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [fecha, setFecha] = useState("");
   const [grupoTrabajo, setGrupoTrabajo] = useState<Turno>(() => {
     if (user?.role === 'maestro' && user.grupoTrabajo) return user.grupoTrabajo as Turno;
@@ -127,6 +135,7 @@ export default function AsistenciaPage() {
   // Bug 2 fix: Load servicios, niños and maestros in a single parallel effect so
   // the list of children appears immediately without waiting for servicios first.
   useEffect(() => {
+    if (!hasAccess) return;
     let cancelled = false;
 
     async function loadInitialData() {
@@ -303,6 +312,7 @@ export default function AsistenciaPage() {
   }, [grupo, grupoTrabajo, maestrosDelAula, user?.email, maestroId]);
 
   useEffect(() => {
+    if (!hasAccess) return;
     // Bug 1 fix: Use a cancelled flag so that if the effect re-fires before the
     // previous async request completes, the stale response is discarded and does
     // NOT overwrite the fresh teacherAttendance state that the newer call returns.
@@ -363,6 +373,7 @@ export default function AsistenciaPage() {
   }, [fecha, grupo, servicioId]);
 
   useEffect(() => {
+    if (!hasAccess) return;
     let cancelled = false;
     async function loadStatus() {
       if (!fecha || !servicioId) return;
@@ -509,6 +520,10 @@ export default function AsistenciaPage() {
       return "Error de fecha";
     }
   }, [fecha]);
+
+  if (!hasAccess) {
+    return null;
+  }
 
   return (
     <AppLayout>
