@@ -486,6 +486,14 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, { success });
       return;
     }
+    if (pathname === "/api/whatsapp/desvincular" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { desvincularWhatsApp } = require("./whatsapp");
+      const result = await desvincularWhatsApp();
+      sendJson(res, 200, result);
+      return;
+    }
 
     // ── Configuracion ──
     if (pathname === "/api/config/notificaciones" && req.method === "GET") {

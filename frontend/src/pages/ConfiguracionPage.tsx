@@ -103,6 +103,7 @@ export default function ConfiguracionPage() {
     connected: boolean;
     status: string;
     qr: string | null;
+    phone?: string | null;
     dailyLimit: number;
     sentToday: number;
   }
@@ -110,6 +111,8 @@ export default function ConfiguracionPage() {
   const [testPhone, setTestPhone] = useState("");
   const [testMessage, setTestMessage] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [unlinking, setUnlinking] = useState(false);
 
   const user = getAuthUser();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
@@ -166,6 +169,29 @@ export default function ConfiguracionPage() {
       toast.error(err.message || "Error al enviar mensaje de prueba.");
     } finally {
       setSendingTest(false);
+    }
+  };
+
+  const handleDesvincular = async () => {
+    if (!window.confirm("¿Estás seguro de que deseas desvincular este número de WhatsApp? Se cerrará la sesión actual.")) {
+      return;
+    }
+    setUnlinking(true);
+    try {
+      const res = await apiFetch<{ success: boolean }>("/api/whatsapp/desvincular", {
+        method: "POST",
+      });
+      if (res.success) {
+        toast.success("WhatsApp desvinculado con éxito.");
+        setShowQr(false);
+        fetchWhatsAppStatus();
+      } else {
+        toast.error("No se pudo desvincular. Intenta de nuevo.");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Error al desvincular WhatsApp.");
+    } finally {
+      setUnlinking(false);
     }
   };
 
@@ -575,8 +601,12 @@ export default function ConfiguracionPage() {
               <h3 className="font-semibold text-foreground">Integración WhatsApp (Baileys Gratuito)</h3>
             </div>
             {whatsappStatus && (
-              <Badge variant={whatsappStatus.connected ? "default" : "secondary"} className={whatsappStatus.connected ? "bg-emerald-500 text-white" : ""}>
-                {whatsappStatus.connected ? "Conectado" : whatsappStatus.status === "connecting" ? "Esperando Escaneo QR" : "Desconectado"}
+              <Badge variant={whatsappStatus.connected ? "default" : "secondary"} className={whatsappStatus.connected ? "bg-emerald-500 text-white" : "bg-destructive text-white"}>
+                {whatsappStatus.connected ? (
+                  <span>🟢 Conectado {whatsappStatus.phone ? `como ${whatsappStatus.phone}` : ""}</span>
+                ) : (
+                  <span>🔴 Desconectado</span>
+                )}
               </Badge>
             )}
           </div>
@@ -599,37 +629,64 @@ export default function ConfiguracionPage() {
               />
             </div>
 
-            {/* QR Code and Connection Status */}
+            {/* QR Code and Connection Actions */}
             <div className="border-t border-border/50 pt-4 space-y-4">
-              <h4 className="text-sm font-medium text-foreground">Estado de Conexión</h4>
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-medium text-foreground">Estado de Conexión</h4>
+                <div className="flex gap-2">
+                  {!whatsappStatus?.connected && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowQr(!showQr)}
+                    >
+                      {showQr ? "Ocultar QR" : "Vincular WhatsApp / Escanear QR"}
+                    </Button>
+                  )}
+                  {whatsappStatus?.connected && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDesvincular}
+                      disabled={unlinking}
+                    >
+                      {unlinking ? "Desvinculando..." : "Desvincular WhatsApp"}
+                    </Button>
+                  )}
+                </div>
+              </div>
 
               {whatsappStatus?.connected ? (
-                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 text-emerald-800 dark:text-emerald-300 text-sm">
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 text-emerald-800 dark:text-emerald-300 text-sm animate-fade-in">
                   <p className="font-semibold">¡Línea vinculada correctamente!</p>
                   <p className="text-xs mt-1">El servidor está conectado directamente a WhatsApp Web.</p>
                   <div className="mt-2 text-xs flex gap-4 font-semibold">
                     <span>Límite Diario: {whatsappStatus.sentToday} / {whatsappStatus.dailyLimit} mensajes enviados hoy.</span>
                   </div>
                 </div>
-              ) : whatsappStatus?.qr ? (
-                <div className="flex flex-col items-center justify-center p-4 bg-muted/50 rounded-lg border border-border">
-                  <p className="text-sm font-medium text-foreground text-center mb-2">Escanea este código QR desde WhatsApp para vincular la cuenta:</p>
-                  <img src={whatsappStatus.qr} alt="WhatsApp QR Code" className="w-64 h-64 border border-border bg-white rounded-lg p-2 shadow-sm" />
-                  <p className="text-xs text-muted-foreground text-center mt-2 animate-pulse">
-                    Abra WhatsApp en su teléfono &gt; Configuración &gt; Dispositivos vinculados &gt; Vincular dispositivo.
-                  </p>
-                </div>
-              ) : (
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 text-amber-800 dark:text-amber-300 text-sm">
-                  <p className="font-semibold">Cargando estado o conectando...</p>
-                  <p className="text-xs mt-1">Si es la primera vez o se acaba de iniciar, puede demorar unos segundos en generar el código QR.</p>
-                </div>
-              )}
+              ) : showQr ? (
+                whatsappStatus?.qr ? (
+                  <div className="flex flex-col items-center justify-center p-4 bg-muted/50 rounded-lg border border-border animate-fade-in">
+                    <p className="text-sm font-medium text-foreground text-center mb-2">Escanea este código QR desde WhatsApp para vincular la cuenta:</p>
+                    <img src={whatsappStatus.qr} alt="WhatsApp QR Code" className="w-64 h-64 border border-border bg-white rounded-lg p-2 shadow-sm" />
+                    <p className="text-xs text-muted-foreground text-center mt-2 animate-pulse">
+                      Abra WhatsApp en su teléfono &gt; Configuración &gt; Dispositivos vinculados &gt; Vincular dispositivo.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 text-amber-800 dark:text-amber-300 text-sm animate-fade-in">
+                    <p className="font-semibold">Generando código QR...</p>
+                    <p className="text-xs mt-1">Si es la primera vez o se acaba de iniciar, puede demorar unos segundos en generar el código QR.</p>
+                  </div>
+                )
+              ) : null}
             </div>
 
             {/* Manual test Form */}
             {whatsappStatus?.connected && (
-              <div className="border-t border-border/50 pt-4 space-y-3">
+              <div className="border-t border-border/50 pt-4 space-y-3 animate-fade-in">
                 <h4 className="text-sm font-medium text-foreground">Enviar Mensaje de Prueba Manual</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
