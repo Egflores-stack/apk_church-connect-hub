@@ -9,8 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createUser, deleteUser, getMaestros, getRolePermissions, getUsers, updateUser, updateRolePermissions } from "@/lib/api";
-import { getAuthUser, hasPermission } from "@/lib/auth";
+import { getAuthUser, hasPermission, getDefaultRoute } from "@/lib/auth";
 import type { Estado, RolePermission, User, Maestro } from "@/types";
+import { useNavigate } from "react-router-dom";
 
 const formBase = {
   nombre: "",
@@ -44,6 +45,15 @@ const ALL_AVAILABLE_PERMISSIONS = [
 ];
 
 export default function UsuariosPage() {
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("users.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const currentUser = getAuthUser();
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<RolePermission[]>([]);
@@ -55,6 +65,7 @@ export default function UsuariosPage() {
   const [editingRole, setEditingRole] = useState<RolePermission | null>(null);
 
   useEffect(() => {
+    if (!hasAccess) return;
     async function loadInitialData() {
       try {
         const [usersData, permissionsData, maestrosData] = await Promise.all([
@@ -157,15 +168,8 @@ export default function UsuariosPage() {
     }
   }
 
-  if (!hasPermission("users.manage")) {
-    return (
-      <AppLayout>
-        <PageHeader title="Usuarios y Permisos" description="Acceso restringido" />
-        <div className="rounded-xl border border-border/50 bg-card p-8 text-sm text-muted-foreground shadow-sm">
-          Tu rol actual no tiene permiso para administrar usuarios.
-        </div>
-      </AppLayout>
-    );
+  if (!hasAccess) {
+    return null;
   }
 
   const usersList = Array.isArray(users) ? users : [];

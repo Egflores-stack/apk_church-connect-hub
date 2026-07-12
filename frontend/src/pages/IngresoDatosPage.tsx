@@ -24,6 +24,7 @@ import { useAuth } from "@/context/AuthContext";
 import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import { formatServicioOption } from "@/lib/servicios";
 import type { CatalogSettings, Estado, Maestro, Nino, Servicio, StaffMember, Turno } from "@/types";
+import { getDefaultRoute } from "@/lib/auth";
 
 const maestroFormBase = {
   nombre: "",
@@ -101,8 +102,12 @@ export default function IngresoDatosPage() {
   }, [allowMaestrosStaff, allowNinos, searchParams]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!allowNinos && !allowMaestrosStaff) {
+      navigate(getDefaultRoute(), { replace: true });
+    } else {
+      loadData();
+    }
+  }, [allowNinos, allowMaestrosStaff, navigate]);
 
   async function loadData() {
     try {
@@ -190,14 +195,7 @@ export default function IngresoDatosPage() {
   }
 
   if (!allowNinos && !allowMaestrosStaff) {
-    return (
-      <AppLayout>
-        <PageHeader title="Ingreso de Datos" description="Acceso restringido" />
-        <div className="rounded-xl border border-border/50 bg-card p-8 text-sm text-muted-foreground shadow-sm">
-          Tu rol actual no tiene permiso para ingresar datos.
-        </div>
-      </AppLayout>
-    );
+    return null;
   }
 
   return (

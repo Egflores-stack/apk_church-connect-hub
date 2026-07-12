@@ -121,14 +121,17 @@ interface BirthdayListItem {
   daysUntil: number;
 }
 
+import { getDefaultRoute } from "@/lib/auth";
+
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const hasAccess = hasPermission("dashboard.view");
 
   useEffect(() => {
-    if (!hasPermission("dashboard.view")) {
-      navigate("/asistencia", { replace: true });
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
     }
-  }, [navigate]);
+  }, [hasAccess, navigate]);
 
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [report, setReport] = useState<AdvancedReportResponse | null>(null);
@@ -159,6 +162,7 @@ export default function DashboardPage() {
   const [originalHistoryData, setOriginalHistoryData] = useState<any[]>([]);
 
   useEffect(() => {
+    if (!hasAccess) return;
     let mounted = true;
 
     async function fetchPrediction() {
@@ -201,7 +205,7 @@ export default function DashboardPage() {
     return () => {
       mounted = false;
     };
-  }, [selectedServicioId]);
+  }, [selectedServicioId, hasAccess]);
 
   const handlePredictionAdjustment = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -253,6 +257,7 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
+    if (!hasAccess) return;
     async function loadServicios() {
       try {
         const data = await getServicios({ estado: "activo" });
@@ -262,9 +267,10 @@ export default function DashboardPage() {
       }
     }
     loadServicios();
-  }, []);
+  }, [hasAccess]);
 
   useEffect(() => {
+    if (!hasAccess) return;
     let mounted = true;
 
     async function loadData() {
@@ -317,7 +323,7 @@ export default function DashboardPage() {
       mounted = false;
       window.clearInterval(intervalId);
     };
-  }, [selectedFecha, selectedServicioId]);
+  }, [selectedFecha, selectedServicioId, hasAccess]);
 
   const notificationsList = Array.isArray(notifications) ? notifications : [];
   const birthdaysList = Array.isArray(upcomingBirthdays) ? upcomingBirthdays : [];
@@ -377,6 +383,10 @@ export default function DashboardPage() {
 
   // Overall birthday highlights in system
   const birthdayHighlights = notificationsList.filter((notification) => notification.type === "birthday");
+
+  if (!hasAccess) {
+    return null;
+  }
 
   return (
     <AppLayout>

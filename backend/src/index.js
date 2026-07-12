@@ -713,13 +713,13 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/chats/resolve-child" && req.method === "GET") {
       const auth = await requirePermission(req, res, "chats.view");
       if (!auth) return;
-      await handleResolveChildChat(req, res, auth.user);
+      await handleResolveChildChat(req, res, auth);
       return;
     }
     if (pathname === "/api/chats" && req.method === "GET") {
       const auth = await requirePermission(req, res, "chats.view");
       if (!auth) return;
-      await handleListChats(req, res, auth.user);
+      await handleListChats(req, res, auth);
       return;
     }
     if (pathname.startsWith("/api/chats/") && pathname.endsWith("/messages") && req.method === "GET") {
@@ -727,7 +727,7 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return;
       const chatId = pathname.split("/")[3];
       req.params = { chatId };
-      await handleGetChatMessages(req, res, auth.user);
+      await handleGetChatMessages(req, res, auth);
       return;
     }
     if (pathname.startsWith("/api/chats/") && pathname.endsWith("/messages") && req.method === "POST") {
@@ -737,7 +737,7 @@ const server = http.createServer(async (req, res) => {
       req.params = { chatId };
       const { readJsonBody } = require("./http");
       req.body = await readJsonBody(req);
-      await handleSaveMessage(req, res, auth.user);
+      await handleSaveMessage(req, res, auth);
       return;
     }
     if (pathname.startsWith("/api/chats/") && pathname.includes("/messages/") && pathname.endsWith("/read") && req.method === "PUT") {
@@ -745,13 +745,13 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return;
       const parts = pathname.split("/");
       req.params = { chatId: parts[3], msgId: parts[5] };
-      await handleMarkMessageRead(req, res, auth.user);
+      await handleMarkMessageRead(req, res, auth);
       return;
     }
     if (pathname === "/api/chats/search" && req.method === "GET") {
       const auth = await requirePermission(req, res, "chats.view");
       if (!auth) return;
-      await handleSearchMessages(req, res, auth.user);
+      await handleSearchMessages(req, res, auth);
       return;
     }
 

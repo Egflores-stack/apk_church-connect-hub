@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -13,6 +14,7 @@ import { createStaff, deleteStaff, getStaff, updateStaff } from "@/lib/api";
 import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import { useAuth } from "@/context/AuthContext";
 import type { Estado, StaffMember } from "@/types";
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
 
 const emptyForm: Omit<StaffMember, "id"> = {
   nombre: "",
@@ -27,6 +29,15 @@ const emptyForm: Omit<StaffMember, "id"> = {
 
 export default function StaffPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("maestros.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -39,8 +50,10 @@ export default function StaffPage() {
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
   useEffect(() => {
-    loadStaff();
-  }, []);
+    if (hasAccess) {
+      loadStaff();
+    }
+  }, [hasAccess]);
 
   async function loadStaff() {
     try {
@@ -125,6 +138,10 @@ export default function StaffPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo eliminar el staff.");
     }
+  }
+
+  if (!hasAccess) {
+    return null;
   }
 
   return (

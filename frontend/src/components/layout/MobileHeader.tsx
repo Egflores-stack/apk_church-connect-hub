@@ -35,14 +35,14 @@ import {
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
-  { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "data.entry" },
+  { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "ninos.manage" },
   { path: "/usuarios", label: "Usuarios", icon: ShieldCheck, permission: "users.manage" },
-  { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.view" },
-  { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.view" },
-  { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.view" },
+  { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.manage" },
+  { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.manage" },
+  { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.manage" },
   { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
   { path: "/asistente-ia", label: "Asistente", icon: Sparkles, permission: "users.manage" },
-  { path: "/walkie-talkie", label: "Chat por Aula", icon: Radio, permission: "walkie-talkie.view" },
+  { path: "/walkie-talkie", label: "Chat por Aula", icon: Radio, permission: "chats.view" },
   { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
 ];
@@ -74,8 +74,8 @@ export function MobileHeader() {
           <span className="hidden text-sm font-semibold text-muted-foreground lg:block">Gestion Ministerial</span>
         </div>
         <div className="flex items-center gap-2">
-          <BirthdayBell />
-          <ChatBell />
+          {(hasPermission("dashboard.view") || hasPermission("attendance.manage") || hasPermission("ninos.manage")) && <BirthdayBell />}
+          {hasPermission("chats.view") && <ChatBell />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-10 gap-2 px-2 sm:px-3">

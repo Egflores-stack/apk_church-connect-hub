@@ -107,11 +107,36 @@ const rolePermissions: Record<string, string[]> = {
   ],
 };
 
-export function hasPermission(permission: string) {
-  const user = getAuthUser();
-  if (!user) {
-    return false;
+export function getAuthPermissions(): string[] {
+  const token = getAuthToken();
+  if (!token) return [];
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 2) return [];
+    let base64 = parts[0].replace(/-/g, "+").replace(/_/g, "/");
+    while (base64.length % 4) {
+      base64 += "=";
+    }
+    const payload = JSON.parse(atob(base64));
+    return payload.permissions || [];
+  } catch {
+    return [];
   }
+}
 
-  return (rolePermissions[user.role] || ["dashboard.view"]).includes(permission);
+export function getDefaultRoute(): string {
+  const permissions = getAuthPermissions();
+  if (permissions.includes("dashboard.view")) return "/";
+  if (permissions.includes("attendance.manage")) return "/asistencia";
+  if (permissions.includes("chats.view")) return "/walkie-talkie";
+  if (permissions.includes("ninos.manage")) return "/ninos";
+  if (permissions.includes("reports.view")) return "/reportes";
+  if (permissions.includes("eventos.manage")) return "/eventos";
+  if (permissions.includes("settings.manage")) return "/parametrizacion";
+  return "/login";
+}
+
+export function hasPermission(permission: string) {
+  const permissions = getAuthPermissions();
+  return permissions.includes(permission);
 }

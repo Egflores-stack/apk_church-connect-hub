@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -13,6 +14,7 @@ import { createMaestro, deleteMaestro, getMaestros, updateMaestro } from "@/lib/
 import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import { useAuth } from "@/context/AuthContext";
 import type { Estado, Maestro, Turno } from "@/types";
+import { hasPermission, getDefaultRoute } from "@/lib/auth";
 
 const emptyForm: Omit<Maestro, "id"> = {
   nombre: "",
@@ -27,6 +29,15 @@ const emptyForm: Omit<Maestro, "id"> = {
 
 export default function MaestrosPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("maestros.manage") || hasPermission("attendance.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -39,8 +50,10 @@ export default function MaestrosPage() {
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
 
   useEffect(() => {
-    loadMaestros();
-  }, []);
+    if (hasAccess) {
+      loadMaestros();
+    }
+  }, [hasAccess]);
 
   async function loadMaestros() {
     try {
@@ -126,6 +139,10 @@ export default function MaestrosPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo eliminar el maestro.");
     }
+  }
+
+  if (!hasAccess) {
+    return null;
   }
 
   return (

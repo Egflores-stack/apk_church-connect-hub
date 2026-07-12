@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Bell, CalendarDays, Pencil, Plus, Save, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { getAuthUser } from "@/lib/auth";
+import { getAuthUser, hasPermission, getDefaultRoute } from "@/lib/auth";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { useNavigate } from "react-router-dom";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,6 +81,15 @@ function normalizeCatalogs(value: Partial<CatalogSettings> | null | undefined): 
 }
 
 export default function ConfiguracionPage() {
+  const navigate = useNavigate();
+  const hasAccess = hasPermission("settings.manage");
+
+  useEffect(() => {
+    if (!hasAccess) {
+      navigate(getDefaultRoute(), { replace: true });
+    }
+  }, [hasAccess, navigate]);
+
   const [settings, setSettings] = useState<NotificationSettings>(defaultSettings);
   const [catalogs, setCatalogs] = useState<CatalogSettings>(defaultCatalogs);
   const [servicios, setServicios] = useState<Servicio[]>([]);
@@ -124,6 +134,7 @@ export default function ConfiguracionPage() {
   }
 
   const fetchWhatsAppStatus = async () => {
+    if (!hasAccess) return;
     try {
       const data = await apiFetch<WhatsAppStatus>("/api/whatsapp/status");
       setWhatsappStatus(data);
@@ -159,12 +170,14 @@ export default function ConfiguracionPage() {
   };
 
   useEffect(() => {
+    if (!hasAccess) return;
     fetchWhatsAppStatus();
     const interval = setInterval(fetchWhatsAppStatus, 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [hasAccess]);
 
   useEffect(() => {
+    if (!hasAccess) return;
     async function loadData() {
       try {
         setLoading(true);
@@ -275,6 +288,10 @@ export default function ConfiguracionPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo sincronizar Google Calendar.");
     }
+  }
+
+  if (!hasAccess) {
+    return null;
   }
 
   return (
