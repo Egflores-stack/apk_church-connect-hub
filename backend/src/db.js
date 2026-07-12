@@ -138,6 +138,7 @@ function mapServicio(row) {
     tipo: row.tipo,
     fechaEspecial: row.fecha_especial,
     duracionMinutos: row.duracion_minutos,
+    cierreAutomatico: row.cierre_automatico,
     estado: row.estado,
     creadoEn: row.creado_en,
     actualizadoEn: row.actualizado_en,
@@ -574,7 +575,7 @@ async function listServicios(filters = {}) {
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const result = await query(
-    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en
+    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, cierre_automatico, estado, creado_en, actualizado_en
      FROM servicios
      ${whereClause}
      ORDER BY
@@ -598,7 +599,7 @@ async function listServicios(filters = {}) {
 
 async function getServicioById(id) {
   const result = await query(
-    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en
+    `SELECT id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, cierre_automatico, estado, creado_en, actualizado_en
      FROM servicios
      WHERE id = $1`,
     [id],
@@ -609,9 +610,9 @@ async function getServicioById(id) {
 
 async function createServicio(payload) {
   const result = await query(
-    `INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, duracion_minutos, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en`,
+    `INSERT INTO servicios (nombre, dia_semana, hora, tipo, fecha_especial, duracion_minutos, cierre_automatico, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, cierre_automatico, estado, creado_en, actualizado_en`,
     [
       payload.nombre,
       payload.diaSemana,
@@ -619,6 +620,7 @@ async function createServicio(payload) {
       payload.tipo,
       payload.tipo === "especial" ? payload.fechaEspecial : null,
       payload.duracionMinutos || 90,
+      payload.cierreAutomatico !== undefined ? !!payload.cierreAutomatico : true,
       payload.estado || "activo",
     ],
   );
@@ -627,6 +629,10 @@ async function createServicio(payload) {
 }
 
 async function updateServicio(id, payload) {
+  const current = await getServicioById(id);
+  const cierreAutomatico = payload.cierreAutomatico !== undefined ? !!payload.cierreAutomatico : (current ? !!current.cierreAutomatico : true);
+  const duracionMinutos = payload.duracionMinutos !== undefined ? Number(payload.duracionMinutos) : (current ? Number(current.duracionMinutos) : 90);
+
   const result = await query(
     `UPDATE servicios
      SET nombre = $1,
@@ -635,18 +641,20 @@ async function updateServicio(id, payload) {
          tipo = $4,
          fecha_especial = $5,
          duracion_minutos = $6,
-         estado = $7,
+         cierre_automatico = $7,
+         estado = $8,
          actualizado_en = NOW()
-     WHERE id = $8
-     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, estado, creado_en, actualizado_en`,
+     WHERE id = $9
+     RETURNING id, nombre, dia_semana, hora::text, tipo, fecha_especial, duracion_minutos, cierre_automatico, estado, creado_en, actualizado_en`,
     [
-      payload.nombre,
-      payload.diaSemana,
-      payload.hora,
-      payload.tipo,
-      payload.tipo === "especial" ? payload.fechaEspecial : null,
-      payload.duracionMinutos || 90,
-      payload.estado || "activo",
+      payload.nombre !== undefined ? payload.nombre : (current ? current.nombre : ""),
+      payload.diaSemana !== undefined ? payload.diaSemana : (current ? current.diaSemana : ""),
+      payload.hora !== undefined ? payload.hora : (current ? current.hora : ""),
+      payload.tipo !== undefined ? payload.tipo : (current ? current.tipo : "regular"),
+      payload.tipo === "especial" ? (payload.fechaEspecial !== undefined ? payload.fechaEspecial : (current ? current.fechaEspecial : null)) : null,
+      duracionMinutos,
+      cierreAutomatico,
+      payload.estado !== undefined ? payload.estado : (current ? current.estado : "activo"),
       id,
     ],
   );
@@ -976,6 +984,8 @@ async function deleteStaff(id) {
 async function isServiceExpired(fecha, servicioId) {
   const s = await getServicioById(servicioId);
   if (!s) return false;
+  if (s.cierreAutomatico === false) return false;
+
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -993,6 +1003,9 @@ async function isServiceExpired(fecha, servicioId) {
 }
 
 async function checkAndApplyAutoClosure(fecha, servicioId) {
+  const s = await getServicioById(servicioId);
+  if (s && s.cierreAutomatico === false) return false;
+
   if (await isServiceExpired(fecha, servicioId)) {
     const res = await query(
       `SELECT 1 FROM asistencias WHERE fecha = $1 AND servicio_id = $2 AND cerrada = FALSE AND reabierta_manualmente = FALSE
