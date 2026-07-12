@@ -356,7 +356,7 @@ export default function DashboardPage() {
           id: b.entityId,
           nombre: b.nombre,
           dateStr: b.fechaCumpleanos,
-          detail: b.grupo ? `${b.grupo}` : "Staff",
+          detail: b.cargo || "Staff",
           daysUntil: b.daysUntil,
         }));
     }

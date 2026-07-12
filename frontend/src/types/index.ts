@@ -160,9 +160,16 @@ export interface DashboardSummary {
 export interface AttendanceReportRow {
   fecha: string;
   turno: Turno;
-  total_registros: number;
-  total_presentes: number;
-  porcentaje: number;
+  id?: number;
+  nino_nombre?: string;
+  grupo?: string;
+  presente?: boolean;
+  justificacion?: string;
+  servicio_id?: number;
+  grupo_trabajo?: string;
+  total_registros?: number;
+  total_presentes?: number;
+  porcentaje?: number;
 }
 
 export interface RolePermission {
@@ -295,6 +302,7 @@ export interface UpcomingBirthday {
   grupo: string | null;
   nextBirthday: string;
   daysUntil: number;
+  cargo?: string | null;
 }
 
 export interface AppNotification {

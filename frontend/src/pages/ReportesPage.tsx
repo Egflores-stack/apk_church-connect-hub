@@ -51,6 +51,14 @@ function downloadXlsx(filename: string, sheets: Record<string, Array<Array<strin
   setTimeout(() => URL.revokeObjectURL(url), 100);
 }
 
+function formatReportDate(dateVal: string | undefined | null): string {
+  if (!dateVal) return "Sin fecha";
+  const match = dateVal.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return "Sin fecha";
+  const [, year, month, day] = match;
+  return `${day}/${month}/${year}`;
+}
+
 export default function ReportesPage() {
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
@@ -117,14 +125,25 @@ export default function ReportesPage() {
 
       let isServiceMatch = true;
       if (serviceFilter !== "todos") {
-        const serviceName = servicios.find(s => String(s.id) === serviceFilter)?.nombre || "";
-        isServiceMatch = row.turno.toLowerCase().includes(serviceName.toLowerCase()) ||
-                         row.turno.toLowerCase().includes(serviceFilter.toLowerCase()) ||
-                         serviceName.toLowerCase().includes(row.turno.toLowerCase());
+        isServiceMatch = String(row.servicio_id) === String(serviceFilter);
       }
-      return isWithinDate && isServiceMatch;
+
+      let isGroupMatch = true;
+      if (groupFilter !== "todos") {
+        const rowTurno = (row.turno || "").toLowerCase();
+        isGroupMatch = rowTurno === groupFilter.toLowerCase() ||
+                       rowTurno === `grupo-${groupFilter.toLowerCase()}` ||
+                       rowTurno.includes(groupFilter.toLowerCase());
+      }
+
+      let isAulaMatch = true;
+      if (aulaFilter !== "todos") {
+        isAulaMatch = row.grupo === aulaFilter;
+      }
+
+      return isWithinDate && isServiceMatch && isGroupMatch && isAulaMatch;
     });
-  }, [report, startDate, endDate, serviceFilter, servicios]);
+  }, [report, startDate, endDate, serviceFilter, groupFilter, aulaFilter]);
 
   const filteredTeachers = useMemo(() => {
     if (!report?.teachers) return [];
@@ -178,9 +197,14 @@ export default function ReportesPage() {
     });
     sheets["Resumen Consolidado"] = [consolidatedHeaders, ...consolidatedRows];
 
-    // Hoja: Histórico de Asistencia Diaria
-    const historyHeaders = ["Fecha", "Turno", "Registros", "Presentes", "Porcentaje %"];
-    const historyRows = filteredDaily.map(d => [d.fecha, d.turno, d.total_registros, d.total_presentes, `${d.porcentaje}%`]);
+    // Hoja: Histórico de Asistencia Diaria (SOLO Niños)
+    const historyHeaders = ["Nombre", "Fecha del Servicio", "Presente/Ausente", "Observaciones"];
+    const historyRows = filteredDaily.map((row) => [
+      row.nino_nombre || "",
+      formatReportDate(row.fecha),
+      row.presente ? "Presente" : "Ausente",
+      row.justificacion || ""
+    ]);
     sheets["Histórico Diaria"] = [historyHeaders, ...historyRows];
 
     // Hoja: Maestros
@@ -207,8 +231,13 @@ export default function ReportesPage() {
     if (activeTab === "daily") {
       downloadCsv(
         `reporte-asistencia-diaria-filtrado.csv`,
-        ["Fecha", "Turno", "Registros", "Presentes", "Porcentaje %"],
-        filteredDaily.map((row) => [row.fecha, row.turno, row.total_registros, row.total_presentes, `${row.porcentaje}%`]),
+        ["Nombre", "Fecha del Servicio", "Presente/Ausente", "Observaciones"],
+        filteredDaily.map((row) => [
+          row.nino_nombre || "",
+          formatReportDate(row.fecha),
+          row.presente ? "Presente" : "Ausente",
+          row.justificacion || ""
+        ]),
       );
     } else if (activeTab === "teachers") {
       downloadCsv(
@@ -416,26 +445,34 @@ export default function ReportesPage() {
                     <table className="w-full">
                       <thead>
                         <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                          <th className="px-3 py-3">Fecha</th>
-                          <th className="px-3 py-3">Turno / Servicio</th>
-                          <th className="px-3 py-3">Registros Totales</th>
-                          <th className="px-3 py-3">Presentes</th>
-                          <th className="px-3 py-3">Porcentaje %</th>
+                          <th className="px-3 py-3">Nombre</th>
+                          <th className="px-3 py-3">Fecha del Servicio</th>
+                          <th className="px-3 py-3">Presente/Ausente</th>
+                          <th className="px-3 py-3">Observaciones</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filteredDaily.map((row, idx) => (
                           <tr key={idx} className="border-b border-border/30 hover:bg-muted/10">
-                            <td className="px-3 py-3 text-sm font-medium">{row.fecha}</td>
-                            <td className="px-3 py-3 text-sm capitalize">{row.turno}</td>
-                            <td className="px-3 py-3 text-sm">{row.total_registros}</td>
-                            <td className="px-3 py-3 text-sm">{row.total_presentes}</td>
-                            <td className="px-3 py-3 text-sm font-semibold">{row.porcentaje}%</td>
+                            <td className="px-3 py-3 text-sm font-medium">{row.nino_nombre}</td>
+                            <td className="px-3 py-3 text-sm">{formatReportDate(row.fecha)}</td>
+                            <td className="px-3 py-3 text-sm">
+                              {row.presente ? (
+                                <span className="inline-flex items-center rounded-md bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+                                  Presente
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-md bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20">
+                                  Ausente
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-3 text-sm text-muted-foreground">{row.justificacion || "—"}</td>
                           </tr>
                         ))}
                         {filteredDaily.length === 0 && (
                           <tr>
-                            <td colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                            <td colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
                               Sin registros de asistencia diaria que coincidan con los filtros.
                             </td>
                           </tr>
