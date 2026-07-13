@@ -447,6 +447,7 @@ CREATE TABLE IF NOT EXISTS chats (
   id SERIAL PRIMARY KEY,
   grupo VARCHAR(20) NOT NULL,
   servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  turno VARCHAR(20),  -- legacy column, nullable — chat ahora se organiza por servicio_id
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT chats_grupo_servicio_unique UNIQUE (grupo, servicio_id)
 );
@@ -466,3 +467,6 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 ALTER TABLE chats ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE CASCADE;
 ALTER TABLE chats DROP CONSTRAINT IF EXISTS chats_grupo_servicio_unique;
 ALTER TABLE chats ADD CONSTRAINT chats_grupo_servicio_unique UNIQUE (grupo, servicio_id);
+
+-- ── MIGRACIÓN: chats.turno nullable (legacy column, chat ahora usa servicio_id) ──
+ALTER TABLE chats ALTER COLUMN turno DROP NOT NULL;
