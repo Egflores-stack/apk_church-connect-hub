@@ -762,4 +762,16 @@ export async function enviarIaChat(message: string, history?: { sender: "user" |
   });
 }
 
+export async function getChatUnreadCount(servicioId: number): Promise<{ count: number }> {
+  return apiFetch<{ count: number }>(`/api/chats/unread-count?servicioId=${servicioId}`);
+}
+
+export async function markChatAllRead(servicioId: number, grupo?: string): Promise<{ marked: number }> {
+  const params = new URLSearchParams({ servicioId: String(servicioId) });
+  if (grupo) params.set("grupo", grupo);
+  return apiFetch<{ marked: number }>(`/api/chats/mark-read?${params.toString()}`, {
+    method: "PUT",
+  });
+}
+
 export { ApiError, API_BASE_URL };

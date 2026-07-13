@@ -291,6 +291,123 @@ async function handleResolveChildChat(req, res, auth) {
   }
 }
 
+async function handleGetUnreadCount(req, res, auth) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.view")) {
+    return sendError(res, 403, "No tiene permisos");
+  }
+
+  try {
+    const { servicioId } = req.query;
+    let targetServicioId = servicioId ? Number(servicioId) : null;
+
+    if (!targetServicioId) {
+      const serviceResult = await db.query(
+        "SELECT id FROM servicios WHERE estado = 'activo' LIMIT 1"
+      );
+      targetServicioId = serviceResult.rows[0]?.id || null;
+    }
+
+    if (!targetServicioId) {
+      return sendJson(res, 200, { count: 0 });
+    }
+
+    if (user.role === "maestro") {
+      const maestroResult = await db.query(
+        "SELECT grupo FROM maestros WHERE id = $1 OR LOWER(email) = LOWER($2) LIMIT 1",
+        [user.maestroId, user.email]
+      );
+      const grupo = maestroResult.rows[0]?.grupo;
+      if (!grupo) {
+        return sendJson(res, 200, { count: 0 });
+      }
+
+      const result = await db.query(
+        `SELECT COUNT(*) as count FROM chat_messages m
+         JOIN chats c ON m.chat_id = c.id
+         WHERE m.leido = FALSE AND c.grupo = $1 AND c.servicio_id = $2 AND m.usuario_id != $3`,
+        [grupo, targetServicioId, user.id]
+      );
+      return sendJson(res, 200, { count: parseInt(result.rows[0]?.count || "0", 10) });
+    }
+
+    const result = await db.query(
+      `SELECT COUNT(*) as count FROM chat_messages m
+       JOIN chats c ON m.chat_id = c.id
+       WHERE m.leido = FALSE AND c.servicio_id = $1 AND m.usuario_id != $2`,
+      [targetServicioId, user.id]
+    );
+    sendJson(res, 200, { count: parseInt(result.rows[0]?.count || "0", 10) });
+  } catch (err) {
+    console.error("[chats] Error en handleGetUnreadCount:", err.message, err.stack);
+    sendError(res, 500, "Error al obtener conteo de mensajes sin leer", { detail: err.message });
+  }
+}
+
+async function handleMarkAllRead(req, res, auth) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.view")) {
+    return sendError(res, 403, "No tiene permisos");
+  }
+
+  try {
+    const { servicioId, grupo } = req.query;
+    let targetServicioId = servicioId ? Number(servicioId) : null;
+
+    if (!targetServicioId) {
+      const serviceResult = await db.query(
+        "SELECT id FROM servicios WHERE estado = 'activo' LIMIT 1"
+      );
+      targetServicioId = serviceResult.rows[0]?.id || null;
+    }
+
+    if (!targetServicioId) {
+      return sendJson(res, 200, { marked: 0 });
+    }
+
+    let result;
+
+    if (user.role === "maestro") {
+      const maestroResult = await db.query(
+        "SELECT grupo FROM maestros WHERE id = $1 OR LOWER(email) = LOWER($2) LIMIT 1",
+        [user.maestroId, user.email]
+      );
+      const userGrupo = maestroResult.rows[0]?.grupo;
+      if (!userGrupo) {
+        return sendJson(res, 200, { marked: 0 });
+      }
+      result = await db.query(
+        `UPDATE chat_messages SET leido = TRUE, actualizado_en = CURRENT_TIMESTAMP
+         WHERE leido = FALSE
+           AND chat_id IN (SELECT id FROM chats WHERE grupo = $1 AND servicio_id = $2)
+           AND usuario_id != $3`,
+        [userGrupo, targetServicioId, user.id]
+      );
+    } else if (grupo) {
+      result = await db.query(
+        `UPDATE chat_messages SET leido = TRUE, actualizado_en = CURRENT_TIMESTAMP
+         WHERE leido = FALSE
+           AND chat_id IN (SELECT id FROM chats WHERE grupo = $1 AND servicio_id = $2)
+           AND usuario_id != $3`,
+        [grupo, targetServicioId, user.id]
+      );
+    } else {
+      result = await db.query(
+        `UPDATE chat_messages SET leido = TRUE, actualizado_en = CURRENT_TIMESTAMP
+         WHERE leido = FALSE
+           AND chat_id IN (SELECT id FROM chats WHERE servicio_id = $1)
+           AND usuario_id != $2`,
+        [targetServicioId, user.id]
+      );
+    }
+
+    sendJson(res, 200, { marked: result.rowCount });
+  } catch (err) {
+    console.error("[chats] Error en handleMarkAllRead:", err.message, err.stack);
+    sendError(res, 500, "Error al marcar mensajes como leidos", { detail: err.message });
+  }
+}
+
 module.exports = {
   handleListChats,
   handleGetChatMessages,
@@ -298,4 +415,6 @@ module.exports = {
   handleMarkMessageRead,
   handleSearchMessages,
   handleResolveChildChat,
+  handleGetUnreadCount,
+  handleMarkAllRead,
 };

@@ -1,7 +1,7 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { MessageSquare } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { getServicios, getMaestros } from "@/lib/api";
+import { getServicios, getMaestros, getChatUnreadCount, markChatAllRead } from "@/lib/api";
 import { createWalkieTalkieWebSocketClient } from "@/lib/websocket";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -38,13 +38,55 @@ const triggerVibration = () => {
 export function ChatBell() {
   const { user, token } = useAuth();
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState<ChatMessage[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const wsClientRef = useRef<any>(null);
+  const activeServiceRef = useRef<number | null>(null);
+  const countFetchedRef = useRef(false);
 
-  // Clear unread count when clicking to view chats
-  const handleViewChats = () => {
+  const fetchUnreadCount = useCallback(async () => {
+    if (!token) return;
+    try {
+      if (!activeServiceRef.current) {
+        const servicios = await getServicios({ estado: "activo" });
+        if (servicios.length > 0) {
+          activeServiceRef.current = servicios[0].id;
+        }
+      }
+      if (activeServiceRef.current) {
+        const { count } = await getChatUnreadCount(activeServiceRef.current);
+        setUnreadCount(count);
+        countFetchedRef.current = true;
+      }
+    } catch (err) {
+      console.error("Error fetching unread count:", err);
+    }
+  }, [token]);
+
+  // Fetch initial unread count from backend
+  useEffect(() => {
+    if (!token || !user || countFetchedRef.current) return;
+    fetchUnreadCount();
+  }, [user, token, fetchUnreadCount]);
+
+  // Refresh count when popover opens
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchUnreadCount();
+  }, [isOpen, fetchUnreadCount]);
+
+  // Clear unread count and mark as read when clicking to view chats
+  const handleViewChats = async () => {
     setIsOpen(false);
+    if (activeServiceRef.current) {
+      try {
+        await markChatAllRead(activeServiceRef.current);
+      } catch (err) {
+        console.error("Error marking all as read:", err);
+      }
+    }
+    setUnreadCount(0);
     setUnreadMessages([]);
     navigate("/walkie-talkie");
   };
@@ -55,7 +97,7 @@ export function ChatBell() {
       const customEvent = e as CustomEvent<ChatMessage>;
       const msg = customEvent.detail;
 
-      // Avoid duplicate alerts in same tick
+      setUnreadCount((prev) => prev + 1);
       setUnreadMessages((prev) => {
         if (prev.some((m) => m.id === msg.id)) return prev;
         return [msg, ...prev];
@@ -72,8 +114,6 @@ export function ChatBell() {
   useEffect(() => {
     if (!token || !user) return;
 
-    // We only open background WS connection if we are NOT on the Chat Page itself
-    // to prevent dual connection overhead.
     const isChatPage = window.location.pathname === "/walkie-talkie";
     if (isChatPage) return;
 
@@ -88,13 +128,12 @@ export function ChatBell() {
 
         if (servicios.length === 0) return;
         const activeService = servicios[0];
+        activeServiceRef.current = activeService.id;
 
-        // Determine user group
         let targetGroup = "";
         if (user?.role === "maestro") {
           targetGroup = getAllowedAula(user, maestros) || "";
         } else if (user?.role === "admin" || user?.role === "supervisor" || user?.role === "digitador") {
-          // Defaults to "3-6" or they can listen to 3-6 globally
           targetGroup = "3-6";
         }
 
@@ -107,6 +146,7 @@ export function ChatBell() {
         wsClient.on("text-message", (data: any) => {
           const msg = data.message;
           if (msg && msg.usuario_id !== user.id) {
+            setUnreadCount((prev) => prev + 1);
             setUnreadMessages((prev) => {
               if (prev.some((m) => m.id === msg.id)) return prev;
               return [msg, ...prev];
@@ -131,8 +171,6 @@ export function ChatBell() {
     };
   }, [user, token, window.location.pathname]);
 
-  const notificationCount = unreadMessages.length;
-
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
@@ -143,9 +181,9 @@ export function ChatBell() {
           aria-label="Notificaciones de chat"
         >
           <MessageSquare className="h-5 w-5 text-foreground" />
-          {notificationCount > 0 && (
+          {unreadCount > 0 && (
             <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground shadow-sm ring-2 ring-background">
-              {notificationCount}
+              {unreadCount}
             </span>
           )}
         </Button>
@@ -162,8 +200,8 @@ export function ChatBell() {
                 Mensajes recientes recibidos en tiempo real
               </p>
             </div>
-            {notificationCount > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => setUnreadMessages([])} className="text-xs text-muted-foreground hover:text-foreground h-auto p-1">
+            {unreadCount > 0 && (
+              <Button size="sm" variant="ghost" onClick={handleViewChats} className="text-xs text-muted-foreground hover:text-foreground h-auto p-1">
                 Limpiar
               </Button>
             )}
@@ -194,7 +232,9 @@ export function ChatBell() {
                 ))
               ) : (
                 <div className="py-16 text-center text-sm text-muted-foreground px-4 leading-relaxed">
-                  No hay mensajes nuevos 🎉
+                  {unreadCount > 0
+                    ? `${unreadCount} mensaje${unreadCount !== 1 ? "s" : ""} sin leer`
+                    : "No hay mensajes nuevos"}
                 </div>
               )}
             </div>
