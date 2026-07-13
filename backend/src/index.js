@@ -82,14 +82,28 @@ async function authenticateRequest(req, res) {
   return { session, user, permissions: roleData.permissions };
 }
 
-function hasPermission(auth, permission) { return auth.permissions.includes(permission); }
+function hasPermission(auth, permission) {
+  return Array.isArray(auth?.permissions) && auth.permissions.includes(permission);
+}
 
 function getRequestResource(req) {
   return new URL(req.url, `http://${req.headers.host}`).pathname;
 }
 
 async function requirePermission(req, res, permission) {
-  const auth = await authenticateRequest(req, res);
+  let auth;
+  try {
+    auth = await authenticateRequest(req, res);
+  } catch (err) {
+    console.error("[AUTH] Error in authenticateRequest:", err.message);
+    if (!res.headersSent) {
+      sendError(res, 401, "Sesion invalida o expirada.", {
+        operation: "requirePermission",
+        resource: getRequestResource(req),
+      });
+    }
+    return null;
+  }
   if (!auth) return null;
   if (!hasPermission(auth, permission)) {
     sendError(res, 403, "No tienes permiso para realizar esta accion.", {
@@ -104,7 +118,19 @@ async function requirePermission(req, res, permission) {
 }
 
 async function requireAnyPermission(req, res, permissions) {
-  const auth = await authenticateRequest(req, res);
+  let auth;
+  try {
+    auth = await authenticateRequest(req, res);
+  } catch (err) {
+    console.error("[AUTH] Error in authenticateRequest:", err.message);
+    if (!res.headersSent) {
+      sendError(res, 401, "Sesion invalida o expirada.", {
+        operation: "requireAnyPermission",
+        resource: getRequestResource(req),
+      });
+    }
+    return null;
+  }
   if (!auth) return null;
   if (!permissions.some((p) => hasPermission(auth, p))) {
     sendError(res, 403, "No tienes permiso para realizar esta accion.", {
@@ -770,6 +796,7 @@ const server = http.createServer(async (req, res) => {
       resource: pathname,
     });
   } catch (error) {
+    if (res.headersSent) return;
     if (error instanceof SyntaxError) {
       sendError(res, 400, "JSON invalido", {
         operation: "readJsonBody",
@@ -786,12 +813,14 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     console.error("[ERROR]", error);
-    sendError(res, 500, "Error interno del servidor", {
-      operation: "requestHandler",
-      resource: pathname,
-      code: error.code,
-      detail: isProduction ? undefined : error.message,
-    });
+    if (!res.headersSent) {
+      sendError(res, 500, "Error interno del servidor", {
+        operation: "requestHandler",
+        resource: pathname,
+        code: error.code,
+        detail: isProduction ? undefined : error.message,
+      });
+    }
   }
 });
 
