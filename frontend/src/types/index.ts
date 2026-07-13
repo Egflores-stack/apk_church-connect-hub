@@ -25,6 +25,7 @@ export interface Maestro {
   grupoTrabajo?: Turno;
   turno: Turno;
   estado: Estado;
+  esCoordinadorNinos?: boolean;
   creadoEn?: string;
 }
 
@@ -268,6 +269,7 @@ export interface NotificationSettings {
   wasenderBaseUrl: string;
   wasenderApiKey: string;
   coordinatorPhone: string;
+  telefonoEncargadoArtes: string;
 }
 
 export interface AgeRangeCatalogItem {

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { createMaestro, deleteMaestro, getMaestros, updateMaestro } from "@/lib/api";
 import { formatGrupoTrabajo, GRUPO_TRABAJO_OPTIONS } from "@/lib/grupos";
 import { useAuth } from "@/context/AuthContext";
@@ -25,6 +26,7 @@ const emptyForm: Omit<Maestro, "id"> = {
   grupo: "3-6",
   turno: "grupo-a",
   estado: "activo",
+  esCoordinadorNinos: false,
 };
 
 export default function MaestrosPage() {
@@ -104,6 +106,7 @@ export default function MaestrosPage() {
       grupo: maestro.grupo || "3-6",
       turno: maestro.turno,
       estado: maestro.estado,
+      esCoordinadorNinos: maestro.esCoordinadorNinos || false,
     });
     setDialogOpen(true);
   }
@@ -266,6 +269,12 @@ export default function MaestrosPage() {
                   <Label className="text-xs text-muted-foreground">Grupo</Label>
                   <p className="text-sm">{formatGrupoTrabajo(viewingMaestro.turno)}</p>
                 </div>
+                {viewingMaestro.esCoordinadorNinos && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Rol</Label>
+                    <p className="text-sm font-medium text-primary">Coordinador de Aula</p>
+                  </div>
+                )}
                 <div className="space-y-1 col-span-2">
                   <Label className="text-xs text-muted-foreground">Fecha de registro</Label>
                   <p className="text-sm">{viewingMaestro.creadoEn ? new Date(viewingMaestro.creadoEn).toLocaleString() : "—"}</p>
@@ -338,6 +347,16 @@ export default function MaestrosPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Coordinador de Aula</p>
+                <p className="text-xs text-muted-foreground">Recibe avisos de cumpleaños de niños</p>
+              </div>
+              <Switch
+                checked={form.esCoordinadorNinos || false}
+                onCheckedChange={(checked) => setForm({ ...form, esCoordinadorNinos: checked })}
+              />
             </div>
             <Button onClick={handleSave} className="w-full">
               {editingMaestro ? "Guardar Cambios" : "Crear Maestro"}

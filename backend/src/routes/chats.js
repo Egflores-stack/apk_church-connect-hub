@@ -3,6 +3,12 @@ const { sendJson, sendError } = require("../http");
 const { validateRequired } = require("../middleware/validator");
 const { broadcastToRoom } = require("../websocket");
 
+function deriveTurnoFromHora(hora) {
+  if (!hora) return "manana";
+  const hour = parseInt(String(hora).split(":")[0], 10);
+  return hour < 12 ? "manana" : "tarde";
+}
+
 async function getOrCreateChat(grupo, servicioId) {
   const check = await db.query(
     "SELECT * FROM chats WHERE grupo = $1 AND servicio_id = $2",
@@ -11,9 +17,16 @@ async function getOrCreateChat(grupo, servicioId) {
   if (check.rows.length > 0) {
     return check.rows[0];
   }
+
+  const servicioResult = await db.query(
+    "SELECT hora FROM servicios WHERE id = $1",
+    [servicioId]
+  );
+  const turno = deriveTurnoFromHora(servicioResult.rows[0]?.hora);
+
   const result = await db.query(
-    "INSERT INTO chats (grupo, servicio_id) VALUES ($1, $2) ON CONFLICT (grupo, servicio_id) DO UPDATE SET grupo = EXCLUDED.grupo RETURNING *",
-    [grupo, servicioId]
+    "INSERT INTO chats (grupo, servicio_id, turno) VALUES ($1, $2, $3) ON CONFLICT (grupo, servicio_id) DO UPDATE SET grupo = EXCLUDED.grupo RETURNING *",
+    [grupo, servicioId, turno]
   );
   return result.rows[0];
 }

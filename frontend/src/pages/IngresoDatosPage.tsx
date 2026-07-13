@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -36,6 +37,7 @@ const maestroFormBase = {
   grupoTrabajo: "grupo-a" as Turno,
   turno: "grupo-a" as Turno,
   estado: "activo" as Estado,
+  esCoordinadorNinos: false,
 };
 
 const staffFormBase = {
@@ -279,6 +281,16 @@ export default function IngresoDatosPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3 mt-4">
+                <div>
+                  <p className="text-sm font-medium text-foreground">Coordinador de Aula</p>
+                  <p className="text-xs text-muted-foreground">Recibe avisos de cumpleaños de niños</p>
+                </div>
+                <Switch
+                  checked={maestroForm.esCoordinadorNinos}
+                  onCheckedChange={(checked) => setMaestroForm({ ...maestroForm, esCoordinadorNinos: checked })}
+                />
               </div>
               <Button onClick={handleCreateMaestro} className="mt-5 gap-2">
                 <Save className="h-4 w-4" /> Guardar Maestro

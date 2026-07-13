@@ -15,6 +15,12 @@ function getTokenFromRequest(req) {
   return url.searchParams.get("token");
 }
 
+function deriveTurnoFromHora(hora) {
+  if (!hora) return "manana";
+  const hour = parseInt(String(hora).split(":")[0], 10);
+  return hour < 12 ? "manana" : "tarde";
+}
+
 async function getAssignedClassroom(user) {
   if (user.role === "admin" || user.role === "supervisor" || user.role === "digitador") {
     return null;
@@ -133,7 +139,7 @@ function initializeWebSocket(server) {
     }
 
     const serviceResult = await pool.query(
-      "SELECT id, nombre, estado FROM servicios WHERE id = $1 AND estado = 'activo'",
+      "SELECT id, nombre, hora, estado FROM servicios WHERE id = $1 AND estado = 'activo'",
       [Number(servicioId)],
     );
     if (serviceResult.rows.length === 0) {
@@ -192,8 +198,8 @@ function initializeWebSocket(server) {
               chatId = chatCheck.rows[0].id;
             } else {
               const chatInsert = await pool.query(
-                "INSERT INTO chats (grupo, servicio_id) VALUES ($1, $2) RETURNING id",
-                [grupo, Number(servicioId)]
+                "INSERT INTO chats (grupo, servicio_id, turno) VALUES ($1, $2, $3) RETURNING id",
+                [grupo, Number(servicioId), deriveTurnoFromHora(serviceResult.rows[0]?.hora)]
               );
               chatId = chatInsert.rows[0].id;
             }

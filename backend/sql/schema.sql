@@ -283,6 +283,12 @@ WHERE id = 1;
 -- WhatsApp integration - coordinator_phone column
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS coordinator_phone TEXT;
 
+-- Teléfono del Encargado de Artes (cumpleaños de maestro/staff/coordinador)
+ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS telefono_encargado_artes TEXT;
+
+-- Coordinador de Aula (recibe avisos de cumpleaños de niños)
+ALTER TABLE maestros ADD COLUMN IF NOT EXISTS es_coordinador_ninos BOOLEAN DEFAULT false;
+
 -- Niños: servicio de asistencia (Parametrización)
 ALTER TABLE ninos ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id);
 

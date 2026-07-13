@@ -35,6 +35,7 @@ const defaultSettings: NotificationSettings = {
   wasenderBaseUrl: "https://www.wasenderapi.com",
   wasenderApiKey: "",
   coordinatorPhone: "",
+  telefonoEncargadoArtes: "",
 };
 
 const defaultCatalogs: CatalogSettings = {
@@ -667,6 +668,16 @@ export default function ConfiguracionPage() {
                   </Button>
                 )}
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Teléfono del Encargado de Artes (Cumpleaños de Maestros/Staff)</Label>
+              <p className="text-xs text-muted-foreground">Recibe notificación cuando un maestro, staff o coordinador cumple años.</p>
+              <Input
+                value={settings.telefonoEncargadoArtes}
+                onChange={(e) => setSettings({ ...settings, telefonoEncargadoArtes: e.target.value })}
+                placeholder="Ej. +50212345678"
+              />
             </div>
 
             {/* QR Code and Connection Actions */}

@@ -45,7 +45,35 @@ async function notifyBirthdayStaff(staff) {
 }
 
 /**
- * Notifica el cumpleaños de un niño al coordinador
+ * Notifica el cumpleaños de un maestro/staff/coordinador al Encargado de Artes
+ */
+async function notifyBirthdayToEncargadoArtes(person, tipo, telefonoEncargadoArtes) {
+  if (!telefonoEncargadoArtes) {
+    console.log(`[wasender] Cumpleaños de ${tipo} ${person.nombre}: no hay teléfono del Encargado de Artes configurado.`);
+    return false;
+  }
+  if (!person.nombre) {
+    return false;
+  }
+  const msg = `🎉 ¡Hoy es el cumpleaños de ${person.nombre}, ${tipo}! No olvides preparar su arte de felicitación.`;
+  return sendWhatsApp(telefonoEncargadoArtes, msg);
+}
+
+/**
+ * Notifica el cumpleaños de un niño a un maestro específico (coordinador o maestro de turno)
+ */
+async function notifyBirthdayNinoToMaestros(nino, maestro) {
+  if (!maestro.telefono) {
+    console.log(`[wasender] Cumpleaños de niño ${nino.nombre}: maestro ${maestro.nombre} no tiene teléfono.`);
+    return false;
+  }
+  const aulaStr = nino.grupo ? ` de Aula ${nino.grupo}` : "";
+  const msg = `🎂 Hoy ${nino.nombre}${aulaStr} cumple años. ¡No olvides felicitarle en el servicio de hoy!`;
+  return sendWhatsApp(maestro.telefono, msg);
+}
+
+/**
+ * Notifica el cumpleaños de un niño al coordinador (legacy, Flujo 2)
  */
 async function notifyBirthdayNino(nino, coordinatorPhone) {
   if (!coordinatorPhone) {
@@ -102,6 +130,8 @@ module.exports = {
   notifyBirthdayMaestro,
   notifyBirthdayStaff,
   notifyBirthdayNino,
+  notifyBirthdayToEncargadoArtes,
+  notifyBirthdayNinoToMaestros,
   notifyClassroomChange,
   notifyEventRegistration,
   notifyEventReminder

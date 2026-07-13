@@ -76,6 +76,7 @@ async function getNotificationSettings() {
     wasenderBaseUrl: row.wasender_base_url || "",
     wasenderApiKey: row.wasender_api_key || "",
     coordinatorPhone: row.coordinator_phone || "",
+    telefonoEncargadoArtes: row.telefono_encargado_artes || "",
   };
 }
 
@@ -92,6 +93,7 @@ async function updateNotificationSettings(payload) {
        wasender_base_url = $7,
        wasender_api_key = $8,
        coordinator_phone = $9,
+       telefono_encargado_artes = $10,
        updated_at = NOW()
      WHERE id = 1`,
     [
@@ -104,6 +106,7 @@ async function updateNotificationSettings(payload) {
       payload.wasenderBaseUrl || "https://www.wasenderapi.com",
       payload.wasenderApiKey || null,
       payload.coordinatorPhone || null,
+      payload.telefonoEncargadoArtes || null,
     ],
   );
 
@@ -565,56 +568,96 @@ async function runDailyNotifications() {
 
     const settings = await getNotificationSettings();
     if (settings.wasenderEnabled) {
-      const { notifyBirthdayMaestro, notifyBirthdayStaff, notifyBirthdayNino } = require("./wasender");
+      const { notifyBirthdayToEncargadoArtes, notifyBirthdayNinoToMaestros } = require("./wasender");
       
       const today = new Date();
       const todayMonth = today.getMonth();
       const todayDate = today.getDate();
+      const BIRTHDAY_DAILY_LIMIT = 10;
+      let messagesSent = 0;
 
-      const maestrosResult = await query(
-        `SELECT nombre, telefono, email, fecha_cumpleanos, grupo 
-         FROM maestros 
-         WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`
-      );
-      for (const m of maestrosResult.rows) {
-        if (m.fecha_cumpleanos) {
-          const mDob = new Date(m.fecha_cumpleanos);
-          if (mDob.getMonth() === todayMonth && mDob.getDate() === todayDate) {
-            await notifyBirthdayMaestro(m);
-          }
-        }
-      }
-
-      const staffResult = await query(
-        `SELECT u.nombre, s.telefono, u.email, u.fecha_cumpleanos
-         FROM users u
-         LEFT JOIN staff s ON u.email = s.email OR u.nombre = s.nombre
-         WHERE u.estado = 'activo' AND u.fecha_cumpleanos IS NOT NULL`
-      );
-      for (const s of staffResult.rows) {
-        if (s.fecha_cumpleanos) {
-          const sDob = new Date(s.fecha_cumpleanos);
-          if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
-            await notifyBirthdayStaff(s);
-          }
-        }
-      }
-
-      if (settings.coordinatorPhone) {
-        const ninosResult = await query(
-          `SELECT nombre, fecha_nacimiento, grupo
-           FROM ninos
-           WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`
+      // ── FLUJO 1A: Cumpleaños de Maestro, Staff o Coordinador → Encargado de Artes ──
+      if (settings.telefonoEncargadoArtes) {
+        const maestrosResult = await query(
+          `SELECT nombre, telefono, email, fecha_cumpleanos, grupo, es_coordinador_ninos
+           FROM maestros 
+           WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`
         );
-        for (const n of ninosResult.rows) {
-          if (n.fecha_nacimiento) {
-            const nDob = new Date(n.fecha_nacimiento);
-            if (nDob.getMonth() === todayMonth && nDob.getDate() === todayDate) {
-              await notifyBirthdayNino(n, settings.coordinatorPhone);
+        for (const m of maestrosResult.rows) {
+          if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
+          if (m.fecha_cumpleanos) {
+            const mDob = new Date(m.fecha_cumpleanos);
+            if (mDob.getMonth() === todayMonth && mDob.getDate() === todayDate) {
+              const tipo = m.es_coordinador_ninos ? "Coordinador" : "Maestro";
+              const sent = await notifyBirthdayToEncargadoArtes(m, tipo, settings.telefonoEncargadoArtes);
+              if (sent) messagesSent++;
+            }
+          }
+        }
+
+        const staffResult = await query(
+          `SELECT u.nombre, s.telefono, u.email, u.fecha_cumpleanos
+           FROM users u
+           LEFT JOIN staff s ON u.email = s.email OR u.nombre = s.nombre
+           WHERE u.estado = 'activo' AND u.fecha_cumpleanos IS NOT NULL`
+        );
+        for (const s of staffResult.rows) {
+          if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
+          if (s.fecha_cumpleanos) {
+            const sDob = new Date(s.fecha_cumpleanos);
+            if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
+              const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", settings.telefonoEncargadoArtes);
+              if (sent) messagesSent++;
+            }
+          }
+        }
+      } else {
+        console.log("[reminders] No hay teléfono del Encargado de Artes configurado. Saltando notificaciones de cumpleaños de maestros/staff.");
+      }
+
+      // ── FLUJO 1B: Cumpleaños de Niño → Coordinadores de Aula + Maestros de turno ──
+      const ninosResult = await query(
+        `SELECT id, nombre, fecha_nacimiento, grupo
+         FROM ninos
+         WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`
+      );
+      for (const n of ninosResult.rows) {
+        if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
+        if (n.fecha_nacimiento) {
+          const nDob = new Date(n.fecha_nacimiento);
+          if (nDob.getMonth() === todayMonth && nDob.getDate() === todayDate && n.grupo) {
+            // Group A: Coordinadores de Aula (es_coordinador_ninos = true)
+            const coordResult = await query(
+              `SELECT id, nombre, telefono FROM maestros
+               WHERE es_coordinador_ninos = true AND estado = 'activo' AND telefono IS NOT NULL AND telefono != ''`
+            );
+
+            // Group B: Maestros activos en el aula del niño
+            const maestrosAulaResult = await query(
+              `SELECT id, nombre, telefono FROM maestros
+               WHERE grupo = $1 AND estado = 'activo' AND telefono IS NOT NULL AND telefono != ''`,
+              [n.grupo]
+            );
+
+            // Dedup: merge by id
+            const recipientsMap = new Map();
+            for (const m of coordResult.rows) {
+              recipientsMap.set(m.id, m);
+            }
+            for (const m of maestrosAulaResult.rows) {
+              recipientsMap.set(m.id, m);
+            }
+
+            for (const [, maestro] of recipientsMap) {
+              if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
+              const sent = await notifyBirthdayNinoToMaestros(n, maestro);
+              if (sent) messagesSent++;
             }
           }
         }
       }
+
+      console.log(`[reminders] Cumpleaños WhatsApp: ${messagesSent} mensajes enviados (límite: ${BIRTHDAY_DAILY_LIMIT})`);
     }
   } catch (error) {
     console.error("[reminders] Error en ejecución de notificaciones diarias:", error);

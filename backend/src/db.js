@@ -45,6 +45,7 @@ function mapMaestro(row) {
     grupoTrabajo: row.grupo_trabajo,
     turno: row.turno,
     estado: row.estado,
+    esCoordinadorNinos: row.es_coordinador_ninos || false,
     creadoEn: row.creado_en,
   };
 }
@@ -525,9 +526,9 @@ async function getMaestroById(id) {
 
 async function createMaestro(payload) {
   const result = await query(
-    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en`,
+    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, es_coordinador_ninos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, es_coordinador_ninos, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -538,6 +539,7 @@ async function createMaestro(payload) {
       payload.grupoTrabajo || payload.turno,
       payload.turno,
       payload.estado || "activo",
+      Boolean(payload.esCoordinadorNinos),
     ],
   );
   return mapMaestro(result.rows[0]);
@@ -546,9 +548,9 @@ async function createMaestro(payload) {
 async function updateMaestro(id, payload) {
   const result = await query(
     `UPDATE maestros
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_trabajo = $7, turno = $8, estado = $9
-     WHERE id = $10
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en`,
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_trabajo = $7, turno = $8, estado = $9, es_coordinador_ninos = $10
+     WHERE id = $11
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, es_coordinador_ninos, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -559,6 +561,7 @@ async function updateMaestro(id, payload) {
       payload.grupoTrabajo || payload.turno,
       payload.turno,
       payload.estado || "activo",
+      Boolean(payload.esCoordinadorNinos),
       id,
     ],
   );
