@@ -67,7 +67,8 @@ async function handleListChats(req, res, auth) {
     const result = await db.query(queryStr, params);
     sendJson(res, 200, { chats: result.rows });
   } catch (err) {
-    sendError(res, 500, "Error al obtener chats", { error: err.message });
+    console.error("[chats] Error en handleListChats:", err.message, err.stack);
+    sendError(res, 500, "Error al obtener chats", { detail: err.message });
   }
 }
 
@@ -104,7 +105,8 @@ async function handleGetChatMessages(req, res, auth) {
 
     sendJson(res, 200, { messages: messagesResult.rows });
   } catch (err) {
-    sendError(res, 500, "Error al obtener mensajes", { error: err.message });
+    console.error("[chats] Error en handleGetChatMessages:", err.message, err.stack);
+    sendError(res, 500, "Error al obtener mensajes", { detail: err.message });
   }
 }
 
@@ -165,7 +167,8 @@ async function handleSaveMessage(req, res, auth) {
 
     sendJson(res, 201, { message: withUser });
   } catch (err) {
-    sendError(res, 500, "Error al guardar mensaje", { error: err.message });
+    console.error("[chats] Error en handleSaveMessage:", err.message, err.stack);
+    sendError(res, 500, "Error al guardar mensaje", { detail: err.message });
   }
 }
 
@@ -199,7 +202,8 @@ async function handleMarkMessageRead(req, res, auth) {
 
     sendJson(res, 200, { message: result.rows[0] });
   } catch (err) {
-    sendError(res, 500, "Error al marcar mensaje", { error: err.message });
+    console.error("[chats] Error en handleMarkMessageRead:", err.message, err.stack);
+    sendError(res, 500, "Error al marcar mensaje", { detail: err.message });
   }
 }
 
@@ -234,7 +238,8 @@ async function handleSearchMessages(req, res, auth) {
     const result = await db.query(sqlQuery, params);
     sendJson(res, 200, { messages: result.rows });
   } catch (err) {
-    sendError(res, 500, "Error en búsqueda", { error: err.message });
+    console.error("[chats] Error en handleSearchMessages:", err.message, err.stack);
+    sendError(res, 500, "Error en búsqueda", { detail: err.message });
   }
 }
 
@@ -281,7 +286,8 @@ async function handleResolveChildChat(req, res, auth) {
 
     sendJson(res, 200, { chat, grupo });
   } catch (err) {
-    sendError(res, 500, "Error al resolver chat del niño", { error: err.message });
+    console.error("[chats] Error en handleResolveChildChat:", err.message, err.stack);
+    sendError(res, 500, "Error al resolver chat del niño", { detail: err.message });
   }
 }
 

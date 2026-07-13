@@ -66,20 +66,29 @@ async function authenticateRequest(req, res) {
     return null;
   }
 
-  const { findUserById } = require("./db");
-  const user = await findUserById(session.sub);
-  if (!user || user.estado === "inactivo") {
-    sendError(res, 401, "Usuario no autorizado.", {
+  try {
+    const { findUserById } = require("./db");
+    const user = await findUserById(session.sub);
+    if (!user || user.estado === "inactivo") {
+      sendError(res, 401, "Usuario no autorizado.", {
+        operation: "authenticateRequest",
+        resource: new URL(req.url, `http://${req.headers.host}`).pathname,
+        parameter: "session.sub",
+        value: session.sub,
+      });
+      return null;
+    }
+
+    const roleData = await getPermissionsForRole(user.role);
+    return { session, user, permissions: roleData.permissions };
+  } catch (err) {
+    console.error("[AUTH] Error en DB durante autenticacion:", err.message, err.stack);
+    sendError(res, 401, "Sesion invalida o expirada.", {
       operation: "authenticateRequest",
       resource: new URL(req.url, `http://${req.headers.host}`).pathname,
-      parameter: "session.sub",
-      value: session.sub,
     });
     return null;
   }
-
-  const roleData = await getPermissionsForRole(user.role);
-  return { session, user, permissions: roleData.permissions };
 }
 
 function hasPermission(auth, permission) {
@@ -95,7 +104,7 @@ async function requirePermission(req, res, permission) {
   try {
     auth = await authenticateRequest(req, res);
   } catch (err) {
-    console.error("[AUTH] Error in authenticateRequest:", err.message);
+    console.error("[AUTH] requirePermission fallo inesperado:", err.message, err.stack);
     if (!res.headersSent) {
       sendError(res, 401, "Sesion invalida o expirada.", {
         operation: "requirePermission",
@@ -122,7 +131,7 @@ async function requireAnyPermission(req, res, permissions) {
   try {
     auth = await authenticateRequest(req, res);
   } catch (err) {
-    console.error("[AUTH] Error in authenticateRequest:", err.message);
+    console.error("[AUTH] requireAnyPermission fallo inesperado:", err.message, err.stack);
     if (!res.headersSent) {
       sendError(res, 401, "Sesion invalida o expirada.", {
         operation: "requireAnyPermission",
