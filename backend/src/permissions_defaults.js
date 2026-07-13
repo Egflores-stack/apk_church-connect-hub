@@ -6,6 +6,7 @@ const defaultPermissions = {
       "attendance.manage",
       "maestros.manage",
       "ninos.manage",
+      "ninos.buscar",
       "reports.view",
       "reports.export",
       "settings.manage",
@@ -23,6 +24,7 @@ const defaultPermissions = {
       "attendance.manage",
       "maestros.manage",
       "ninos.manage",
+      "ninos.buscar",
       "reports.view",
       "reports.export",
       "settings.manage",
@@ -39,7 +41,8 @@ const defaultPermissions = {
       "attendance.manage",
       "ninos.manage",
       "chats.view",
-      "chats.send_message"
+      "chats.send_message",
+      "ninos.buscar"
     ],
   },
   visualizador: {

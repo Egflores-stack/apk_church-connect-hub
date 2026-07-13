@@ -100,6 +100,7 @@ function initializeWebSocket(server) {
       return;
     }
 
+    // Ensure that the 'chats.view' permission is used to protect the WebSocket connection
     if (!auth.permissions.includes("chats.view")) {
       socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
