@@ -113,6 +113,33 @@ export default function ConfiguracionPage() {
   const [sendingTest, setSendingTest] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
+  const [sendingCoordinatorTest, setSendingCoordinatorTest] = useState(false);
+
+  const handleSendCoordinatorTestMessage = async () => {
+    if (!settings.coordinatorPhone) {
+      toast.error("Por favor, configura el teléfono del coordinador primero.");
+      return;
+    }
+    setSendingCoordinatorTest(true);
+    try {
+      const res = await apiFetch<{ success: boolean }>("/api/whatsapp/test", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: settings.coordinatorPhone,
+          message: "¡Hola! Este es un mensaje de prueba desde el panel de Parametrización de LIDERA para el Coordinador. 🟢",
+        }),
+      });
+      if (res.success) {
+        toast.success("¡Mensaje de prueba enviado exitosamente al Coordinador!");
+      } else {
+        toast.error("No se pudo enviar el mensaje. Verifica que el WhatsApp esté conectado.");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Error al enviar mensaje de prueba.");
+    } finally {
+      setSendingCoordinatorTest(false);
+    }
+  };
 
   const user = getAuthUser();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
@@ -622,11 +649,24 @@ export default function ConfiguracionPage() {
 
             <div className="space-y-2">
               <Label>Teléfono del Coordinador (Notificaciones de Niños)</Label>
-              <Input
-                value={settings.coordinatorPhone}
-                onChange={(e) => setSettings({ ...settings, coordinatorPhone: e.target.value })}
-                placeholder="Ej. +50212345678"
-              />
+              <div className="flex gap-2">
+                <Input
+                  value={settings.coordinatorPhone}
+                  onChange={(e) => setSettings({ ...settings, coordinatorPhone: e.target.value })}
+                  placeholder="Ej. +50212345678"
+                  className="flex-1"
+                />
+                {whatsappStatus?.connected && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSendCoordinatorTestMessage}
+                    disabled={sendingCoordinatorTest}
+                  >
+                    {sendingCoordinatorTest ? "Enviando..." : "Enviar mensaje de prueba"}
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* QR Code and Connection Actions */}

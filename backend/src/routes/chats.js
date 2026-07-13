@@ -81,7 +81,9 @@ async function handleGetChatMessages(req, res, auth) {
   const { limit = 100, offset = 0 } = req.query;
 
   try {
-    validateRequired(chatId, "chatId");
+    if (!chatId) {
+      return sendError(res, 400, "Falta el parámetro chatId");
+    }
 
     const chatResult = await db.query("SELECT * FROM chats WHERE id = $1", [
       chatId,
@@ -116,8 +118,12 @@ async function handleSaveMessage(req, res, auth) {
   const { contenido } = req.body;
 
   try {
-    validateRequired(contenido, "contenido");
-    validateRequired(chatId, "chatId");
+    if (!contenido) {
+      return sendError(res, 400, "Falta el parámetro contenido");
+    }
+    if (!chatId) {
+      return sendError(res, 400, "Falta el parámetro chatId");
+    }
 
     const chatResult = await db.query("SELECT * FROM chats WHERE id = $1", [
       chatId,
@@ -172,8 +178,12 @@ async function handleMarkMessageRead(req, res, auth) {
   const { chatId, msgId } = req.params;
 
   try {
-    validateRequired(chatId, "chatId");
-    validateRequired(msgId, "msgId");
+    if (!chatId) {
+      return sendError(res, 400, "Falta el parámetro chatId");
+    }
+    if (!msgId) {
+      return sendError(res, 400, "Falta el parámetro msgId");
+    }
 
     const result = await db.query(
       `UPDATE chat_messages
@@ -202,7 +212,9 @@ async function handleSearchMessages(req, res, auth) {
   const { query, chatId } = req.query;
 
   try {
-    validateRequired(query, "query");
+    if (!query) {
+      return sendError(res, 400, "Falta el parámetro query");
+    }
 
     let sqlQuery = `
       SELECT m.*, u.nombre as usuario_nombre
@@ -235,7 +247,9 @@ async function handleResolveChildChat(req, res, auth) {
 
   try {
     const { ninoId, servicioId } = req.query;
-    validateRequired(ninoId, "ninoId");
+    if (!ninoId) {
+      return sendError(res, 400, "Falta el parámetro ninoId");
+    }
 
     let targetServicioId = servicioId ? Number(servicioId) : null;
     if (!targetServicioId) {
@@ -259,6 +273,10 @@ async function handleResolveChildChat(req, res, auth) {
     }
 
     const grupo = ninoResult.rows[0].grupo;
+    if (!grupo) {
+      return sendError(res, 400, "El niño no tiene un aula asignada");
+    }
+
     const chat = await getOrCreateChat(grupo, targetServicioId);
 
     sendJson(res, 200, { chat, grupo });

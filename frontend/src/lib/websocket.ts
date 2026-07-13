@@ -25,7 +25,7 @@ class WalkieTalkieWebSocketClient {
         .replace(/^http:\/\//, "ws://")
         .replace(/\/$/, "");
       const params = new URLSearchParams({ token, grupo, servicioId });
-      const wsUrl = `${wsBase}/ws/walkie?${params.toString()}`;
+      const wsUrl = `${wsBase}/ws/chat?${params.toString()}`;
 
       try {
         this.ws = new WebSocket(wsUrl);
