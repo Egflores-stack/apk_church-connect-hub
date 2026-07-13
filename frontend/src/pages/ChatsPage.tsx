@@ -307,33 +307,10 @@ export default function ChatsPage() {
     }
   };
 
-  const handleQuickMessage = async (template: string) => {
+  const handleQuickMessage = (template: string) => {
     if (!selectedChild || !selectedRoom) return;
     const content = template.replace("[Nombre]", selectedChild.nombre);
-
-    try {
-      if (wsClientRef.current.isConnected()) {
-        wsClientRef.current.send({
-          type: "text-message",
-          contenido: content
-        });
-      } else {
-        const response = await apiFetch<{ message: ChatMessage }>(
-          `/api/chats/${selectedRoom.chat.id}/messages`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contenido: content })
-          }
-        );
-        if (response && response.message) {
-          setMessages(prev => [...prev, response.message]);
-        }
-      }
-      toast.success("Mensaje rápido enviado.");
-    } catch (err) {
-      toast.error("Error al enviar mensaje rápido.");
-    }
+    setMessageText(content);
   };
 
   const handleClearSelectedChild = () => {
