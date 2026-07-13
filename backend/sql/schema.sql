@@ -461,3 +461,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+-- ── MIGRACIÓN: chats.servicio_id (faltaba en DBs creadas antes de agregar chat) ──
+ALTER TABLE chats ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE CASCADE;
+ALTER TABLE chats DROP CONSTRAINT IF EXISTS chats_grupo_servicio_unique;
+ALTER TABLE chats ADD CONSTRAINT chats_grupo_servicio_unique UNIQUE (grupo, servicio_id);
