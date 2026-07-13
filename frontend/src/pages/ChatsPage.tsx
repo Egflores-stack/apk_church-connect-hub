@@ -83,8 +83,9 @@ export default function ChatsPage() {
     if (!hasAccess) return;
     async function loadData() {
       try {
+        const needsMaestros = !canSeeAll && !isDigitador;
         const [maestrosData, serviciosData] = await Promise.all([
-          getMaestros(),
+          needsMaestros ? getMaestros() : Promise.resolve([]),
           getServicios({ estado: "activo" })
         ]);
         setMaestros(maestrosData);
@@ -102,7 +103,7 @@ export default function ChatsPage() {
     }
 
     loadData();
-  }, []);
+  }, [canSeeAll, isDigitador, hasAccess]);
 
   // Fetch rooms list whenever activeService changes
   useEffect(() => {

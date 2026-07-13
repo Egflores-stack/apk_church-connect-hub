@@ -34,7 +34,6 @@ const ALL_AVAILABLE_PERMISSIONS = [
   "ninos.view",
   "ninos.manage",
   "eventos.manage",
-  "walkie-talkie.view",
   "reports.view",
   "reports.export",
   "settings.manage",
