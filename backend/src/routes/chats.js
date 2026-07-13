@@ -19,8 +19,8 @@ async function getOrCreateChat(grupo, servicioId) {
 }
 
 async function handleListChats(req, res, auth) {
-  const { user, permissions } = auth;
-  if (!permissions.includes("chats.view")) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.view")) {
     return sendError(res, 403, "No tiene permisos para ver chats");
   }
 
@@ -72,8 +72,8 @@ async function handleListChats(req, res, auth) {
 }
 
 async function handleGetChatMessages(req, res, auth) {
-  const { user, permissions } = auth;
-  if (!permissions.includes("chats.view")) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.view")) {
     return sendError(res, 403, "No tiene permisos para ver mensajes");
   }
 
@@ -109,8 +109,8 @@ async function handleGetChatMessages(req, res, auth) {
 }
 
 async function handleSaveMessage(req, res, auth) {
-  const { user, permissions } = auth;
-  if (!permissions.includes("chats.send_message")) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.send_message")) {
     return sendError(res, 403, "No tiene permisos para enviar mensajes");
   }
 
@@ -170,8 +170,8 @@ async function handleSaveMessage(req, res, auth) {
 }
 
 async function handleMarkMessageRead(req, res, auth) {
-  const { user, permissions } = auth;
-  if (!permissions.includes("chats.view")) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.view")) {
     return sendError(res, 403, "No tiene permisos");
   }
 
@@ -204,8 +204,8 @@ async function handleMarkMessageRead(req, res, auth) {
 }
 
 async function handleSearchMessages(req, res, auth) {
-  const { user, permissions } = auth;
-  if (!permissions.includes("chats.view")) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.view")) {
     return sendError(res, 403, "No tiene permisos");
   }
 
@@ -240,8 +240,8 @@ async function handleSearchMessages(req, res, auth) {
 
 // Helper endpoint for auto-routing children
 async function handleResolveChildChat(req, res, auth) {
-  const { user, permissions } = auth;
-  if (!permissions.includes("chats.view")) {
+  const { user, permissions } = auth || {};
+  if (!permissions || !permissions.includes("chats.view")) {
     return sendError(res, 403, "No tiene permisos");
   }
 
