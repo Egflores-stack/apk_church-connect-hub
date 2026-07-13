@@ -225,6 +225,13 @@ async function seedDatabase() {
        WHERE role IN ('digitador', 'maestro')
        AND NOT (permissions @> '["chats.view"]'::jsonb)`
     );
+    // Migration: ensure admin, supervisor, and digitador have ninos.buscar
+    await query(
+      `UPDATE role_permissions
+       SET permissions = permissions || '["ninos.buscar"]'::jsonb
+       WHERE role IN ('admin', 'supervisor', 'digitador')
+       AND NOT (permissions @> '["ninos.buscar"]'::jsonb)`
+    );
   }
 
   const maestrosCount = await query("SELECT COUNT(*)::int AS total FROM maestros");

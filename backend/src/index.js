@@ -133,6 +133,7 @@ const server = http.createServer(async (req, res) => {
 
   const url = new URL(req.url, `http://${req.headers.host}`);
   const pathname = url.pathname;
+  req.query = Object.fromEntries(url.searchParams.entries());
 
   try {
     // Health
@@ -298,13 +299,13 @@ const server = http.createServer(async (req, res) => {
 
     // ── Ninos ──
     if (pathname === "/api/ninos/buscar" && req.method === "GET") {
-      const auth = await requireAnyPermission(req, res, ["ninos.manage", "attendance.manage"]);
+      const auth = await requireAnyPermission(req, res, ["ninos.manage", "attendance.manage", "ninos.buscar"]);
       if (!auth) return;
       await handleSearchNinos(req, res, auth);
       return;
     }
     if (pathname === "/api/ninos" && req.method === "GET") {
-      const auth = await requireAnyPermission(req, res, ["ninos.manage", "attendance.manage"]);
+      const auth = await requireAnyPermission(req, res, ["ninos.manage", "attendance.manage", "ninos.buscar"]);
       if (!auth) return;
       await handleListNinos(req, res, auth);
       return;
