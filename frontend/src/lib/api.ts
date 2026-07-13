@@ -165,12 +165,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
   try {
     response = await fetch(buildApiUrl(path), {
+      ...init,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(init?.headers ?? {}),
       },
-      ...init,
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Error de red desconocido";

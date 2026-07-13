@@ -294,12 +294,14 @@ export default function ChatsPage() {
           `/api/chats/${selectedRoom.chat.id}/messages`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ contenido: contentToSend })
           }
         );
         if (response && response.message) {
-          setMessages(prev => [...prev, response.message]);
+          setMessages(prev => {
+            if (prev.some(m => m.id === response.message.id)) return prev;
+            return [...prev, response.message];
+          });
         }
       }
     } catch (error) {
