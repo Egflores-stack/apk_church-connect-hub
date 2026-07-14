@@ -462,11 +462,12 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   id SERIAL PRIMARY KEY,
   chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
   usuario_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  tipo_usuario VARCHAR(50) NOT NULL, -- 'digitador', 'maestro', 'staff', 'admin', 'supervisor'
+  tipo_usuario VARCHAR(50) NOT NULL,
   contenido TEXT NOT NULL,
   leido BOOLEAN NOT NULL DEFAULT FALSE,
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
-  actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
+  actualizado_en TIMESTAMP NOT NULL DEFAULT NOW(),
+  CONSTRAINT chat_messages_tipo_usuario_check CHECK (tipo_usuario IN ('admin', 'supervisor', 'digitador', 'maestro', 'staff'))
 );
 
 -- ── MIGRACIÓN: chats.servicio_id (faltaba en DBs creadas antes de agregar chat) ──
@@ -476,3 +477,8 @@ ALTER TABLE chats ADD CONSTRAINT chats_grupo_servicio_unique UNIQUE (grupo, serv
 
 -- ── MIGRACIÓN: chats.turno nullable (legacy column, chat ahora usa servicio_id) ──
 ALTER TABLE chats ALTER COLUMN turno DROP NOT NULL;
+
+-- ── MIGRACIÓN: chat_messages.tipo_usuario CHECK constraint (incluye digitador) ──
+ALTER TABLE chat_messages DROP CONSTRAINT IF EXISTS chat_messages_tipo_usuario_check;
+ALTER TABLE chat_messages ADD CONSTRAINT chat_messages_tipo_usuario_check
+  CHECK (tipo_usuario IN ('admin', 'supervisor', 'digitador', 'maestro', 'staff'));

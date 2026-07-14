@@ -63,8 +63,14 @@ async function connectToWhatsApp() {
       if (connection === "close") {
         latestQr = null;
         const statusCode = lastDisconnect?.error?.output?.statusCode;
+        const errorMsg = lastDisconnect?.error?.message || lastDisconnect?.error?.output?.payload?.message || "Desconocido";
+        const errorStack = lastDisconnect?.error?.stack || "";
         const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
         console.log(`[whatsapp] Conexión cerrada. Código: ${statusCode}. Reintentar: ${shouldReconnect}`);
+        console.log(`[whatsapp] Razón de desconexión: ${errorMsg}`);
+        if (errorStack) {
+          console.log(`[whatsapp] Stack del error: ${errorStack}`);
+        }
 
         if (shouldReconnect) {
           connectionStatus = "connecting";
@@ -85,6 +91,7 @@ async function connectToWhatsApp() {
         latestQr = null;
         connectionStatus = "connected";
         console.log("[whatsapp] ¡Conexión exitosa a WhatsApp con Baileys!");
+        console.log(`[whatsapp] Socket ID: ${s.user?.id || "N/A"}, Nombre: ${s.user?.name || "N/A"}`);
       }
     });
 
