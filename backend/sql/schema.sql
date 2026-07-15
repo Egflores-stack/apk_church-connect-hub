@@ -496,3 +496,24 @@ ALTER TABLE chats ALTER COLUMN turno DROP NOT NULL;
 ALTER TABLE chat_messages DROP CONSTRAINT IF EXISTS chat_messages_tipo_usuario_check;
 ALTER TABLE chat_messages ADD CONSTRAINT chat_messages_tipo_usuario_check
   CHECK (tipo_usuario IN ('admin', 'supervisor', 'digitador', 'maestro', 'staff'));
+
+-- ── FASE 2: Tabla de Coordinadores con Rotación Automática ──
+CREATE TABLE IF NOT EXISTS coordinadores (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(255) NOT NULL,
+  telefono VARCHAR(20) NOT NULL,
+  grupo CHAR(1) NOT NULL CHECK (grupo IN ('A','B','C','D')),
+  activo BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS config_rotacion_coordinadores (
+  id SERIAL PRIMARY KEY,
+  fecha_referencia DATE NOT NULL,
+  grupo_referencia CHAR(1) NOT NULL CHECK (grupo_referencia IN ('A','B','C','D'))
+);
+
+-- Insertar valor inicial si no existe (lunes 2026-07-13, grupo A)
+INSERT INTO config_rotacion_coordinadores (id, fecha_referencia, grupo_referencia)
+VALUES (1, '2026-07-13', 'A')
+ON CONFLICT (id) DO NOTHING;
