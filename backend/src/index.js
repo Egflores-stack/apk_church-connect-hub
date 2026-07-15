@@ -531,6 +531,67 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ── Coordinadores (Fase 2) ──
+    if (pathname === "/api/coordinadores" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { getAllCoordinadores } = require("./coordinadores");
+      sendJson(res, 200, await getAllCoordinadores());
+      return;
+    }
+    if (pathname === "/api/coordinadores" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const body = await readJsonBody(req);
+      const { createCoordinador } = require("./coordinadores");
+      sendJson(res, 201, await createCoordinador(body));
+      return;
+    }
+    if (pathname.match(/^\/api\/coordinadores\/(\d+)$/) && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const id = Number(pathname.split("/")[3]);
+      const { readJsonBody } = require("./http");
+      const body = await readJsonBody(req);
+      const { updateCoordinador } = require("./coordinadores");
+      sendJson(res, 200, await updateCoordinador(id, body));
+      return;
+    }
+    if (pathname.match(/^\/api\/coordinadores\/(\d+)$/) && req.method === "DELETE") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const id = Number(pathname.split("/")[3]);
+      const { deleteCoordinador } = require("./coordinadores");
+      sendJson(res, 200, await deleteCoordinador(id));
+      return;
+    }
+    if (pathname === "/api/coordinadores/grupo-actual" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { calcularGrupoDeTurno, getCoordinadoresByGrupo } = require("./coordinadores");
+      const grupo = await calcularGrupoDeTurno(new Date());
+      const coordinadores = await getCoordinadoresByGrupo(grupo);
+      sendJson(res, 200, { grupo, coordinadores });
+      return;
+    }
+    if (pathname === "/api/coordinadores/config-rotacion" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { getConfigRotacion } = require("./coordinadores");
+      sendJson(res, 200, await getConfigRotacion());
+      return;
+    }
+    if (pathname === "/api/coordinadores/config-rotacion" && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const body = await readJsonBody(req);
+      const { updateConfigRotacion } = require("./coordinadores");
+      sendJson(res, 200, await updateConfigRotacion(body));
+      return;
+    }
+
     // ── Configuracion ──
     if (pathname === "/api/config/notificaciones" && req.method === "GET") {
       const auth = await requirePermission(req, res, "settings.manage");

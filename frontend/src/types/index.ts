@@ -371,6 +371,25 @@ export interface EventoSummary {
   cuposDisponibles: number | null;
 }
 
+export interface Coordinador {
+  id: number;
+  nombre: string;
+  telefono: string;
+  grupo: 'A' | 'B' | 'C' | 'D';
+  activo: boolean;
+  created_at?: string;
+}
+
+export interface GrupoActualResponse {
+  grupo: string;
+  coordinadores: Coordinador[];
+}
+
+export interface ConfigRotacionCoordinadores {
+  fecha_referencia: string;
+  grupo_referencia: string;
+}
+
 export interface EventoPago {
   id: number;
   inscripcionId: number;

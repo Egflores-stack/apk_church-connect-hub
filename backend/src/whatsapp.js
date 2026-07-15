@@ -103,23 +103,44 @@ async function connectToWhatsApp() {
 }
 
 /**
- * Clean and validate phone number format (must be 10-15 digits with country code)
- * Auto-prefixes +505 (Nicaragua) if the number has 7-9 digits (local format)
+ * Normaliza un número de teléfono al formato que espera Baileys (solo dígitos,
+ * con código de país 505 para Nicaragua).
+ *
+ * - Elimina espacios, guiones, signos + y cualquier caracter no numérico
+ * - Si el número NO empieza con "505" y tiene entre 7-9 dígitos, se lo agrega
+ * - Si el número YA empieza con "505" se deja como está (no duplica prefijo)
+ * - Devuelve null si después de limpiar no tiene entre 10-15 dígitos
+ * - Loguea el error específico (número original, cantidad de dígitos, motivo)
  */
-function validateAndCleanPhone(phone) {
-  if (!phone) return null;
-  let cleaned = String(phone).replace(/\D/g, "");
-  // Si tiene 7-9 dígitos, probablemente es número local sin código de país
-  // Se asume +505 (Nicaragua) por defecto
+function normalizarTelefono(numero) {
+  if (!numero) {
+    console.warn("[whatsapp] normalizarTelefono: número vacío o nulo");
+    return null;
+  }
+
+  const original = String(numero);
+  let cleaned = original.replace(/\D/g, "");
+
+  console.log(`[whatsapp] Normalizando: original="${original}" -> solo dígitos="${cleaned}" (${cleaned.length} díg)`);
+
+  // Si ya tiene prefijo 505, validar largo directamente
+  if (cleaned.startsWith("505")) {
+    if (cleaned.length >= 10 && cleaned.length <= 15) {
+      return cleaned;
+    }
+    console.warn(`[whatsapp] Número con prefijo 505 pero largo inválido: "${original}" -> "${cleaned}" (${cleaned.length} díg, se esperaban 10-15)`);
+    return null;
+  }
+
+  // Si no empieza con 505 y tiene 7-9 dígitos, asumir número local nicaragüense
   if (cleaned.length >= 7 && cleaned.length <= 9) {
     cleaned = `505${cleaned}`;
-    console.log(`[whatsapp] Número normalizado con código de país +505: ${cleaned}`);
-  }
-  // Standard format for WhatsApp jid: country code + number (10 to 15 digits)
-  if (cleaned.length >= 10 && cleaned.length <= 15) {
+    console.log(`[whatsapp] Prefijo 505 agregado: "${original}" -> "${cleaned}"`);
     return cleaned;
   }
-  console.warn(`[whatsapp] Número inválido después de normalización: ${phone} -> ${cleaned} (${cleaned.length} dígitos)`);
+
+  // Si llegó acá, el número no es reconocible
+  console.warn(`[whatsapp] Formato de número inválido: original="${original}", limpio="${cleaned}" (${cleaned.length} díg). Se esperaban 7-9 díg sin prefijo, o 10-15 con prefijo.`);
   return null;
 }
 
@@ -243,11 +264,10 @@ function queueWhatsApp(phone, message) {
  * Central, reusable function to send a WhatsApp message
  */
 async function enviarWhatsApp(numero, mensaje) {
-  // 1. Validate format
-  const cleanPhone = validateAndCleanPhone(numero);
+  // 1. Normalizar formato del número
+  const cleanPhone = normalizarTelefono(numero);
   if (!cleanPhone) {
-    console.warn(`[whatsapp] Formato de número inválido: ${numero}`);
-    await logWhatsApp(String(numero), mensaje, false, "Número de teléfono inválido (debe tener entre 10 y 15 dígitos con código de país)");
+    await logWhatsApp(String(numero), mensaje, false, `Número de teléfono inválido después de normalizar: "${numero}"`);
     return false;
   }
 
@@ -333,6 +353,7 @@ async function desvincularWhatsApp() {
 module.exports = {
   connectToWhatsApp,
   enviarWhatsApp,
+  normalizarTelefono,
   getWhatsAppStatus,
   desvincularWhatsApp
 };

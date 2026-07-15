@@ -482,22 +482,25 @@ async function checkClassroomTransitions() {
             ]
           );
 
-          if (settings.wasenderEnabled && settings.coordinatorPhone) {
+          if (settings.wasenderEnabled) {
             try {
+              const { calcularGrupoDeTurno, getCoordinadoresByGrupo } = require("./coordinadores");
+              const grupoTurno = await calcularGrupoDeTurno(new Date());
+              const coordinadoresGrupo = await getCoordinadoresByGrupo(grupoTurno);
               const { notifyClassroomChange } = require("./wasender");
-              await notifyClassroomChange(nino, oldClass, newClass, settings.coordinatorPhone);
+              for (const coord of coordinadoresGrupo) {
+                await notifyClassroomChange(nino, oldClass, newClass, coord.telefono);
+              }
 
               // Also notify teachers if possible (requires fetching their phones)
               const teachersResult = await query(
                 "SELECT nombre, telefono FROM maestros WHERE grupo IN ($1, $2) AND estado = 'activo'",
                 [oldClass, newClass]
               );
-              const { wasender } = require("./wasender"); // Assuming wasender.js exports a low level send function
-              if (wasender) {
-                for (const teacher of teachersResult.rows) {
-                  if (teacher.telefono) {
-                    await wasender.sendMessage(teacher.telefono, message);
-                  }
+              const { sendWhatsApp } = require("./wasender");
+              for (const teacher of teachersResult.rows) {
+                if (teacher.telefono) {
+                  await sendWhatsApp(teacher.telefono, message);
                 }
               }
             } catch (notifyErr) {
@@ -648,11 +651,10 @@ async function runDailyNotifications() {
         if (n.fecha_nacimiento) {
           const nDob = new Date(n.fecha_nacimiento);
           if (nDob.getMonth() === todayMonth && nDob.getDate() === todayDate && n.grupo) {
-            // Group A: Coordinadores de Aula (es_coordinador_ninos = true)
-            const coordResult = await query(
-              `SELECT id, nombre, telefono FROM maestros
-               WHERE es_coordinador_ninos = true AND estado = 'activo' AND telefono IS NOT NULL AND telefono != ''`
-            );
+            // Group A: Coordinadores de turno (rotación A/B/C/D desde tabla coordinadores)
+            const { calcularGrupoDeTurno, getCoordinadoresByGrupo } = require("./coordinadores");
+            const grupoTurno = await calcularGrupoDeTurno(new Date());
+            const coordinadoresGrupo = await getCoordinadoresByGrupo(grupoTurno);
 
             // Group B: Maestros activos en el aula del niño
             const maestrosAulaResult = await query(
@@ -661,10 +663,10 @@ async function runDailyNotifications() {
               [n.grupo]
             );
 
-            // Dedup: merge by id
+            // Dedup by id (usar prefijo para evitar colisión ids)
             const recipientsMap = new Map();
-            for (const m of coordResult.rows) {
-              recipientsMap.set(m.id, m);
+            for (const coord of coordinadoresGrupo) {
+              recipientsMap.set(`coord_${coord.id}`, { id: `coord_${coord.id}`, nombre: coord.nombre, telefono: coord.telefono });
             }
             for (const m of maestrosAulaResult.rows) {
               recipientsMap.set(m.id, m);

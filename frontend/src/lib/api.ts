@@ -2,6 +2,8 @@ import type {
   AdvancedReportResponse,
   AppNotification,
   AsistenciaRegistro,
+  ConfigRotacionCoordinadores,
+  Coordinador,
   Evento,
   EventoInscripcion,
   EventoPago,
@@ -10,6 +12,7 @@ import type {
   AttendanceReportRow,
   CatalogSettings,
   DashboardSummary,
+  GrupoActualResponse,
   Maestro,
   Nino,
   NotificationSettings,
@@ -789,6 +792,47 @@ export async function unsubscribePush(endpoint: string) {
   return apiFetch<{ message: string }>("/api/push/unsubscribe", {
     method: "POST",
     body: JSON.stringify({ endpoint }),
+  });
+}
+
+// ── Coordinadores (Fase 2) ──
+
+export async function getCoordinadores() {
+  return asArray<Coordinador>(await apiFetch<unknown>("/api/coordinadores"));
+}
+
+export async function createCoordinador(payload: { nombre: string; telefono: string; grupo: string }) {
+  return apiFetch<Coordinador>("/api/coordinadores", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCoordinador(id: number, payload: { nombre: string; telefono: string; grupo: string; activo: boolean }) {
+  return apiFetch<Coordinador>(`/api/coordinadores/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCoordinador(id: number) {
+  return apiFetch<Coordinador>(`/api/coordinadores/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getGrupoActual() {
+  return apiFetch<GrupoActualResponse>("/api/coordinadores/grupo-actual");
+}
+
+export async function getConfigRotacion() {
+  return apiFetch<ConfigRotacionCoordinadores>("/api/coordinadores/config-rotacion");
+}
+
+export async function updateConfigRotacion(payload: { fecha_referencia: string; grupo_referencia: string }) {
+  return apiFetch<ConfigRotacionCoordinadores>("/api/coordinadores/config-rotacion", {
+    method: "PUT",
+    body: JSON.stringify(payload),
   });
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, CalendarDays, Pencil, Plus, Save, Settings, Trash2 } from "lucide-react";
+import { Bell, CalendarDays, Pencil, Plus, Save, Settings, Trash2, Phone, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getAuthUser, hasPermission, getDefaultRoute } from "@/lib/auth";
@@ -13,17 +13,24 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   apiFetch,
+  createCoordinador,
   createServicio,
+  deleteCoordinador,
   getCatalogSettings,
+  getCoordinadores,
+  getConfigRotacion,
+  getGrupoActual,
   getNotificationSettings,
   getServicios,
   getUpcomingBirthdays,
   syncBirthdayCalendar,
   updateCatalogSettings,
+  updateCoordinador,
+  updateConfigRotacion,
   updateNotificationSettings,
   updateServicio,
 } from "@/lib/api";
-import type { AgeRangeCatalogItem, CatalogSettings, NotificationSettings, Servicio, UpcomingBirthday } from "@/types";
+import type { AgeRangeCatalogItem, CatalogSettings, ConfigRotacionCoordinadores, Coordinador, GrupoActualResponse, NotificationSettings, Servicio, UpcomingBirthday } from "@/types";
 
 const defaultSettings: NotificationSettings = {
   appEnabled: true,
@@ -115,10 +122,27 @@ export default function ConfiguracionPage() {
   const [showQr, setShowQr] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   const [sendingCoordinatorTest, setSendingCoordinatorTest] = useState(false);
+  const [coordinatorTestMessage, setCoordinatorTestMessage] = useState("");
+
+  // WhatsApp test message for Art Manager
+  const [artesTestMessage, setArtesTestMessage] = useState("");
+  const [sendingArtesTest, setSendingArtesTest] = useState(false);
+
+  // Coordinadores (Fase 2)
+  const [coordinadores, setCoordinadores] = useState<Coordinador[]>([]);
+  const [grupoActual, setGrupoActual] = useState<GrupoActualResponse | null>(null);
+  const [configRotacion, setConfigRotacion] = useState<ConfigRotacionCoordinadores>({ fecha_referencia: "", grupo_referencia: "A" });
+  const [showCoordinadorForm, setShowCoordinadorForm] = useState(false);
+  const [editingCoordinador, setEditingCoordinador] = useState<Coordinador | null>(null);
+  const [coordinadorForm, setCoordinadorForm] = useState({ nombre: "", telefono: "", grupo: "A" });
 
   const handleSendCoordinatorTestMessage = async () => {
     if (!settings.coordinatorPhone) {
       toast.error("Por favor, configura el teléfono del coordinador primero.");
+      return;
+    }
+    if (!coordinatorTestMessage) {
+      toast.error("Por favor, escribe un mensaje de prueba.");
       return;
     }
     setSendingCoordinatorTest(true);
@@ -127,11 +151,13 @@ export default function ConfiguracionPage() {
         method: "POST",
         body: JSON.stringify({
           phone: settings.coordinatorPhone,
-          message: "¡Hola! Este es un mensaje de prueba desde el panel de Parametrización de LIDERA para el Coordinador. 🟢",
+          message: coordinatorTestMessage,
         }),
       });
       if (res.success) {
         toast.success("¡Mensaje de prueba enviado exitosamente al Coordinador!");
+        setCoordinatorTestMessage("");
+        fetchWhatsAppStatus();
       } else {
         toast.error("No se pudo enviar el mensaje. Verifica que el WhatsApp esté conectado.");
       }
@@ -139,6 +165,38 @@ export default function ConfiguracionPage() {
       toast.error(err.message || "Error al enviar mensaje de prueba.");
     } finally {
       setSendingCoordinatorTest(false);
+    }
+  };
+
+  const handleSendArtesTestMessage = async () => {
+    if (!settings.telefonoEncargadoArtes) {
+      toast.error("Por favor, configura el teléfono del Encargado de Artes primero.");
+      return;
+    }
+    if (!artesTestMessage) {
+      toast.error("Por favor, escribe un mensaje de prueba.");
+      return;
+    }
+    setSendingArtesTest(true);
+    try {
+      const res = await apiFetch<{ success: boolean }>("/api/whatsapp/test", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: settings.telefonoEncargadoArtes,
+          message: artesTestMessage,
+        }),
+      });
+      if (res.success) {
+        toast.success("¡Mensaje de prueba enviado exitosamente al Encargado de Artes!");
+        setArtesTestMessage("");
+        fetchWhatsAppStatus();
+      } else {
+        toast.error("No se pudo enviar el mensaje. Verifica que el WhatsApp esté conectado.");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Error al enviar mensaje de prueba.");
+    } finally {
+      setSendingArtesTest(false);
     }
   };
 
@@ -235,17 +293,23 @@ export default function ConfiguracionPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const [settingsData, birthdaysData, catalogsData, serviciosData] = await Promise.all([
+        const [settingsData, birthdaysData, catalogsData, serviciosData, coordinadoresData, grupoActualData, configRotacionData] = await Promise.all([
           getNotificationSettings(),
           getUpcomingBirthdays(30),
           getCatalogSettings(),
           getServicios({ estado: "todos" }),
+          getCoordinadores().catch(() => []),
+          getGrupoActual().catch(() => ({ grupo: "A", coordinadores: [] })),
+          getConfigRotacion().catch(() => ({ fecha_referencia: "", grupo_referencia: "A" })),
         ]);
 
         setSettings({ ...defaultSettings, ...settingsData });
         setBirthdays(birthdaysData);
         setCatalogs(normalizeCatalogs(catalogsData));
         setServicios(serviciosData);
+        setCoordinadores(coordinadoresData);
+        setGrupoActual(grupoActualData);
+        setConfigRotacion(configRotacionData);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "No se pudo cargar la configuracion.");
       } finally {
@@ -334,6 +398,61 @@ export default function ConfiguracionPage() {
       toast.error(err instanceof Error ? err.message : "No se pudo actualizar el servicio.");
     }
   }
+
+  // ── Coordinadores handlers ──
+  const loadCoordinadoresData = async () => {
+    try {
+      const [coords, grupo, config] = await Promise.all([
+        getCoordinadores(),
+        getGrupoActual(),
+        getConfigRotacion(),
+      ]);
+      setCoordinadores(coords);
+      setGrupoActual(grupo);
+      setConfigRotacion(config);
+    } catch (err) {
+      toast.error("Error al cargar datos de coordinadores.");
+    }
+  };
+
+  const handleSaveCoordinador = async () => {
+    if (!coordinadorForm.nombre || !coordinadorForm.telefono) {
+      toast.error("Nombre y teléfono son obligatorios.");
+      return;
+    }
+    try {
+      if (editingCoordinador) {
+        await updateCoordinador(editingCoordinador.id, { ...coordinadorForm, activo: editingCoordinador.activo });
+        toast.success("Coordinador actualizado.");
+      } else {
+        await createCoordinador(coordinadorForm);
+        toast.success("Coordinador creado.");
+      }
+      setShowCoordinadorForm(false);
+      setEditingCoordinador(null);
+      setCoordinadorForm({ nombre: "", telefono: "", grupo: "A" });
+      await loadCoordinadoresData();
+    } catch (err: any) {
+      toast.error(err.message || "Error al guardar coordinador.");
+    }
+  };
+
+  const handleEditCoordinador = (coord: Coordinador) => {
+    setEditingCoordinador(coord);
+    setCoordinadorForm({ nombre: coord.nombre, telefono: coord.telefono, grupo: coord.grupo });
+    setShowCoordinadorForm(true);
+  };
+
+  const handleDeleteCoordinador = async (id: number) => {
+    if (!window.confirm("¿Desactivar este coordinador?")) return;
+    try {
+      await deleteCoordinador(id);
+      toast.success("Coordinador desactivado.");
+      await loadCoordinadoresData();
+    } catch (err: any) {
+      toast.error(err.message || "Error al desactivar coordinador.");
+    }
+  };
 
   async function handleSyncCalendar() {
     try {
@@ -656,6 +775,154 @@ export default function ConfiguracionPage() {
           </div>
         </div>
 
+        {/* ── COORDINADORES (Fase 2) ── */}
+        <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
+          <div className="mb-4 flex items-center gap-2">
+            <Users className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold text-foreground">Coordinadores (Rotación Semanal)</h3>
+            {grupoActual && (
+              <Badge variant="default" className="ml-2 bg-blue-500 text-white">
+                Grupo activo hoy: {grupoActual.grupo}
+              </Badge>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            {/* Grupos grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {['A', 'B', 'C', 'D'].map((grupo) => {
+                const coords = coordinadores.filter((c) => c.grupo === grupo && c.activo);
+                const isActiveGroup = grupoActual?.grupo === grupo;
+                return (
+                  <div key={grupo} className={`rounded-lg border p-3 ${isActiveGroup ? 'border-blue-400 bg-blue-50 dark:bg-blue-950/30' : 'border-border/50'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className={`font-bold text-lg ${isActiveGroup ? 'text-blue-600 dark:text-blue-400' : ''}`}>
+                        Grupo {grupo}
+                        {isActiveGroup && <span className="ml-1 text-xs font-normal text-blue-500">(hoy)</span>}
+                      </span>
+                    </div>
+                    {coords.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Sin coordinadores activos</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {coords.map((c) => (
+                          <li key={c.id} className="flex items-center justify-between text-sm">
+                            <span className="truncate">{c.nombre}</span>
+                            <span className="text-xs text-muted-foreground ml-1">{c.telefono}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Formulario agregar/editar coordinador */}
+            {showCoordinadorForm && (
+              <div className="rounded-lg border border-border/50 p-4 space-y-3">
+                <h4 className="text-sm font-medium">{editingCoordinador ? "Editar Coordinador" : "Agregar Coordinador"}</h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Nombre</Label>
+                    <Input
+                      value={coordinadorForm.nombre}
+                      onChange={(e) => setCoordinadorForm({ ...coordinadorForm, nombre: e.target.value })}
+                      placeholder="Nombre del coordinador"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Teléfono</Label>
+                    <Input
+                      value={coordinadorForm.telefono}
+                      onChange={(e) => setCoordinadorForm({ ...coordinadorForm, telefono: e.target.value })}
+                      placeholder="Ej. 50576886324"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Grupo</Label>
+                    <Select
+                      value={coordinadorForm.grupo}
+                      onValueChange={(v) => setCoordinadorForm({ ...coordinadorForm, grupo: v })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {['A', 'B', 'C', 'D'].map((g) => (
+                          <SelectItem key={g} value={g}>Grupo {g}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => { setShowCoordinadorForm(false); setEditingCoordinador(null); setCoordinadorForm({ nombre: "", telefono: "", grupo: "A" }); }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button type="button" size="sm" onClick={handleSaveCoordinador}>
+                    {editingCoordinador ? "Actualizar" : "Agregar"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Lista completa de coordinadores */}
+            <div className="overflow-hidden rounded-lg border border-border/50">
+              <div className="grid grid-cols-[1fr_1fr_0.5fr_0.5fr_auto] gap-3 border-b border-border/50 bg-muted/50 px-4 py-2 text-xs font-semibold uppercase text-muted-foreground">
+                <span>Nombre</span>
+                <span>Teléfono</span>
+                <span>Grupo</span>
+                <span>Estado</span>
+                <span className="text-right">Acciones</span>
+              </div>
+              <div className="divide-y divide-border/30">
+                {coordinadores.length === 0 && (
+                  <div className="px-4 py-3 text-sm text-muted-foreground">No hay coordinadores registrados.</div>
+                )}
+                {coordinadores.map((coord) => (
+                  <div key={coord.id} className="grid grid-cols-[1fr_1fr_0.5fr_0.5fr_auto] items-center gap-3 px-4 py-2">
+                    <span className="text-sm font-medium">{coord.nombre}</span>
+                    <span className="text-sm text-muted-foreground">{coord.telefono}</span>
+                    <Badge variant={grupoActual?.grupo === coord.grupo ? "default" : "secondary"} className="w-fit">
+                      {coord.grupo}
+                    </Badge>
+                    <Badge variant={coord.activo ? "default" : "secondary"} className="w-fit">
+                      {coord.activo ? "Activo" : "Inactivo"}
+                    </Badge>
+                    <div className="flex justify-end gap-1">
+                      <Button type="button" variant="ghost" size="icon" onClick={() => handleEditCoordinador(coord)}>
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                      {coord.activo && (
+                        <Button type="button" variant="ghost" size="icon" onClick={() => handleDeleteCoordinador(coord.id)}>
+                          <Trash2 className="h-3 w-3 text-destructive" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-2 flex-wrap">
+              {!showCoordinadorForm && (
+                <Button type="button" variant="outline" size="sm" onClick={() => { setShowCoordinadorForm(true); setEditingCoordinador(null); setCoordinadorForm({ nombre: "", telefono: "", grupo: "A" }); }}>
+                  <Plus className="h-3 w-3 mr-1" /> Agregar Coordinador
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="sm" onClick={loadCoordinadoresData}>
+                Refrescar
+              </Button>
+            </div>
+          </div>
+        </div>
+
         <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
           <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
@@ -684,24 +951,33 @@ export default function ConfiguracionPage() {
 
             <div className="space-y-2">
               <Label>Teléfono del Coordinador (Notificaciones de Niños)</Label>
-              <div className="flex gap-2">
-                <Input
-                  value={settings.coordinatorPhone}
-                  onChange={(e) => setSettings({ ...settings, coordinatorPhone: e.target.value })}
-                  placeholder="Ej. +50212345678"
-                  className="flex-1"
-                />
-                {whatsappStatus?.connected && (
+              <p className="text-xs text-muted-foreground">
+                {grupoActual ? `Grupo actual de turno: ${grupoActual.grupo} (${grupoActual.coordinadores.map(c => c.nombre).join(", ") || "sin coordinadores"})` : ""}
+              </p>
+              <Input
+                value={settings.coordinatorPhone}
+                onChange={(e) => setSettings({ ...settings, coordinatorPhone: e.target.value })}
+                placeholder="Ej. 50576886324"
+                className="flex-1"
+              />
+              {whatsappStatus?.connected && (
+                <div className="flex gap-2 mt-2">
+                  <Input
+                    value={coordinatorTestMessage}
+                    onChange={(e) => setCoordinatorTestMessage(e.target.value)}
+                    placeholder="Escribe el mensaje de prueba para el coordinador..."
+                    className="flex-1"
+                  />
                   <Button
                     type="button"
                     variant="outline"
                     onClick={handleSendCoordinatorTestMessage}
                     disabled={sendingCoordinatorTest}
                   >
-                    {sendingCoordinatorTest ? "Enviando..." : "Enviar mensaje de prueba"}
+                    {sendingCoordinatorTest ? "Enviando..." : "Enviar prueba"}
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -710,8 +986,26 @@ export default function ConfiguracionPage() {
               <Input
                 value={settings.telefonoEncargadoArtes}
                 onChange={(e) => setSettings({ ...settings, telefonoEncargadoArtes: e.target.value })}
-                placeholder="Ej. +50212345678"
+                placeholder="Ej. 50576886324"
               />
+              {whatsappStatus?.connected && (
+                <div className="flex gap-2 mt-2">
+                  <Input
+                    value={artesTestMessage}
+                    onChange={(e) => setArtesTestMessage(e.target.value)}
+                    placeholder="Escribe el mensaje de prueba para el Encargado de Artes..."
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSendArtesTestMessage}
+                    disabled={sendingArtesTest}
+                  >
+                    {sendingArtesTest ? "Enviando..." : "Enviar prueba"}
+                  </Button>
+                </div>
+              )}
             </div>
 
             {/* QR Code and Connection Actions */}
