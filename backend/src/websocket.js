@@ -231,6 +231,19 @@ function initializeWebSocket(server) {
 
             // Broadcast to everyone in the room
             broadcast(room, payload);
+
+            // Send push notification to classroom recipients (except sender)
+            try {
+              const { enviarPush, getUsuarioIdsByGrupo } = require("./push");
+              const recipientIds = await getUsuarioIdsByGrupo(grupo);
+              for (const rid of recipientIds) {
+                if (rid !== auth.user.id) {
+                  enviarPush(rid, `${auth.user.nombre} dijo:`, contenido, { data: { grupo, servicioId, chatId } });
+                }
+              }
+            } catch (pushErr) {
+              console.error("[websocket] Error enviando push notification:", pushErr.message);
+            }
             return;
           }
 

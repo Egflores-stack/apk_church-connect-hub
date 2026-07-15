@@ -598,6 +598,40 @@ export default function ConfiguracionPage() {
 
             <div className="flex items-center justify-between">
               <div>
+                <p className="text-sm font-medium text-foreground">Notificaciones Push (Nativas al celular)</p>
+                <p className="text-xs text-muted-foreground">Recibir notificaciones en tu dispositivo cuando tengas mensajes nuevos o eventos importantes.</p>
+              </div>
+              <Switch
+                checked={localStorage.getItem("cch_push_enabled") !== "false"}
+                onCheckedChange={async (value) => {
+                  localStorage.setItem("cch_push_enabled", String(value));
+                  if (value) {
+                    try {
+                      const { getVapidPublicKey, subscribePush } = await import("@/lib/api");
+                      const permission = await Notification.requestPermission();
+                      if (permission === "granted") {
+                        const registration = await navigator.serviceWorker.register("/sw.js");
+                        const { publicKey } = await getVapidPublicKey();
+                        const sub = await registration.pushManager.subscribe({
+                          userVisibleOnly: true,
+                          applicationServerKey: publicKey,
+                        });
+                        const subInfo = { endpoint: sub.endpoint, keys: await sub.toJSON() as any };
+                        await subscribePush(subInfo.endpoint, subInfo.keys, navigator.userAgent);
+                        toast.success("Notificaciones push activadas.");
+                      } else {
+                        toast.error("Permiso de notificaciones denegado.");
+                      }
+                    } catch (err: any) {
+                      toast.error("Error al activar notificaciones push.");
+                    }
+                  }
+                }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div>
                 <p className="text-sm font-medium text-foreground">Google Calendar</p>
                 <p className="text-xs text-muted-foreground">Sincronizar cumpleanos anuales al calendario.</p>
               </div>

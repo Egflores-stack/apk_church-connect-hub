@@ -753,6 +753,41 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ── Push Subscriptions ──
+    if (pathname === "/api/push/vapid-public-key" && req.method === "GET") {
+      const { VAPID_PUBLIC_KEY } = require("./config");
+      sendJson(res, 200, { publicKey: VAPID_PUBLIC_KEY });
+      return;
+    }
+    if (pathname === "/api/push/subscribe" && req.method === "POST") {
+      const auth = await authenticateRequest(req, res);
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const { endpoint, keys, dispositivo_info } = await readJsonBody(req);
+      if (!endpoint || !keys || !keys.p256dh || !keys.auth) {
+        sendError(res, 400, "Faltan parámetros: endpoint, keys.p256dh, keys.auth");
+        return;
+      }
+      const { subscribeUser } = require("./push");
+      const result = await subscribeUser(auth.user.id, { endpoint, keys }, dispositivo_info);
+      sendJson(res, 201, { id: result.id, message: "Suscripción guardada." });
+      return;
+    }
+    if (pathname === "/api/push/unsubscribe" && req.method === "POST") {
+      const auth = await authenticateRequest(req, res);
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const { endpoint } = await readJsonBody(req);
+      if (!endpoint) {
+        sendError(res, 400, "Falta el parámetro endpoint");
+        return;
+      }
+      const { unsubscribeUser } = require("./push");
+      await unsubscribeUser(endpoint);
+      sendJson(res, 200, { message: "Suscripción eliminada." });
+      return;
+    }
+
     // ── Chats ──
     if (pathname === "/api/chats/resolve-child" && req.method === "GET") {
       const auth = await requirePermission(req, res, "chats.view");

@@ -64,6 +64,9 @@ function resolveAuthSecret() {
 
 const AUTH_SECRET = resolveAuthSecret();
 
+const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || "";
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || "";
+
 module.exports = {
   DATABASE_URL,
   DB_CONNECTION_TIMEOUT_MS,
@@ -72,5 +75,7 @@ module.exports = {
   HOST,
   SCHEMA_PATH,
   AUTH_SECRET,
+  VAPID_PUBLIC_KEY,
+  VAPID_PRIVATE_KEY,
   isProduction,
 };

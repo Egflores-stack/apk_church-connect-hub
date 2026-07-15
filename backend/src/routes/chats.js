@@ -178,6 +178,19 @@ async function handleSaveMessage(req, res, auth) {
       servicioId: chatInfo.servicio_id
     });
 
+    // Send push notification to classroom recipients (except sender)
+    try {
+      const { enviarPush, getUsuarioIdsByGrupo } = require("../push");
+      const recipientIds = await getUsuarioIdsByGrupo(chatInfo.grupo);
+      for (const rid of recipientIds) {
+        if (rid !== user.id) {
+          enviarPush(rid, `${user.nombre} dijo:`, contenido, { data: { grupo: chatInfo.grupo, servicioId: chatInfo.servicio_id, chatId } });
+        }
+      }
+    } catch (pushErr) {
+      console.error("[chats] Error enviando push notification:", pushErr.message);
+    }
+
     sendJson(res, 201, { message: withUser });
   } catch (err) {
     console.error("[chats] Error en handleSaveMessage:", err.message, err.stack);

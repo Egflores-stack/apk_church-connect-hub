@@ -595,6 +595,7 @@ async function runDailyNotifications() {
           }
         }
 
+        // Staff birthdays from users table (admin/supervisor/digitador/visualizador accounts)
         const staffResult = await query(
           `SELECT u.nombre, s.telefono, u.email, u.fecha_cumpleanos
            FROM users u
@@ -602,6 +603,27 @@ async function runDailyNotifications() {
            WHERE u.estado = 'activo' AND u.fecha_cumpleanos IS NOT NULL`
         );
         for (const s of staffResult.rows) {
+          if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
+          if (s.fecha_cumpleanos) {
+            const sDob = new Date(s.fecha_cumpleanos);
+            if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
+              const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", settings.telefonoEncargadoArtes);
+              if (sent) messagesSent++;
+            }
+          }
+        }
+        // Also check the staff table directly for people who might not have a user account
+        const directStaffResult = await query(
+          `SELECT id, nombre, telefono, fecha_cumpleanos, cargo
+           FROM staff
+           WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM users u
+             WHERE (u.email = staff.email OR u.nombre = staff.nombre)
+             AND u.estado = 'activo'
+           )`
+        );
+        for (const s of directStaffResult.rows) {
           if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
           if (s.fecha_cumpleanos) {
             const sDob = new Date(s.fecha_cumpleanos);
@@ -655,6 +677,57 @@ async function runDailyNotifications() {
             }
           }
         }
+      }
+
+      // ── PUSH: Cumpleaños de Niños → Maestros del aula + Coordinadores ──
+      try {
+        const { enviarPush, getUsuarioIdsByGrupo } = require("./push");
+        for (const n of ninosResult.rows) {
+          if (n.fecha_nacimiento) {
+            const nDob = new Date(n.fecha_nacimiento);
+            if (nDob.getMonth() === todayMonth && nDob.getDate() === todayDate && n.grupo) {
+              const recipientIds = await getUsuarioIdsByGrupo(n.grupo);
+              for (const rid of recipientIds) {
+                await enviarPush(rid, `🎂 Cumpleaños: ${n.nombre}`, `${n.nombre} del aula ${n.grupo} cumple años hoy. No olvides felicitarle!`);
+              }
+            }
+          }
+        }
+      } catch (pushErr) {
+        console.error("[reminders] Error enviando push de cumpleaños de niños:", pushErr.message);
+      }
+
+      // ── PUSH: Cumpleaños de Staff/Maestro → Admin/Supervisor ──
+      try {
+        const { enviarPush } = require("./push");
+        const encargadoResult = await query(
+          "SELECT id FROM users WHERE (role = 'admin' OR role = 'supervisor') AND estado = 'activo'"
+        );
+        // Staff birthday push
+        for (const s of staffResult.rows) {
+          if (s.fecha_cumpleanos) {
+            const sDob = new Date(s.fecha_cumpleanos);
+            if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
+              for (const enc of encargadoResult.rows) {
+                await enviarPush(enc.id, `🎂 Cumpleaños Staff: ${s.nombre}`, `${s.nombre} (Staff) cumple años hoy. Prepara su arte de felicitación.`);
+              }
+            }
+          }
+        }
+        // Maestro birthday push
+        for (const m of maestrosResult.rows) {
+          if (m.fecha_cumpleanos) {
+            const mDob = new Date(m.fecha_cumpleanos);
+            if (mDob.getMonth() === todayMonth && mDob.getDate() === todayDate) {
+              for (const enc of encargadoResult.rows) {
+                const tipo = m.es_coordinador_ninos ? "Coordinador" : "Maestro";
+                await enviarPush(enc.id, `🎂 Cumpleaños ${tipo}: ${m.nombre}`, `${m.nombre} (${tipo} del aula ${m.grupo || "N/A"}) cumple años hoy.`);
+              }
+            }
+          }
+        }
+      } catch (pushErr) {
+        console.error("[reminders] Error enviando push de cumpleaños de staff/maestro:", pushErr.message);
       }
 
       console.log(`[reminders] Cumpleaños WhatsApp: ${messagesSent} mensajes enviados (límite: ${BIRTHDAY_DAILY_LIMIT})`);

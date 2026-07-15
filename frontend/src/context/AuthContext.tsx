@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import type { User } from "@/types";
 import { clearAuthSession, getAuthToken, getAuthUser, setAuthSession, isTokenValid } from "@/lib/auth";
+import { getVapidPublicKey, subscribePush } from "@/lib/api";
 
 interface AuthContextType {
   user: User | null;
@@ -10,6 +11,77 @@ interface AuthContextType {
   isLoading: boolean;
   login: (user: User, token: string) => void;
   logout: () => void;
+}
+
+interface PushSubscriptionInfo {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+const PUSH_SUB_KEY = "cch_push_sub";
+
+function getStoredPushSub(): PushSubscriptionInfo | null {
+  try {
+    const raw = sessionStorage.getItem(PUSH_SUB_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function storePushSub(sub: PushSubscriptionInfo) {
+  sessionStorage.setItem(PUSH_SUB_KEY, JSON.stringify(sub));
+}
+
+function clearPushSub() {
+  sessionStorage.removeItem(PUSH_SUB_KEY);
+}
+
+async function registerServiceWorkerAndSubscribe(): Promise<PushSubscriptionInfo | null> {
+  try {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      return null;
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return null;
+
+    const registration = await navigator.serviceWorker.register("/sw.js");
+    const existing = await registration.pushManager.getSubscription();
+    if (existing) {
+      const sub = { endpoint: existing.endpoint, keys: await existing.toJSON() as any };
+      storePushSub(sub);
+      return sub;
+    }
+
+    const { publicKey } = await getVapidPublicKey();
+    if (!publicKey) return null;
+
+    const newSub = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: publicKey,
+    });
+
+    const subInfo: PushSubscriptionInfo = {
+      endpoint: newSub.endpoint,
+      keys: await newSub.toJSON() as any,
+    };
+    storePushSub(subInfo);
+    return subInfo;
+  } catch (err) {
+    console.warn("[push] Error registrando push:", err);
+    return null;
+  }
+}
+
+async function syncPushSubscription(userId: number) {
+  const subInfo = await registerServiceWorkerAndSubscribe();
+  if (!subInfo) return;
+  try {
+    await subscribePush(subInfo.endpoint, subInfo.keys, navigator.userAgent);
+  } catch (err) {
+    console.warn("[push] Error enviando suscripción al servidor:", err);
+  }
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -36,6 +108,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       setUser(storedUser);
       setToken(storedToken);
+      if (storedUser && storedToken) {
+        syncPushSubscription(storedUser.id);
+      }
     }
     
     setIsLoading(false);
@@ -70,6 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthSession(newUser, newToken);
     setUser(newUser);
     setToken(newToken);
+    syncPushSubscription(newUser.id);
   };
 
   const logout = () => {

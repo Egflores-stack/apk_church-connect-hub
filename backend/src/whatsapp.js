@@ -104,14 +104,22 @@ async function connectToWhatsApp() {
 
 /**
  * Clean and validate phone number format (must be 10-15 digits with country code)
+ * Auto-prefixes +505 (Nicaragua) if the number has 7-9 digits (local format)
  */
 function validateAndCleanPhone(phone) {
   if (!phone) return null;
-  const cleaned = String(phone).replace(/\D/g, "");
+  let cleaned = String(phone).replace(/\D/g, "");
+  // Si tiene 7-9 dígitos, probablemente es número local sin código de país
+  // Se asume +505 (Nicaragua) por defecto
+  if (cleaned.length >= 7 && cleaned.length <= 9) {
+    cleaned = `505${cleaned}`;
+    console.log(`[whatsapp] Número normalizado con código de país +505: ${cleaned}`);
+  }
   // Standard format for WhatsApp jid: country code + number (10 to 15 digits)
   if (cleaned.length >= 10 && cleaned.length <= 15) {
     return cleaned;
   }
+  console.warn(`[whatsapp] Número inválido después de normalización: ${phone} -> ${cleaned} (${cleaned.length} dígitos)`);
   return null;
 }
 

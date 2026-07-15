@@ -774,4 +774,22 @@ export async function markChatAllRead(servicioId: number, grupo?: string): Promi
   });
 }
 
+export async function getVapidPublicKey() {
+  return apiFetch<{ publicKey: string }>("/api/push/vapid-public-key");
+}
+
+export async function subscribePush(endpoint: string, keys: { p256dh: string; auth: string }, dispositivo_info?: string) {
+  return apiFetch<{ id: number; message: string }>("/api/push/subscribe", {
+    method: "POST",
+    body: JSON.stringify({ endpoint, keys, dispositivo_info }),
+  });
+}
+
+export async function unsubscribePush(endpoint: string) {
+  return apiFetch<{ message: string }>("/api/push/unsubscribe", {
+    method: "POST",
+    body: JSON.stringify({ endpoint }),
+  });
+}
+
 export { ApiError, API_BASE_URL };
