@@ -279,6 +279,8 @@ export default function ChatsPage() {
     if (!messageText.trim() || !selectedRoom) return;
 
     const contentToSend = messageText.trim();
+    const tSend = Date.now();
+    const isQuickMsg = contentToSend.includes("🚪") || contentToSend.includes("👨‍👩‍👧");
     setMessageText("");
 
     try {
@@ -288,6 +290,7 @@ export default function ChatsPage() {
           type: "text-message",
           contenido: contentToSend
         });
+        console.log(`[CLIENT-PERF] ${isQuickMsg ? "QUICK_MSG" : "FREE_TEXT"} via=WS t_send=${tSend}`);
       } else {
         // Fallback to REST API if socket is temporarily offline
         const response = await apiFetch<{ message: ChatMessage }>(
@@ -297,6 +300,8 @@ export default function ChatsPage() {
             body: JSON.stringify({ contenido: contentToSend })
           }
         );
+        const tRcv = Date.now();
+        console.log(`[CLIENT-PERF] ${isQuickMsg ? "QUICK_MSG" : "FREE_TEXT"} via=REST t_send=${tSend} t_rcv=${tRcv} rtt=${tRcv - tSend}ms`);
         if (response && response.message) {
           setMessages(prev => {
             if (prev.some(m => m.id === response.message.id)) return prev;
@@ -453,7 +458,7 @@ export default function ChatsPage() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_1fr]">
+        <div className={`grid grid-cols-1 gap-5${isMaestro ? '' : ' lg:grid-cols-[280px_1fr]'}`}>
 
           {/* SIDEBAR: Classroom Selector (Hidden for Maestros who only have 1 room) */}
           {!isMaestro && (

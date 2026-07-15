@@ -188,11 +188,15 @@ function initializeWebSocket(server) {
             const { contenido } = data;
             if (!contenido) return;
 
+            const t0 = Date.now();
+            const isQuickMsg = contenido.includes("🚪") || contenido.includes("👨‍👩‍👧");
+
             // Find or create chat
             const chatCheck = await pool.query(
               "SELECT id FROM chats WHERE grupo = $1 AND servicio_id = $2",
               [grupo, Number(servicioId)]
             );
+            const t1 = Date.now();
             let chatId;
             if (chatCheck.rows.length > 0) {
               chatId = chatCheck.rows[0].id;
@@ -203,6 +207,7 @@ function initializeWebSocket(server) {
               );
               chatId = chatInsert.rows[0].id;
             }
+            const t1b = Date.now();
 
             // Save message
             const msgInsert = await pool.query(
@@ -211,6 +216,7 @@ function initializeWebSocket(server) {
                RETURNING *`,
               [chatId, auth.user.id, auth.user.role, contenido]
             );
+            const t2 = Date.now();
 
             const savedMsg = msgInsert.rows[0];
             const payload = {
@@ -231,6 +237,15 @@ function initializeWebSocket(server) {
 
             // Broadcast to everyone in the room
             broadcast(room, payload);
+            const t3 = Date.now();
+
+            console.log(
+              `[WS-PERF] ${isQuickMsg ? "QUICK_MSG" : "FREE_TEXT"} | ` +
+              `user=${auth.user.id} role=${auth.user.role} | ` +
+              `t_recv=${t0} t_chatQuery=${t1} t_chatUpsert=${t1b} t_insert=${t2} t_broadcast=${t3} | ` +
+              `chatQuery=${t1 - t0}ms chatUpsert=${t1b - t1}ms insert=${t2 - t1b}ms broadcast=${t3 - t2}ms TOTAL=${t3 - t0}ms | ` +
+              `content="${contenido.slice(0, 50)}"`
+            );
 
             // Send push notification to classroom recipients (except sender)
             try {

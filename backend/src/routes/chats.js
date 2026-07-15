@@ -129,30 +129,35 @@ async function handleSaveMessage(req, res, auth) {
     return sendError(res, 403, "No tiene permisos para enviar mensajes");
   }
 
-  const { chatId } = req.params;
-  const { contenido } = req.body;
+    const { chatId } = req.params;
+    const { contenido } = req.body;
 
-  try {
-    if (!contenido) {
-      return sendError(res, 400, "Falta el parámetro contenido");
-    }
-    if (!chatId) {
-      return sendError(res, 400, "Falta el parámetro chatId");
-    }
+    try {
+      if (!contenido) {
+        return sendError(res, 400, "Falta el parámetro contenido");
+      }
+      if (!chatId) {
+        return sendError(res, 400, "Falta el parámetro chatId");
+      }
 
-    const chatResult = await db.query("SELECT * FROM chats WHERE id = $1", [
-      chatId,
-    ]);
-    if (chatResult.rows.length === 0) {
-      return sendError(res, 404, "Chat no encontrado");
-    }
+      const t0 = Date.now();
+      const isQuickMsg = contenido.includes("🚪") || contenido.includes("👨‍👩‍👧");
 
-    const result = await db.query(
-      `INSERT INTO chat_messages (chat_id, usuario_id, tipo_usuario, contenido, leido)
-       VALUES ($1, $2, $3, $4, FALSE)
-       RETURNING *`,
-      [chatId, user.id, user.role, contenido]
-    );
+      const chatResult = await db.query("SELECT * FROM chats WHERE id = $1", [
+        chatId,
+      ]);
+      if (chatResult.rows.length === 0) {
+        return sendError(res, 404, "Chat no encontrado");
+      }
+      const t1 = Date.now();
+
+      const result = await db.query(
+        `INSERT INTO chat_messages (chat_id, usuario_id, tipo_usuario, contenido, leido)
+         VALUES ($1, $2, $3, $4, FALSE)
+         RETURNING *`,
+        [chatId, user.id, user.role, contenido]
+      );
+      const t2 = Date.now();
 
     // Get user name to return formatted message
     const withUser = {
@@ -190,6 +195,15 @@ async function handleSaveMessage(req, res, auth) {
     } catch (pushErr) {
       console.error("[chats] Error enviando push notification:", pushErr.message);
     }
+
+    const t3 = Date.now();
+    console.log(
+      `[REST-PERF] ${isQuickMsg ? "QUICK_MSG" : "FREE_TEXT"} | ` +
+      `user=${user.id} role=${user.role} | ` +
+      `t_recv=${t0} t_chatCheck=${t1} t_insert=${t2} t_broadcast=${t3} | ` +
+      `chatCheck=${t1 - t0}ms insert=${t2 - t1}ms broadcast=${t3 - t2}ms TOTAL=${t3 - t0}ms | ` +
+      `content="${contenido.slice(0, 50)}"`
+    );
 
     sendJson(res, 201, { message: withUser });
   } catch (err) {
