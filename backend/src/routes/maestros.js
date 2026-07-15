@@ -23,6 +23,7 @@ function buildFilters(url) {
     turno: normalizeTurno(url.searchParams.get("turno")) || undefined,
     grupo_trabajo: normalizeTurno(url.searchParams.get("grupo_trabajo")) || undefined,
     grupo: url.searchParams.get("grupo") || undefined,
+    grupo_rotacion: url.searchParams.get("grupo_rotacion") || undefined,
     search: url.searchParams.get("search") || undefined,
     page: url.searchParams.get("page") || undefined,
     limit: url.searchParams.get("limit") || undefined,

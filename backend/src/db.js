@@ -43,6 +43,7 @@ function mapMaestro(row) {
     genero: row.genero,
     grupo: row.grupo,
     grupoTrabajo: row.grupo_trabajo,
+    grupoRotacion: row.grupo_rotacion || null,
     turno: row.turno,
     estado: row.estado,
     esCoordinadorNinos: row.es_coordinador_ninos || false,
@@ -486,6 +487,11 @@ async function listMaestros(filters = {}) {
     params.push(filters.grupo);
   }
 
+  if (filters.grupo_rotacion) {
+    conditions.push(`grupo_rotacion = $${index++}`);
+    params.push(filters.grupo_rotacion);
+  }
+
   if (filters.search) {
     conditions.push(`(nombre ILIKE $${index} OR email ILIKE $${index} OR telefono ILIKE $${index})`);
     params.push(`%${filters.search}%`);
@@ -506,7 +512,7 @@ async function listMaestros(filters = {}) {
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, creado_en
      FROM maestros
      ${whereClause}
      ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
@@ -518,7 +524,7 @@ async function listMaestros(filters = {}) {
 
 async function getMaestroById(id) {
   const result = await query(
-    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, creado_en FROM maestros WHERE id = $1",
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, creado_en FROM maestros WHERE id = $1",
     [id],
   );
   return result.rows[0] ? mapMaestro(result.rows[0]) : null;
@@ -526,9 +532,9 @@ async function getMaestroById(id) {
 
 async function createMaestro(payload) {
   const result = await query(
-    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, es_coordinador_ninos)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, es_coordinador_ninos, creado_en`,
+    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -537,6 +543,7 @@ async function createMaestro(payload) {
       payload.genero || null,
       payload.grupo || null,
       payload.grupoTrabajo || payload.turno,
+      payload.grupoRotacion || null,
       payload.turno,
       payload.estado || "activo",
       Boolean(payload.esCoordinadorNinos),
@@ -548,9 +555,9 @@ async function createMaestro(payload) {
 async function updateMaestro(id, payload) {
   const result = await query(
     `UPDATE maestros
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_trabajo = $7, turno = $8, estado = $9, es_coordinador_ninos = $10
-     WHERE id = $11
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, turno, estado, es_coordinador_ninos, creado_en`,
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_trabajo = $7, grupo_rotacion = $8, turno = $9, estado = $10, es_coordinador_ninos = $11
+     WHERE id = $12
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -559,6 +566,7 @@ async function updateMaestro(id, payload) {
       payload.genero || null,
       payload.grupo || null,
       payload.grupoTrabajo || payload.turno,
+      payload.grupoRotacion || null,
       payload.turno,
       payload.estado || "activo",
       Boolean(payload.esCoordinadorNinos),

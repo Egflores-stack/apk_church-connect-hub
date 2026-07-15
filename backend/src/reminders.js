@@ -582,7 +582,7 @@ async function runDailyNotifications() {
       // ── FLUJO 1A: Cumpleaños de Maestro, Staff o Coordinador → Encargado de Artes ──
       if (settings.telefonoEncargadoArtes) {
         const maestrosResult = await query(
-          `SELECT nombre, telefono, email, fecha_cumpleanos, grupo, es_coordinador_ninos
+          `SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, es_coordinador_ninos
            FROM maestros 
            WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`
         );
@@ -592,15 +592,23 @@ async function runDailyNotifications() {
             const mDob = new Date(m.fecha_cumpleanos);
             if (mDob.getMonth() === todayMonth && mDob.getDate() === todayDate) {
               const tipo = m.es_coordinador_ninos ? "Coordinador" : "Maestro";
+              const yaEnviado = await checkNotificacionEnviada(m.id, 'staff', settings.telefonoEncargadoArtes);
+              if (yaEnviado) {
+                console.log(`[reminders] Cumpleaños de ${tipo} ${m.nombre} ya notificado al Encargado. Saltando.`);
+                continue;
+              }
               const sent = await notifyBirthdayToEncargadoArtes(m, tipo, settings.telefonoEncargadoArtes);
-              if (sent) messagesSent++;
+              if (sent) {
+                messagesSent++;
+                await marcarNotificacionEnviada(m.id, 'staff', settings.telefonoEncargadoArtes);
+              }
             }
           }
         }
 
         // Staff birthdays from users table (admin/supervisor/digitador/visualizador accounts)
         const staffResult = await query(
-          `SELECT u.nombre, s.telefono, u.email, u.fecha_cumpleanos
+          `SELECT u.id, u.nombre, s.telefono, u.email, u.fecha_cumpleanos
            FROM users u
            LEFT JOIN staff s ON u.email = s.email OR u.nombre = s.nombre
            WHERE u.estado = 'activo' AND u.fecha_cumpleanos IS NOT NULL`
@@ -610,8 +618,16 @@ async function runDailyNotifications() {
           if (s.fecha_cumpleanos) {
             const sDob = new Date(s.fecha_cumpleanos);
             if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
+              const yaEnviado = await checkNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+              if (yaEnviado) {
+                console.log(`[reminders] Cumpleaños de Staff ${s.nombre} ya notificado al Encargado. Saltando.`);
+                continue;
+              }
               const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", settings.telefonoEncargadoArtes);
-              if (sent) messagesSent++;
+              if (sent) {
+                messagesSent++;
+                await marcarNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+              }
             }
           }
         }
@@ -631,8 +647,16 @@ async function runDailyNotifications() {
           if (s.fecha_cumpleanos) {
             const sDob = new Date(s.fecha_cumpleanos);
             if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
+              const yaEnviado = await checkNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+              if (yaEnviado) {
+                console.log(`[reminders] Cumpleaños de Staff ${s.nombre} ya notificado al Encargado. Saltando.`);
+                continue;
+              }
               const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", settings.telefonoEncargadoArtes);
-              if (sent) messagesSent++;
+              if (sent) {
+                messagesSent++;
+                await marcarNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+              }
             }
           }
         }
@@ -656,26 +680,44 @@ async function runDailyNotifications() {
             const grupoTurno = await calcularGrupoDeTurno(new Date());
             const coordinadoresGrupo = await getCoordinadoresByGrupo(grupoTurno);
 
-            // Group B: Maestros activos en el aula del niño
+            // Group B: Maestros del aula del niño que pertenezcan al grupo de rotación de turno
             const maestrosAulaResult = await query(
-              `SELECT id, nombre, telefono FROM maestros
+              `SELECT id, nombre, telefono, grupo_rotacion FROM maestros
                WHERE grupo = $1 AND estado = 'activo' AND telefono IS NOT NULL AND telefono != ''`,
               [n.grupo]
             );
+
+            // Filtrar maestros: solo los que tengan grupo_rotacion = grupoTurno (pueden tener NULL)
+            const maestrosFiltrados = maestrosAulaResult.rows.filter(
+              (m) => m.grupo_rotacion === grupoTurno
+            );
+
+            if (maestrosFiltrados.length === 0) {
+              console.warn(`[reminders] Niño ${n.nombre} (aula ${n.grupo}): No hay maestros con grupo_rotacion=${grupoTurno} en esta aula. Verificar asignación.`);
+            }
 
             // Dedup by id (usar prefijo para evitar colisión ids)
             const recipientsMap = new Map();
             for (const coord of coordinadoresGrupo) {
               recipientsMap.set(`coord_${coord.id}`, { id: `coord_${coord.id}`, nombre: coord.nombre, telefono: coord.telefono });
             }
-            for (const m of maestrosAulaResult.rows) {
+            for (const m of maestrosFiltrados) {
               recipientsMap.set(m.id, m);
             }
 
             for (const [, maestro] of recipientsMap) {
               if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
+              // Antes de enviar, verificar que no se haya enviado ya (anti-spam)
+              const yaEnviado = await checkNotificacionEnviada(n.id, 'nino', maestro.telefono);
+              if (yaEnviado) {
+                console.log(`[reminders] Cumpleaños de ${n.nombre} ya notificado a ${maestro.nombre} (${maestro.telefono}). Saltando.`);
+                continue;
+              }
               const sent = await notifyBirthdayNinoToMaestros(n, maestro);
-              if (sent) messagesSent++;
+              if (sent) {
+                messagesSent++;
+                await marcarNotificacionEnviada(n.id, 'nino', maestro.telefono);
+              }
             }
           }
         }
@@ -764,13 +806,30 @@ function scheduleDailyBirthdayReminderRefresh() {
     }
   };
 
-  runAndSchedule();
+  // NO ejecutar inmediatamente al arrancar: programar primera ejecución para las 6 AM
+  const initialDelay = getDelayUntilNextRun();
+  timeoutId = setTimeout(runAndSchedule, initialDelay);
 
   return () => {
     if (timeoutId) {
       clearTimeout(timeoutId);
     }
   };
+}
+
+async function checkNotificacionEnviada(personaId, tipoPersona, destinatarioTelefono) {
+  const result = await query(
+    "SELECT 1 FROM notificaciones_cumpleanos_enviadas WHERE persona_id = $1 AND tipo_persona = $2 AND fecha = CURRENT_DATE AND destinatario_telefono = $3",
+    [personaId, tipoPersona, destinatarioTelefono]
+  );
+  return result.rows.length > 0;
+}
+
+async function marcarNotificacionEnviada(personaId, tipoPersona, destinatarioTelefono) {
+  await query(
+    "INSERT INTO notificaciones_cumpleanos_enviadas (persona_id, tipo_persona, fecha, destinatario_telefono) VALUES ($1, $2, CURRENT_DATE, $3) ON CONFLICT DO NOTHING",
+    [personaId, tipoPersona, destinatarioTelefono]
+  );
 }
 
 module.exports = {

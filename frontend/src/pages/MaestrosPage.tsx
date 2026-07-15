@@ -27,6 +27,7 @@ const emptyForm: Omit<Maestro, "id"> = {
   turno: "grupo-a",
   estado: "activo",
   esCoordinadorNinos: false,
+  grupoRotacion: null,
 };
 
 export default function MaestrosPage() {
@@ -107,6 +108,7 @@ export default function MaestrosPage() {
       turno: maestro.turno,
       estado: maestro.estado,
       esCoordinadorNinos: maestro.esCoordinadorNinos || false,
+      grupoRotacion: maestro.grupoRotacion || null,
     });
     setDialogOpen(true);
   }
@@ -269,6 +271,10 @@ export default function MaestrosPage() {
                   <Label className="text-xs text-muted-foreground">Grupo</Label>
                   <p className="text-sm">{formatGrupoTrabajo(viewingMaestro.turno)}</p>
                 </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Rotación</Label>
+                  <p className="text-sm">{viewingMaestro.grupoRotacion ? `Grupo ${viewingMaestro.grupoRotacion}` : "—"}</p>
+                </div>
                 {viewingMaestro.esCoordinadorNinos && (
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Rol</Label>
@@ -346,6 +352,22 @@ export default function MaestrosPage() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+              <div className="grid grid-cols-2 gap-4 items-center">
+              <div className="space-y-2">
+                <Label>Rotación</Label>
+                <Select value={form.grupoRotacion || ""} onValueChange={(value) => setForm({ ...form, grupoRotacion: value || null })}>
+                  <SelectTrigger><SelectValue placeholder="Sin asignar" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="A">Grupo A</SelectItem>
+                    <SelectItem value="B">Grupo B</SelectItem>
+                    <SelectItem value="C">Grupo C</SelectItem>
+                    <SelectItem value="D">Grupo D</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
               </div>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">

@@ -297,7 +297,7 @@ export async function updateRolePermissions(role: string, permissions: string[])
   });
 }
 
-export async function getMaestros(filters?: { search?: string; estado?: string; grupo_trabajo?: string; grupo?: string }) {
+export async function getMaestros(filters?: { search?: string; estado?: string; grupo_trabajo?: string; grupo?: string; grupo_rotacion?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {
     params.set("search", filters.search);
@@ -310,6 +310,9 @@ export async function getMaestros(filters?: { search?: string; estado?: string; 
   }
   if (filters?.grupo) {
     params.set("grupo", filters.grupo);
+  }
+  if (filters?.grupo_rotacion) {
+    params.set("grupo_rotacion", filters.grupo_rotacion);
   }
 
   return apiFetchPaginatedArray<Maestro>("/api/maestros", params);

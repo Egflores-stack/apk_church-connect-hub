@@ -23,6 +23,7 @@ export interface Maestro {
   genero?: string;
   grupo?: string;
   grupoTrabajo?: Turno;
+  grupoRotacion?: string | null;
   turno: Turno;
   estado: Estado;
   esCoordinadorNinos?: boolean;
