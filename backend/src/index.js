@@ -592,6 +592,66 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ── Encargados de Felicitación Interna (Fase 3) ──
+    if (pathname === "/api/encargados-felicitacion/turno-actual" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { calcularEncargadoDeTurno } = require("./felicitacion");
+      const encargado = await calcularEncargadoDeTurno(new Date());
+      sendJson(res, 200, encargado || { message: "No hay encargados configurados" });
+      return;
+    }
+    if (pathname === "/api/encargados-felicitacion/config-rotacion" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { getConfigRotacionFelicitacion } = require("./felicitacion");
+      sendJson(res, 200, await getConfigRotacionFelicitacion());
+      return;
+    }
+    if (pathname === "/api/encargados-felicitacion/config-rotacion" && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const body = await readJsonBody(req);
+      const { updateConfigRotacionFelicitacion } = require("./felicitacion");
+      sendJson(res, 200, await updateConfigRotacionFelicitacion(body));
+      return;
+    }
+    if (pathname === "/api/encargados-felicitacion" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { getAllEncargados } = require("./felicitacion");
+      sendJson(res, 200, await getAllEncargados());
+      return;
+    }
+    if (pathname === "/api/encargados-felicitacion" && req.method === "POST") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const body = await readJsonBody(req);
+      const { createEncargado } = require("./felicitacion");
+      sendJson(res, 201, await createEncargado(body));
+      return;
+    }
+    if (pathname.match(/^\/api\/encargados-felicitacion\/(\d+)$/) && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const id = Number(pathname.split("/")[3]);
+      const { readJsonBody } = require("./http");
+      const body = await readJsonBody(req);
+      const { updateEncargado } = require("./felicitacion");
+      sendJson(res, 200, await updateEncargado(id, body));
+      return;
+    }
+    if (pathname.match(/^\/api\/encargados-felicitacion\/(\d+)$/) && req.method === "DELETE") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const id = Number(pathname.split("/")[3]);
+      const { deleteEncargado } = require("./felicitacion");
+      sendJson(res, 200, await deleteEncargado(id));
+      return;
+    }
+
     // ── Configuracion ──
     if (pathname === "/api/config/notificaciones" && req.method === "GET") {
       const auth = await requirePermission(req, res, "settings.manage");

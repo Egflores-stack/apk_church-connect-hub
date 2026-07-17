@@ -3,7 +3,9 @@ import type {
   AppNotification,
   AsistenciaRegistro,
   ConfigRotacionCoordinadores,
+  ConfigRotacionFelicitacion,
   Coordinador,
+  EncargadoFelicitacion,
   Evento,
   EventoInscripcion,
   EventoPago,
@@ -834,6 +836,47 @@ export async function getConfigRotacion() {
 
 export async function updateConfigRotacion(payload: { fecha_referencia: string; grupo_referencia: string }) {
   return apiFetch<ConfigRotacionCoordinadores>("/api/coordinadores/config-rotacion", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+// ── Encargados de Felicitación Interna (Fase 3) ──
+
+export async function getEncargadosFelicitacion() {
+  return asArray<EncargadoFelicitacion>(await apiFetch<unknown>("/api/encargados-felicitacion"));
+}
+
+export async function createEncargadoFelicitacion(payload: { nombre: string; telefono: string; orden: number }) {
+  return apiFetch<EncargadoFelicitacion>("/api/encargados-felicitacion", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateEncargadoFelicitacion(id: number, payload: { nombre: string; telefono: string; orden: number; activo: boolean }) {
+  return apiFetch<EncargadoFelicitacion>(`/api/encargados-felicitacion/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteEncargadoFelicitacion(id: number) {
+  return apiFetch<EncargadoFelicitacion>(`/api/encargados-felicitacion/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getTurnoEncargadoActual() {
+  return apiFetch<EncargadoFelicitacion | null>("/api/encargados-felicitacion/turno-actual");
+}
+
+export async function getConfigRotacionFelicitacion() {
+  return apiFetch<ConfigRotacionFelicitacion>("/api/encargados-felicitacion/config-rotacion");
+}
+
+export async function updateConfigRotacionFelicitacion(payload: { mes_referencia: string; encargado_referencia_id: number }) {
+  return apiFetch<ConfigRotacionFelicitacion>("/api/encargados-felicitacion/config-rotacion", {
     method: "PUT",
     body: JSON.stringify(payload),
   });

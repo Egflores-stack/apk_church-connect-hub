@@ -391,6 +391,21 @@ export interface ConfigRotacionCoordinadores {
   grupo_referencia: string;
 }
 
+export interface EncargadoFelicitacion {
+  id: number;
+  nombre: string;
+  telefono: string;
+  orden: number;
+  activo: boolean;
+  created_at?: string;
+}
+
+export interface ConfigRotacionFelicitacion {
+  mes_referencia: string;
+  encargado_referencia_id: number;
+  encargado_referencia_nombre?: string;
+}
+
 export interface EventoPago {
   id: number;
   inscripcionId: number;

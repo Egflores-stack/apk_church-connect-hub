@@ -579,8 +579,12 @@ async function runDailyNotifications() {
       const BIRTHDAY_DAILY_LIMIT = 10;
       let messagesSent = 0;
 
-      // ── FLUJO 1A: Cumpleaños de Maestro, Staff o Coordinador → Encargado de Artes ──
-      if (settings.telefonoEncargadoArtes) {
+      // ── FLUJO 1A: Cumpleaños de Maestro, Staff o Coordinador → Encargado de Felicitación (rotación mensual) ──
+      const { calcularEncargadoDeTurno } = require("./felicitacion");
+      const encargadoTurno = await calcularEncargadoDeTurno(new Date());
+      const telefonoEncargado = encargadoTurno ? encargadoTurno.telefono : null;
+
+      if (telefonoEncargado) {
         const maestrosResult = await query(
           `SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, es_coordinador_ninos
            FROM maestros 
@@ -592,15 +596,15 @@ async function runDailyNotifications() {
             const mDob = new Date(m.fecha_cumpleanos);
             if (mDob.getMonth() === todayMonth && mDob.getDate() === todayDate) {
               const tipo = m.es_coordinador_ninos ? "Coordinador" : "Maestro";
-              const yaEnviado = await checkNotificacionEnviada(m.id, 'staff', settings.telefonoEncargadoArtes);
+              const yaEnviado = await checkNotificacionEnviada(m.id, 'staff', telefonoEncargado);
               if (yaEnviado) {
                 console.log(`[reminders] Cumpleaños de ${tipo} ${m.nombre} ya notificado al Encargado. Saltando.`);
                 continue;
               }
-              const sent = await notifyBirthdayToEncargadoArtes(m, tipo, settings.telefonoEncargadoArtes);
+              const sent = await notifyBirthdayToEncargadoArtes(m, tipo, telefonoEncargado);
               if (sent) {
                 messagesSent++;
-                await marcarNotificacionEnviada(m.id, 'staff', settings.telefonoEncargadoArtes);
+                await marcarNotificacionEnviada(m.id, 'staff', telefonoEncargado);
               }
             }
           }
@@ -618,15 +622,15 @@ async function runDailyNotifications() {
           if (s.fecha_cumpleanos) {
             const sDob = new Date(s.fecha_cumpleanos);
             if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
-              const yaEnviado = await checkNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+              const yaEnviado = await checkNotificacionEnviada(s.id, 'staff', telefonoEncargado);
               if (yaEnviado) {
                 console.log(`[reminders] Cumpleaños de Staff ${s.nombre} ya notificado al Encargado. Saltando.`);
                 continue;
               }
-              const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", settings.telefonoEncargadoArtes);
+              const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", telefonoEncargado);
               if (sent) {
                 messagesSent++;
-                await marcarNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+                await marcarNotificacionEnviada(s.id, 'staff', telefonoEncargado);
               }
             }
           }
@@ -647,21 +651,21 @@ async function runDailyNotifications() {
           if (s.fecha_cumpleanos) {
             const sDob = new Date(s.fecha_cumpleanos);
             if (sDob.getMonth() === todayMonth && sDob.getDate() === todayDate) {
-              const yaEnviado = await checkNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+              const yaEnviado = await checkNotificacionEnviada(s.id, 'staff', telefonoEncargado);
               if (yaEnviado) {
                 console.log(`[reminders] Cumpleaños de Staff ${s.nombre} ya notificado al Encargado. Saltando.`);
                 continue;
               }
-              const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", settings.telefonoEncargadoArtes);
+              const sent = await notifyBirthdayToEncargadoArtes(s, "Staff", telefonoEncargado);
               if (sent) {
                 messagesSent++;
-                await marcarNotificacionEnviada(s.id, 'staff', settings.telefonoEncargadoArtes);
+                await marcarNotificacionEnviada(s.id, 'staff', telefonoEncargado);
               }
             }
           }
         }
       } else {
-        console.log("[reminders] No hay teléfono del Encargado de Artes configurado. Saltando notificaciones de cumpleaños de maestros/staff.");
+        console.log("[reminders] No hay encargado de felicitación configurado para este mes. Saltando notificaciones de cumpleaños de maestros/staff.");
       }
 
       // ── FLUJO 1B: Cumpleaños de Niño → Coordinadores de Aula + Maestros de turno ──

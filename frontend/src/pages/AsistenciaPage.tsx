@@ -143,10 +143,13 @@ export default function AsistenciaPage() {
         setLoading(true);
 
         // Bug 2: fetch servicios, niños and maestros all in parallel
+        // Nota: maestros se carga sin filtro de grupo para que el fallback
+        // de matching por email (lineas 206-216) pueda encontrar al maestro
+        // incluso cuando user.aula llega null por falta de maestro_id.
         const [serviciosData, ninosData, maestrosData] = await Promise.all([
           getServicios({ estado: "activo" }).catch(() => []),
           getNinos({ estado: "activo", grupo }).catch(() => []),
-          getMaestros({ estado: "activo", grupo }).catch(() => []),
+          getMaestros({ estado: "activo" }).catch(() => []),
         ]);
 
         if (cancelled) return;

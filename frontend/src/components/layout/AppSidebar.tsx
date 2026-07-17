@@ -29,6 +29,7 @@ const navItems = [
   { path: "/asistente-ia", label: "Asistente", icon: Sparkles, permission: "users.manage" },
   { path: "/walkie-talkie", label: "Chat por Aula", icon: Radio, permission: "chats.view" },
   { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
+  { path: "/coordinadores", label: "Coordinadores", icon: Users, permission: "settings.manage" },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
 ];
 
