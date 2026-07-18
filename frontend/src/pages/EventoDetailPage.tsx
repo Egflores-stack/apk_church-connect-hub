@@ -49,15 +49,7 @@ import {
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import {
-  Command,
-  CommandDialog,
-  CommandInput,
-  CommandList,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-} from "@/components/ui/command";
+
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -103,6 +95,8 @@ export default function EventoDetailPage() {
   const [ninoSearchResults, setNinoSearchResults] = useState<any[]>([]);
   const [isSearchingNinos, setIsSearchingNinos] = useState(false);
   const [selectedNino, setSelectedNino] = useState<any | null>(null);
+  const [showNinoDropdown, setShowNinoDropdown] = useState(false);
+  const ninoDropdownRef = useRef<HTMLDivElement>(null);
   const [formData, setFormData] = useState({
     nombreNino: "",
     edad: "",
@@ -193,6 +187,17 @@ export default function EventoDetailPage() {
       setNinoSearchResults([]);
     }
   }, [selectedNino]);
+
+  // Cerrar dropdown al hacer clic fuera
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ninoDropdownRef.current && !ninoDropdownRef.current.contains(e.target as Node)) {
+        setShowNinoDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const inscribirMutation = useMutation({
     mutationFn: createEventoInscripcion,
@@ -718,67 +723,77 @@ export default function EventoDetailPage() {
                   {!showSignaturePad ? (
                     <>
                       <div className="space-y-2">
-                        <Label htmlFor="ninoId">Seleccionar Niño Registrado (Opcional)</Label>
-                        <div className="relative">
-                          <Command>
-                            <CommandInput
+                        <Label htmlFor="ninoSearch">Seleccionar Niño Registrado (Opcional)</Label>
+                        <div className="relative" ref={ninoDropdownRef}>
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              id="ninoSearch"
                               placeholder="Buscar niño por nombre..."
                               value={ninoSearchQuery}
                               onChange={(e) => setNinoSearchQuery(e.target.value)}
-                              id="ninoId"
-                              aria-label="Buscar niño registrado"
-                              className="h-10"
+                              onFocus={() => setShowNinoDropdown(true)}
+                              className="pl-10 h-10"
+                              autoComplete="off"
                             />
-                            <CommandList className="max-h-60">
-                              <CommandEmpty>
-                                {ninoSearchQuery.length >= 2 && !isSearchingNinos ? (
-                                  "No se encontraron niños con ese nombre"
-                                ) : isSearchingNinos ? (
-                                  "Buscando..."
-                                ) : (
-                                  "Escribe al menos 2 caracteres para buscar"
-                                )}
-                              </CommandEmpty>
-                              <CommandGroup>
-                                <CommandItem
-                                  onSelect={() => {
-                                    setSelectedNino(null);
-                                    setSelectedNinoId(null);
-                                    setNinoSearchQuery("");
-                                    setFormData({
-                                      ...formData,
-                                      nombreNino: "",
-                                      edad: "",
-                                      grupo: "",
-                                      responsable: "",
-                                      telefonoResponsable: "",
-                                    });
+                          </div>
+                          {showNinoDropdown && ninoSearchQuery.length > 0 && (
+                            <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover text-popover-foreground shadow-md outline-none max-h-60 overflow-auto">
+                              <div
+                                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground"
+                                onClick={() => {
+                                  setSelectedNino(null);
+                                  setSelectedNinoId(null);
+                                  setNinoSearchQuery("");
+                                  setShowNinoDropdown(false);
+                                  setFormData({
+                                    ...formData,
+                                    nombreNino: "",
+                                    edad: "",
+                                    grupo: "",
+                                    responsable: "",
+                                    telefonoResponsable: "",
+                                  });
+                                }}
+                              >
+                                <span className="flex items-center gap-2 text-muted-foreground">
+                                  <span className="text-xs bg-muted px-2 py-0.5 rounded">Manual</span>
+                                  Ingreso Manual
+                                </span>
+                              </div>
+                              {ninoSearchResults.map((nino) => (
+                                <div
+                                  key={nino.id}
+                                  className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground"
+                                  onClick={() => {
+                                    setSelectedNino(nino);
+                                    setSelectedNinoId(nino.id);
+                                    setShowNinoDropdown(false);
                                   }}
                                 >
-                                  <span className="flex items-center gap-2 text-muted-foreground">
-                                    <span className="text-xs bg-muted px-2 py-0.5 rounded">Manual</span>
-                                    Ingreso Manual
-                                  </span>
-                                </CommandItem>
-                                {ninoSearchResults.map((nino) => (
-                                  <CommandItem
-                                    key={nino.id}
-                                    onSelect={() => {
-                                      setSelectedNino(nino);
-                                      setSelectedNinoId(nino.id);
-                                    }}
-                                  >
-                                    <span className="flex flex-col gap-1">
-                                      <span className="font-medium">{nino.nombre}</span>
-                                      <span className="text-xs text-muted-foreground">
-                                        Aula: {nino.grupo} · Edad: {nino.edad} años
-                                      </span>
+                                  <span className="flex flex-col gap-1">
+                                    <span className="font-medium">{nino.nombre}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                      Aula: {nino.grupo} · Edad: {nino.edad} años
                                     </span>
-                                  </CommandItem>
-                                ))}
-                              </CommandGroup>
-                            </CommandList>
-                          </Command>
+                                  </span>
+                                </div>
+                              ))}
+                              {ninoSearchResults.length === 0 && !isSearchingNinos && (
+                                <div className="py-6 text-center text-sm">
+                                  {ninoSearchQuery.length >= 2
+                                    ? "No se encontraron niños con ese nombre"
+                                    : "Escribe al menos 2 caracteres para buscar"
+                                  }
+                                </div>
+                              )}
+                              {isSearchingNinos && (
+                                <div className="py-6 text-center text-sm">
+                                  Buscando...
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
