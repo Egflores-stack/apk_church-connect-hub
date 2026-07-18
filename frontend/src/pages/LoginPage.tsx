@@ -98,6 +98,19 @@ function DetailRow({ label, value }: { label: string; value?: string }) {
   );
 }
 
+const BIBLE_VERSES = [
+  "Filipenses 4:13 - Todo lo puedo en Cristo que me fortalece.",
+  "Jeremías 29:11 - Dios tiene planes de bien y no de mal para ti.",
+  "Salmos 37:4 - Deléitate en el Señor, y Él concederá los deseos de tu corazón.",
+  "Proverbios 3:5 - Confía en el Señor de todo tu corazón.",
+  "Isaías 40:31 - Los que esperan en el Señor renovarán sus fuerzas.",
+  "Josué 1:9 - Esfuérzate y sé valiente, porque Dios está contigo.",
+  "Mateo 19:26 - Para Dios todo es posible.",
+  "Romanos 15:13 - Que el Dios de esperanza te llene de gozo y paz.",
+  "Salmo 121:2 - Mi socorro viene de Jehová.",
+  "Salmo 46:1 - Dios es nuestro amparo y fortaleza, siempre presente.",
+];
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -105,6 +118,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [errorDetails, setErrorDetails] = useState<LoginErrorDetails | null>(null);
   const [loading, setLoading] = useState(false);
+  const [verse] = useState(() => BIBLE_VERSES[Math.floor(Math.random() * BIBLE_VERSES.length)]);
   const navigate = useNavigate();
   const { login: authLogin, isAuthenticated } = useAuth();
 
@@ -155,7 +169,7 @@ export default function LoginPage() {
               <Lock className="h-8 w-8" />
             </div>
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[#1E3A8A]">
-              Church Connect Hub
+              LIDERA
             </p>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
               Iniciar sesion
@@ -252,9 +266,9 @@ export default function LoginPage() {
         </section>
       </div>
 
-      <footer className="absolute bottom-4 left-0 right-0 flex flex-col items-center gap-1 text-center text-xs text-slate-500 z-10">
-        <span className="tracking-[0.22em] font-medium">HECHO POR CLOUDIX TECNOLOGIES.</span>
-        <span>SI TIENE ALGUN PROBLEMA FAVOR CONTACTAR AL AREA DE SOPORTE 57346264</span>
+      <footer className="absolute bottom-4 left-0 right-0 flex flex-col items-center gap-1.5 px-6 py-3 text-center z-10">
+        <span className="tracking-[0.22em] font-medium text-xs text-slate-500">HECHO POR CLOUDIX TECNOLOGIES.</span>
+        <span className="max-w-md text-xs leading-relaxed text-slate-400 italic">{verse}</span>
       </footer>
     </div>
   );
