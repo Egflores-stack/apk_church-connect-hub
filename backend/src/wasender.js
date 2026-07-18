@@ -4,7 +4,7 @@ const { enviarWhatsApp } = require("./whatsapp");
 /**
  * Envia un mensaje de WhatsApp a traves de la integración Baileys
  */
-async function sendWhatsApp(phone, message) {
+async function sendWhatsApp(phone, message, tipo = 'Notificación') {
   try {
     const settings = await getNotificationSettings();
 
@@ -13,9 +13,19 @@ async function sendWhatsApp(phone, message) {
       return false;
     }
 
-    return await enviarWhatsApp(phone, message);
+    return await enviarWhatsApp(phone, message, tipo);
   } catch (error) {
     console.error(`[wasender] Error de conexión al enviar WhatsApp a ${phone}:`, error.message);
+    const db = require("./db");
+    try {
+      await db.query(
+        `INSERT INTO whatsapp_logs (telefono, tipo, mensaje, estado, error_interno, enviado_at)
+         VALUES ($1, $2, $3, $4, $5, NOW())`,
+        [phone, tipo, message, 'Fallido', error.message]
+      );
+    } catch (logErr) {
+      console.error("[wasender] Error al insertar log de error en wasender:", logErr.message);
+    }
     return false;
   }
 }
@@ -29,7 +39,7 @@ async function notifyBirthdayMaestro(maestro) {
     return false;
   }
   const msg = `¡Hola ${maestro.nombre}! Desde el Ministerio Infantil LIDERA te deseamos un muy Feliz Cumpleaños. Que Dios te bendiga grandemente y gracias por tu dedicación en el aula. ¡Felicidades! 🎉🎂`;
-  return sendWhatsApp(maestro.telefono, msg);
+  return sendWhatsApp(maestro.telefono, msg, 'Cumpleaños');
 }
 
 /**
@@ -41,7 +51,7 @@ async function notifyBirthdayStaff(staff) {
     return false;
   }
   const msg = `¡Hola ${staff.nombre}! Desde el Ministerio Infantil LIDERA te deseamos un muy Feliz Cumpleaños. Que Dios te bendiga abundantemente y te guíe en todas tus labores. ¡Feliz Cumpleaños! 🎉🎂`;
-  return sendWhatsApp(staff.telefono, msg);
+  return sendWhatsApp(staff.telefono, msg, 'Cumpleaños');
 }
 
 /**
@@ -56,7 +66,7 @@ async function notifyBirthdayToEncargadoArtes(person, tipo, telefonoEncargadoArt
     return false;
   }
   const msg = `🎉 ¡Hoy es el cumpleaños de ${person.nombre}, ${tipo}! No olvides preparar su arte de felicitación.`;
-  return sendWhatsApp(telefonoEncargadoArtes, msg);
+  return sendWhatsApp(telefonoEncargadoArtes, msg, 'Cumpleaños');
 }
 
 /**
@@ -69,7 +79,7 @@ async function notifyBirthdayNinoToMaestros(nino, maestro) {
   }
   const aulaStr = nino.grupo ? ` de Aula ${nino.grupo}` : "";
   const msg = `🎂 Hoy ${nino.nombre}${aulaStr} cumple años. ¡No olvides felicitarle en el servicio de hoy!`;
-  return sendWhatsApp(maestro.telefono, msg);
+  return sendWhatsApp(maestro.telefono, msg, 'Cumpleaños');
 }
 
 /**
@@ -82,7 +92,7 @@ async function notifyBirthdayNino(nino, coordinatorPhone) {
   }
   const aulaStr = nino.grupo ? ` del aula ${nino.grupo}` : "";
   const msg = `[LIDERA] Recordatorio de Cumpleaños: Hoy cumple años el niño(a) ${nino.nombre}${aulaStr}. ¡No olvides felicitarlo! 🎉🎈`;
-  return sendWhatsApp(coordinatorPhone, msg);
+  return sendWhatsApp(coordinatorPhone, msg, 'Cumpleaños');
 }
 
 /**
@@ -94,7 +104,7 @@ async function notifyClassroomChange(nino, oldClassroom, newClassroom, coordinat
     return false;
   }
   const msg = `[LIDERA] Notificación de Cambio de Aula: El niño(a) ${nino.nombre} ha cumplido la edad para transicionar de aula. Debe cambiar de ${oldClassroom} a ${newClassroom} para el próximo día de servicio.`;
-  return sendWhatsApp(coordinatorPhone, msg);
+  return sendWhatsApp(coordinatorPhone, msg, 'Notificación');
 }
 
 async function notifyEventRegistration(inscripcion, evento) {
@@ -110,7 +120,7 @@ async function notifyEventRegistration(inscripcion, evento) {
 📍 Lugar: ${evento.lugar || 'el ministerio'}
 💰 Inversión: ${evento.moneda || 'C$'}${evento.inversion}
 Para más información contacta al coordinador.`;
-  return sendWhatsApp(inscripcion.telefonoResponsable, msg);
+  return sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
 }
 
 /**
@@ -122,7 +132,7 @@ async function notifyEventReminder(inscripcion, evento, daysLeft) {
   }
   const label = daysLeft === 1 ? "mañana" : `en ${daysLeft} días`;
   const msg = `⏰ Recordatorio: ${evento.nombre} es ${label}. ¡Te esperamos con ${inscripcion.nombreNino}! Lugar: ${evento.lugar}`;
-  return sendWhatsApp(inscripcion.telefonoResponsable, msg);
+  return sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
 }
 
 module.exports = {

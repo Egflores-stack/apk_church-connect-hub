@@ -509,6 +509,21 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, await getWhatsAppStatus());
       return;
     }
+    if (pathname === "/api/whatsapp/logs" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { query } = require("./db");
+      try {
+        const result = await query(
+          "SELECT id, telefono, tipo, mensaje, estado, error_interno, enviado_at FROM whatsapp_logs ORDER BY enviado_at DESC, id DESC LIMIT 50"
+        );
+        sendJson(res, 200, { logs: result.rows });
+      } catch (err) {
+        console.error("[whatsapp] Error getting logs:", err.message);
+        sendError(res, 500, "Error al obtener historial de WhatsApp");
+      }
+      return;
+    }
     if (pathname === "/api/whatsapp/test" && req.method === "POST") {
       const auth = await requirePermission(req, res, "settings.manage");
       if (!auth) return;
@@ -519,7 +534,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const { enviarWhatsApp } = require("./whatsapp");
-      const success = await enviarWhatsApp(phone, message);
+      const success = await enviarWhatsApp(phone, message, 'Prueba');
       sendJson(res, 200, { success });
       return;
     }
