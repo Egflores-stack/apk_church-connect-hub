@@ -580,3 +580,14 @@ ON CONFLICT DO NOTHING;
 INSERT INTO config_rotacion_felicitacion (mes_referencia, encargado_referencia_id)
 SELECT '2026-07-01', id FROM encargados_felicitacion_interna WHERE nombre = 'Scarleth Gomez'
 WHERE NOT EXISTS (SELECT 1 FROM config_rotacion_felicitacion);
+
+-- Tabla de control de envíos de cumpleaños para evitar duplicados
+CREATE TABLE IF NOT EXISTS notificaciones_cumpleanos_enviadas (
+  id SERIAL PRIMARY KEY,
+  persona_id INTEGER NOT NULL,
+  tipo_persona VARCHAR(10) NOT NULL CHECK (tipo_persona IN ('nino','staff')),
+  fecha DATE NOT NULL,
+  destinatario_telefono VARCHAR(20) NOT NULL,
+  enviado_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(persona_id, tipo_persona, fecha, destinatario_telefono)
+);
