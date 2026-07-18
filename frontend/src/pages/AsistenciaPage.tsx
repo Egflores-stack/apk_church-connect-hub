@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Loader2, Search, Users, XCircle, CalendarIcon, Lock, Unlock, UserPlus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -79,6 +79,7 @@ export default function AsistenciaPage() {
   const [maestros, setMaestros] = useState<Maestro[]>([]);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadingRef = useRef(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [savingTeacherId, setSavingTeacherId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -141,10 +142,11 @@ export default function AsistenciaPage() {
     async function loadInitialData() {
       try {
         setLoading(true);
+        loadingRef.current = true;
 
         // Bug 2: fetch servicios, niños and maestros all in parallel
         // Nota: maestros se carga sin filtro de grupo para que el fallback
-        // de matching por email (lineas 206-216) pueda encontrar al maestro
+        // de matching por email pueda encontrar al maestro
         // incluso cuando user.aula llega null por falta de maestro_id.
         const [serviciosData, ninosData, maestrosData] = await Promise.all([
           getServicios({ estado: "activo" }).catch(() => []),
@@ -217,12 +219,62 @@ export default function AsistenciaPage() {
             }
           }
         }
+
+        // ── Also load aulas status and attendance before showing page ──
+        const servicioIdToUse = activeServicios.length > 0 ? String(activeServicios[0].id) : servicioId;
+        if (initialDate && servicioIdToUse && grupo) {
+          const [statusData, childRecords, teacherRecords] = await Promise.all([
+            getAulasStatus(initialDate, Number(servicioIdToUse)),
+            getAsistencias(initialDate, "", { grupo, servicioId: servicioIdToUse }).catch(() => []),
+            getAsistenciasMaestros(initialDate, "", { servicioId: servicioIdToUse, grupo }).catch(() => []),
+          ]);
+
+          if (cancelled) return;
+          setAulasStatus(statusData);
+
+          const nextAttendance: Record<number, boolean> = {};
+          const nextTeacherAttendance: Record<number, boolean> = {};
+          let cerradaFlag = false;
+
+          if (Array.isArray(childRecords)) {
+            for (const record of childRecords) {
+              if (record && record.ninoId) {
+                nextAttendance[record.ninoId] = record.presente;
+                if (record.maestroId) {
+                  setMaestroId(String(record.maestroId));
+                }
+                if (record.cerrada) cerradaFlag = true;
+              }
+            }
+          }
+
+          if (Array.isArray(teacherRecords)) {
+            for (const record of teacherRecords) {
+              if (record && record.maestroId) {
+                nextTeacherAttendance[record.maestroId] = record.presente;
+                if (record.cerrada) cerradaFlag = true;
+              }
+            }
+          }
+
+          setAttendance(nextAttendance);
+          setTeacherAttendance(nextTeacherAttendance);
+          setIsCerrada(cerradaFlag);
+
+          if (isAdminOrSupervisor) {
+            const reqsData = await getReopenRequests(initialDate, Number(servicioIdToUse));
+            if (!cancelled) setReopenRequests(reqsData);
+          }
+        }
       } catch (err) {
         if (!cancelled) {
           toast.error(err instanceof Error ? err.message : "No se pudo cargar la asistencia.");
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          loadingRef.current = false;
+          setLoading(false);
+        }
       }
     }
 
@@ -315,7 +367,7 @@ export default function AsistenciaPage() {
   }, [grupo, grupoTrabajo, maestrosDelAula, user?.email, maestroId]);
 
   useEffect(() => {
-    if (!hasAccess) return;
+    if (!hasAccess || loadingRef.current) return;
     // Bug 1 fix: Use a cancelled flag so that if the effect re-fires before the
     // previous async request completes, the stale response is discarded and does
     // NOT overwrite the fresh teacherAttendance state that the newer call returns.
@@ -376,7 +428,7 @@ export default function AsistenciaPage() {
   }, [fecha, grupo, servicioId]);
 
   useEffect(() => {
-    if (!hasAccess) return;
+    if (!hasAccess || loadingRef.current) return;
     let cancelled = false;
     async function loadStatus() {
       if (!fecha || !servicioId) return;
@@ -587,7 +639,13 @@ export default function AsistenciaPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 items-center rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-5">
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-24 gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Cargando datos de asistencia...</p>
+        </div>
+      ) : (
+      <><div className="mb-6 grid grid-cols-1 gap-4 items-center rounded-xl border border-border/50 bg-card p-4 shadow-sm lg:grid-cols-5">
         <div className="space-y-2">
           <Label>Servicio</Label>
           <Select value={servicioId} onValueChange={setServicioId}>
@@ -850,6 +908,7 @@ export default function AsistenciaPage() {
           )}
         </div>
       </div>
+      </>)}
     </AppLayout>
   );
 }
