@@ -12,6 +12,8 @@ async function callNvidia(prompt) {
   const model = process.env.NVIDIA_MODEL || "minimaxai/minimax-m3";
 
   console.log(`[IA] Llamando a NVIDIA con modelo ${model}...`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -23,8 +25,10 @@ async function callNvidia(prompt) {
       messages: [{ role: 'user', content: prompt }],
       max_tokens: 1024,
       temperature: 0.7
-    })
+    }),
+    signal: controller.signal
   });
+  clearTimeout(timeout);
 
   if (!response.ok) {
     const errText = await response.text();

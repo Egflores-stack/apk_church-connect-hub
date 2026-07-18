@@ -95,7 +95,9 @@ function initializeWebSocket(server) {
   const wss = new WebSocket.Server({ noServer: true });
 
   server.on("upgrade", async (req, socket, head) => {
-    if (!req.url.startsWith("/ws/walkie") && !req.url.startsWith("/ws/chat")) {
+    const path = req.url.split("?")[0];
+    if (!path.startsWith("/ws/walkie") && !path.startsWith("/ws/chat") &&
+        !path.startsWith("/api/ws/walkie") && !path.startsWith("/api/ws/chat")) {
       return;
     }
 
