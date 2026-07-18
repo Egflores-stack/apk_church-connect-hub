@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  Users2,
   X,
   Sparkles,
 } from "lucide-react";
