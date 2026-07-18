@@ -253,8 +253,14 @@ function initializeWebSocket(server) {
             const activeSpeaker = room.find((client) => client.speaking);
             if (activeSpeaker && activeSpeaker.clientId !== clientData.clientId) {
               ws.send(JSON.stringify({ type: "busy", speaking: activeSpeaker.speaking }));
-              return;
-            }
+return;
+          }
+
+          // Handle ping/pong for connection keepalive
+          if (data.type === "ping") {
+            ws.send(JSON.stringify({ type: "pong" }));
+            return;
+          }
 
             clientData.speaking = {
               clientId: clientData.clientId,

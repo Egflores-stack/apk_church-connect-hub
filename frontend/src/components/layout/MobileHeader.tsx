@@ -38,12 +38,14 @@ const navItems = [
   { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "ninos.manage" },
   { path: "/usuarios", label: "Usuarios", icon: ShieldCheck, permission: "users.manage" },
   { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.manage" },
+  { path: "/staff", label: "Staff", icon: Users2, permission: "maestros.manage" },
   { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.manage" },
   { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.manage" },
   { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
   { path: "/asistente-ia", label: "Asistente", icon: Sparkles, permission: "users.manage" },
   { path: "/walkie-talkie", label: "Chat por Aula", icon: Radio, permission: "chats.view" },
   { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
+  { path: "/coordinadores", label: "Coordinadores", icon: Users, permission: "settings.manage" },
   { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
 ];
 

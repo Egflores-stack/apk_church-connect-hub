@@ -118,6 +118,7 @@ export function ChatBell() {
     if (isChatPage) return;
 
     let activeWS: any = null;
+    let isMounted = true;
 
     async function initBackgroundWS() {
       try {
@@ -126,6 +127,7 @@ export function ChatBell() {
           getServicios({ estado: "activo" }),
         ]);
 
+        if (!isMounted) return;
         if (servicios.length === 0) return;
         const activeService = servicios[0];
         activeServiceRef.current = activeService.id;
@@ -156,15 +158,35 @@ export function ChatBell() {
           }
         });
 
+        wsClient.on("error", (err: any) => {
+          console.warn("Background WebSocket error:", err?.message || err);
+        });
+
+        wsClient.on("disconnected", (info: any) => {
+          console.log("Background WebSocket disconnected:", info?.code, info?.reason);
+        });
+
+        wsClient.on("reconnect_failed", () => {
+          console.error("Background WebSocket reconnection failed after max attempts");
+        });
+
         await wsClient.connect(token, targetGroup, String(activeService.id));
       } catch (err) {
+        if (!isMounted) return;
         console.error("Error setting up background Chat WebSocket:", err);
+        // Schedule a retry
+        setTimeout(() => {
+          if (isMounted) {
+            initBackgroundWS();
+          }
+        }, 5000);
       }
     }
 
     initBackgroundWS();
 
     return () => {
+      isMounted = false;
       if (activeWS) {
         activeWS.disconnect();
       }

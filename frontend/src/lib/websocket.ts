@@ -9,12 +9,24 @@ class WalkieTalkieWebSocketClient {
   private readonly maxReconnectAttempts = 5;
   private readonly reconnectDelay = 3000;
   private intentionallyClosed = false;
+  private pingInterval: ReturnType<typeof setInterval> | null = null;
+  private readonly pingIntervalMs = 25000; // 25 seconds
+  private connectResolve: ((value: void | PromiseLike<void>) => void) | null = null;
+  private connectReject: ((reason?: any) => void) | null = null;
 
   connect(token: string, grupo: string, servicioId: string): Promise<void> {
     return new Promise((resolve, reject) => {
+      // Validate token before attempting connection
+      if (!token || token.trim() === "") {
+        reject(new Error("Token no disponible"));
+        return;
+      }
+
       this.grupo = grupo;
       this.servicioId = servicioId;
       this.intentionallyClosed = false;
+      this.connectResolve = resolve;
+      this.connectReject = reject;
 
       let apiBase = import.meta.env.VITE_API_URL;
       if (!apiBase || apiBase.trim() === "") {
@@ -32,13 +44,22 @@ class WalkieTalkieWebSocketClient {
 
         this.ws.onopen = () => {
           this.reconnectAttempts = 0;
+          this.startPingInterval();
           this.emit("connected", { grupo, servicioId });
-          resolve();
+          if (this.connectResolve) {
+            this.connectResolve();
+            this.connectResolve = null;
+            this.connectReject = null;
+          }
         };
 
         this.ws.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
+            // Handle pong from server
+            if (data?.type === "pong") {
+              return;
+            }
             if (data?.type) {
               this.emit(data.type, data);
             }
@@ -49,26 +70,61 @@ class WalkieTalkieWebSocketClient {
 
         this.ws.onerror = (error) => {
           this.emit("error", { message: "Conexion de WebSocket fallida" });
-          reject(error);
+          // Don't reject here - let onclose handle it with proper reconnection
         };
 
-        this.ws.onclose = () => {
+        this.ws.onclose = (event) => {
+          this.stopPingInterval();
           this.ws = null;
-          this.emit("disconnected");
+          this.emit("disconnected", { code: event.code, reason: event.reason });
+          
+          // If we were still in the initial connection phase
+          if (this.connectReject) {
+            this.connectReject(new Error(`WebSocket closed before connection established: ${event.code}`));
+            this.connectResolve = null;
+            this.connectReject = null;
+          }
+
           if (!this.intentionallyClosed) {
             this.attemptReconnect(token);
           }
         };
 
+        // Connection timeout
         setTimeout(() => {
           if (this.ws?.readyState !== WebSocket.OPEN) {
-            reject(new Error("WebSocket connection timeout"));
+            this.ws?.close();
+            if (this.connectReject) {
+              this.connectReject(new Error("WebSocket connection timeout"));
+              this.connectResolve = null;
+              this.connectReject = null;
+            }
           }
-        }, 5000);
+        }, 10000);
       } catch (error) {
-        reject(error);
+        if (this.connectReject) {
+          this.connectReject(error);
+          this.connectResolve = null;
+          this.connectReject = null;
+        }
       }
     });
+  }
+
+  private startPingInterval(): void {
+    this.stopPingInterval();
+    this.pingInterval = setInterval(() => {
+      if (this.ws?.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ type: "ping" }));
+      }
+    }, this.pingIntervalMs);
+  }
+
+  private stopPingInterval(): void {
+    if (this.pingInterval) {
+      clearInterval(this.pingInterval);
+      this.pingInterval = null;
+    }
   }
 
   private attemptReconnect(token: string) {
@@ -78,11 +134,15 @@ class WalkieTalkieWebSocketClient {
     }
 
     this.reconnectAttempts += 1;
+    const delay = Math.min(this.reconnectDelay * this.reconnectAttempts, 30000);
+    
     setTimeout(() => {
-      this.connect(token, this.grupo, this.servicioId).catch((error) => {
-        console.error("Reconexion fallida:", error);
-      });
-    }, this.reconnectDelay);
+      if (!this.intentionallyClosed) {
+        this.connect(token, this.grupo, this.servicioId).catch((error) => {
+          console.error("Reconexion fallida:", error);
+        });
+      }
+    }, delay);
   }
 
   send(data: Record<string, unknown>): void {
@@ -117,8 +177,9 @@ class WalkieTalkieWebSocketClient {
 
   disconnect(): void {
     this.intentionallyClosed = true;
+    this.stopPingInterval();
     if (this.ws) {
-      this.ws.close();
+      this.ws.close(1000, "Client disconnecting");
       this.ws = null;
     }
     this.listeners.clear();

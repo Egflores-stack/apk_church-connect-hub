@@ -719,17 +719,67 @@ export default function EventoDetailPage() {
                     <>
                       <div className="space-y-2">
                         <Label htmlFor="ninoId">Seleccionar Niño Registrado (Opcional)</Label>
-                        <select
-                          id="ninoId"
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                          value={selectedNinoId || ""}
-                          onChange={(e) => setSelectedNinoId(e.target.value ? Number(e.target.value) : null)}
-                        >
-                          <option value="">-- Ingreso Manual --</option>
-                          {(Array.isArray(ninosRegistrados) ? ninosRegistrados : []).map(n => (
-                            <option key={n.id} value={n.id}>{n.nombre} ({n.grupo})</option>
-                          ))}
-                        </select>
+                        <div className="relative">
+                          <Command>
+                            <CommandInput
+                              placeholder="Buscar niño por nombre..."
+                              value={ninoSearchQuery}
+                              onChange={(e) => setNinoSearchQuery(e.target.value)}
+                              id="ninoId"
+                              aria-label="Buscar niño registrado"
+                              className="h-10"
+                            />
+                            <CommandList className="max-h-60">
+                              <CommandEmpty>
+                                {ninoSearchQuery.length >= 2 && !isSearchingNinos ? (
+                                  "No se encontraron niños con ese nombre"
+                                ) : isSearchingNinos ? (
+                                  "Buscando..."
+                                ) : (
+                                  "Escribe al menos 2 caracteres para buscar"
+                                )}
+                              </CommandEmpty>
+                              <CommandGroup>
+                                <CommandItem
+                                  onSelect={() => {
+                                    setSelectedNino(null);
+                                    setSelectedNinoId(null);
+                                    setNinoSearchQuery("");
+                                    setFormData({
+                                      ...formData,
+                                      nombreNino: "",
+                                      edad: "",
+                                      grupo: "",
+                                      responsable: "",
+                                      telefonoResponsable: "",
+                                    });
+                                  }}
+                                >
+                                  <span className="flex items-center gap-2 text-muted-foreground">
+                                    <span className="text-xs bg-muted px-2 py-0.5 rounded">Manual</span>
+                                    Ingreso Manual
+                                  </span>
+                                </CommandItem>
+                                {ninoSearchResults.map((nino) => (
+                                  <CommandItem
+                                    key={nino.id}
+                                    onSelect={() => {
+                                      setSelectedNino(nino);
+                                      setSelectedNinoId(nino.id);
+                                    }}
+                                  >
+                                    <span className="flex flex-col gap-1">
+                                      <span className="font-medium">{nino.nombre}</span>
+                                      <span className="text-xs text-muted-foreground">
+                                        Aula: {nino.grupo} · Edad: {nino.edad} años
+                                      </span>
+                                    </span>
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </div>
                       </div>
 
                       {!selectedNinoId && (
