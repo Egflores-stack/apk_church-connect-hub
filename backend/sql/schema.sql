@@ -197,12 +197,36 @@ CREATE TABLE IF NOT EXISTS servicios (
 -- ── WHATSAPP INTEGRATION LOGS ──
 CREATE TABLE IF NOT EXISTS whatsapp_logs (
   id SERIAL PRIMARY KEY,
-  destinatario VARCHAR(30) NOT NULL,
+  telefono VARCHAR(30) NOT NULL,
+  tipo VARCHAR(50) NOT NULL,
   mensaje TEXT NOT NULL,
-  exito BOOLEAN NOT NULL DEFAULT TRUE,
-  error TEXT,
-  creado_en TIMESTAMP NOT NULL DEFAULT NOW()
+  estado VARCHAR(20) NOT NULL CHECK (estado IN ('Enviado', 'Fallido')),
+  error_interno TEXT,
+  enviado_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+-- Migration/Updates for existing database
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS telefono VARCHAR(30);
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS tipo VARCHAR(50);
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS estado VARCHAR(20);
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS error_interno TEXT;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS enviado_at TIMESTAMP DEFAULT NOW();
+
+-- Update existing rows (if any) to have non-null values
+UPDATE whatsapp_logs SET telefono = destinatario WHERE telefono IS NULL AND destinatario IS NOT NULL;
+UPDATE whatsapp_logs SET tipo = 'Notificación' WHERE tipo IS NULL;
+UPDATE whatsapp_logs SET estado = CASE WHEN exito = TRUE THEN 'Enviado' ELSE 'Fallido' END WHERE estado IS NULL;
+UPDATE whatsapp_logs SET error_interno = error WHERE error_interno IS NULL;
+UPDATE whatsapp_logs SET enviado_at = creado_en WHERE enviado_at IS NULL;
+
+-- Set constraints on migrated columns
+ALTER TABLE whatsapp_logs ALTER COLUMN telefono SET NOT NULL;
+ALTER TABLE whatsapp_logs ALTER COLUMN tipo SET NOT NULL;
+ALTER TABLE whatsapp_logs ALTER COLUMN estado SET NOT NULL;
+
+-- Drop check constraint if exists first and then add check constraint
+ALTER TABLE whatsapp_logs DROP CONSTRAINT IF EXISTS whatsapp_logs_estado_check;
+ALTER TABLE whatsapp_logs ADD CONSTRAINT whatsapp_logs_estado_check CHECK (estado IN ('Enviado', 'Fallido'));
 
 -- Migración: Agregar columna cierre_automatico a servicios
 ALTER TABLE servicios ADD COLUMN IF NOT EXISTS cierre_automatico BOOLEAN NOT NULL DEFAULT TRUE;

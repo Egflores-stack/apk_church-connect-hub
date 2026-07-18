@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, CalendarDays, Pencil, Plus, Save, Settings, Trash2, Phone, Users } from "lucide-react";
+import { Bell, CalendarDays, Pencil, Plus, Save, Settings, Trash2, Phone, Users, History, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getAuthUser, hasPermission, getDefaultRoute } from "@/lib/auth";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   apiFetch,
   createCoordinador,
@@ -116,6 +117,42 @@ export default function ConfiguracionPage() {
     sentToday: number;
   }
   const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatus | null>(null);
+
+  // WhatsApp history states
+  interface WhatsAppLog {
+    id: number;
+    telefono: string;
+    tipo: string;
+    mensaje: string;
+    estado: "Enviado" | "Fallido";
+    error_interno: string | null;
+    enviado_at: string;
+  }
+  const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
+  const [logs, setLogs] = useState<WhatsAppLog[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+  const [expandedLogIds, setExpandedLogIds] = useState<number[]>([]);
+
+  const fetchLogs = async () => {
+    setLoadingLogs(true);
+    try {
+      const res = await apiFetch<{ logs: WhatsAppLog[] }>("/api/whatsapp/logs");
+      setLogs(res.logs || []);
+    } catch (err: any) {
+      toast.error("Error al cargar el historial de envíos.");
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
+  const toggleExpandLog = (id: number) => {
+    if (expandedLogIds.includes(id)) {
+      setExpandedLogIds(expandedLogIds.filter((logId) => logId !== id));
+    } else {
+      setExpandedLogIds([...expandedLogIds, id]);
+    }
+  };
+
   const [testPhone, setTestPhone] = useState("");
   const [testMessage, setTestMessage] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
@@ -1041,8 +1078,21 @@ export default function ConfiguracionPage() {
                 <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 text-emerald-800 dark:text-emerald-300 text-sm animate-fade-in">
                   <p className="font-semibold">¡Línea vinculada correctamente!</p>
                   <p className="text-xs mt-1">El servidor está conectado directamente a WhatsApp Web.</p>
-                  <div className="mt-2 text-xs flex gap-4 font-semibold">
+                  <div className="mt-2 text-xs flex items-center justify-between font-semibold flex-wrap gap-2">
                     <span>Límite Diario: {whatsappStatus.sentToday} / {whatsappStatus.dailyLimit} mensajes enviados hoy.</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs gap-1 border-emerald-500/30 hover:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                      onClick={() => {
+                        setHistoryDialogOpen(true);
+                        fetchLogs();
+                      }}
+                    >
+                      <History className="h-3 w-3" />
+                      Ver Historial de Envíos
+                    </Button>
                   </div>
                 </div>
               ) : showQr ? (
@@ -1151,6 +1201,113 @@ export default function ConfiguracionPage() {
           </div>
         </div>
       </div>
+
+      {/* Dialog para el Historial de Envíos */}
+      <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl flex items-center gap-2">
+              <History className="h-5 w-5 text-primary" />
+              Historial de Envíos de WhatsApp
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="py-2">
+            <p className="text-xs text-muted-foreground mb-4">
+              Revisa los últimos 50 mensajes procesados por la integración de WhatsApp. Los mensajes con error se pueden expandir para ver detalles técnicos.
+            </p>
+
+            {loadingLogs ? (
+              <div className="flex flex-col items-center justify-center py-12 gap-2">
+                <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                <span className="text-sm text-muted-foreground">Cargando registros...</span>
+              </div>
+            ) : logs.length === 0 ? (
+              <div className="text-center py-12 text-sm text-muted-foreground border border-dashed rounded-lg">
+                No se encontraron registros de envíos en el historial.
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-lg border border-border/50">
+                <div className="grid grid-cols-[1.5fr_1.2fr_1fr_1fr_auto] gap-2 border-b border-border/50 bg-muted/50 px-4 py-2 text-xs font-semibold uppercase text-muted-foreground">
+                  <span>Fecha y Hora</span>
+                  <span>Destinatario</span>
+                  <span>Tipo</span>
+                  <span>Estado</span>
+                  <span className="w-8"></span>
+                </div>
+                <div className="divide-y divide-border/30 max-h-[50vh] overflow-y-auto">
+                  {logs.map((log) => {
+                    const isExpanded = expandedLogIds.includes(log.id);
+                    const hasError = log.estado === "Fallido" && log.error_interno;
+                    return (
+                      <div key={log.id} className="flex flex-col">
+                        <div
+                          className={`grid grid-cols-[1.5fr_1.2fr_1fr_1fr_auto] items-center gap-2 px-4 py-2.5 text-sm transition-colors ${
+                            hasError ? "cursor-pointer hover:bg-muted/30" : ""
+                          }`}
+                          onClick={() => hasError && toggleExpandLog(log.id)}
+                        >
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(log.enviado_at).toLocaleString("es-ES", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              second: "2-digit",
+                            })}
+                          </span>
+                          <span className="font-mono text-xs">{log.telefono}</span>
+                          <span>
+                            <Badge variant="outline" className="text-[10px] font-normal px-2 py-0.5">
+                              {log.tipo}
+                            </Badge>
+                          </span>
+                          <div>
+                            <Badge
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                log.estado === "Enviado"
+                                  ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/20 hover:bg-emerald-500/10"
+                                  : "bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/10"
+                              }`}
+                              variant="outline"
+                            >
+                              {log.estado}
+                            </Badge>
+                          </div>
+                          <div className="w-8 flex justify-end">
+                            {hasError && (
+                              isExpanded ? (
+                                <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                              )
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Expanded details */}
+                        {isExpanded && hasError && (
+                          <div className="px-4 pb-3 pt-1 bg-destructive/[0.02] border-t border-destructive/10 text-xs space-y-1.5 animate-fade-in">
+                            <p className="font-semibold text-destructive">Detalle del Error:</p>
+                            <pre className="bg-muted p-2 rounded text-[11px] font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all max-h-32">
+                              {log.error_interno}
+                            </pre>
+                            <p className="font-semibold text-muted-foreground mt-2">Mensaje original:</p>
+                            <p className="text-muted-foreground italic bg-muted/30 p-2 rounded border border-border/50">
+                              {log.mensaje}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }

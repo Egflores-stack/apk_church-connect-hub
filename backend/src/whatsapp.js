@@ -151,7 +151,7 @@ async function getSentCountToday() {
   try {
     const res = await query(
       `SELECT COUNT(*)::int AS total FROM whatsapp_logs
-       WHERE creado_en >= CURRENT_DATE AND exito = TRUE`
+       WHERE enviado_at >= CURRENT_DATE AND estado = 'Enviado'`
     );
     return res.rows[0]?.total || 0;
   } catch (err) {
@@ -163,12 +163,13 @@ async function getSentCountToday() {
 /**
  * Insert a log entry into database
  */
-async function logWhatsApp(phone, message, success, errorMsg = null) {
+async function logWhatsApp(phone, message, success, errorMsg = null, tipo = 'Notificación') {
   try {
+    const estado = success ? 'Enviado' : 'Fallido';
     await query(
-      `INSERT INTO whatsapp_logs (destinatario, mensaje, exito, error, creado_en)
-       VALUES ($1, $2, $3, $4, NOW())`,
-      [phone, message, success, errorMsg]
+      `INSERT INTO whatsapp_logs (telefono, tipo, mensaje, estado, error_interno, enviado_at)
+       VALUES ($1, $2, $3, $4, $5, NOW())`,
+      [phone, tipo, message, estado, errorMsg]
     );
   } catch (err) {
     console.error("[whatsapp] Error al escribir log de WhatsApp en BD:", err.message);
@@ -200,11 +201,11 @@ function varyMessage(text) {
 /**
  * Send a message directly via Baileys
  */
-async function sendWhatsAppDirectly(phone, message) {
+async function sendWhatsAppDirectly(phone, message, tipo = 'Notificación') {
   if (!sock || connectionStatus !== "connected") {
     const errMsg = "WhatsApp no está conectado.";
     console.error(`[whatsapp] ${errMsg} Mensaje no enviado a ${phone}`);
-    await logWhatsApp(phone, message, false, errMsg);
+    await logWhatsApp(phone, message, false, errMsg, tipo);
     return false;
   }
 
@@ -217,12 +218,12 @@ async function sendWhatsAppDirectly(phone, message) {
 
     await sock.sendMessage(jid, { text: finalMessage });
 
-    await logWhatsApp(phone, finalMessage, true);
+    await logWhatsApp(phone, finalMessage, true, null, tipo);
     console.log(`[whatsapp] Mensaje enviado con éxito a ${phone}`);
     return true;
   } catch (err) {
     console.error(`[whatsapp] Error al enviar mensaje a ${phone}:`, err.message);
-    await logWhatsApp(phone, finalMessage, false, err.message);
+    await logWhatsApp(phone, finalMessage, false, err.message, tipo);
     return false;
   }
 }
@@ -236,9 +237,9 @@ async function processQueue() {
 
   while (messageQueue.length > 0) {
     const item = messageQueue.shift();
-    const { phone, message, resolve } = item;
+    const { phone, message, tipo, resolve } = item;
 
-    const result = await sendWhatsAppDirectly(phone, message);
+    const result = await sendWhatsAppDirectly(phone, message, tipo);
     resolve(result);
 
     // Apply random delay between 3 and 8 seconds
@@ -253,9 +254,9 @@ async function processQueue() {
 /**
  * Queue message for transmission
  */
-function queueWhatsApp(phone, message) {
+function queueWhatsApp(phone, message, tipo = 'Notificación') {
   return new Promise((resolve) => {
-    messageQueue.push({ phone, message, resolve });
+    messageQueue.push({ phone, message, tipo, resolve });
     processQueue();
   });
 }
@@ -263,11 +264,11 @@ function queueWhatsApp(phone, message) {
 /**
  * Central, reusable function to send a WhatsApp message
  */
-async function enviarWhatsApp(numero, mensaje) {
+async function enviarWhatsApp(numero, mensaje, tipo = 'Notificación') {
   // 1. Normalizar formato del número
   const cleanPhone = normalizarTelefono(numero);
   if (!cleanPhone) {
-    await logWhatsApp(String(numero), mensaje, false, `Número de teléfono inválido después de normalizar: "${numero}"`);
+    await logWhatsApp(String(numero), mensaje, false, `Número de teléfono inválido después de normalizar: "${numero}"`, tipo);
     return false;
   }
 
@@ -276,12 +277,12 @@ async function enviarWhatsApp(numero, mensaje) {
   if (countToday >= DAILY_LIMIT) {
     const limitMsg = `Límite diario de mensajes alcanzado (${DAILY_LIMIT}).`;
     console.warn(`[whatsapp] ${limitMsg} Mensaje no enviado a ${cleanPhone}`);
-    await logWhatsApp(cleanPhone, mensaje, false, limitMsg);
+    await logWhatsApp(cleanPhone, mensaje, false, limitMsg, tipo);
     return false;
   }
 
   // 3. Send using the queue to guarantee serialization & random delays
-  return queueWhatsApp(cleanPhone, mensaje);
+  return queueWhatsApp(cleanPhone, mensaje, tipo);
 }
 
 /**
