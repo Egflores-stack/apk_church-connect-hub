@@ -740,6 +740,8 @@ export default function EventoDetailPage() {
                               id="nombreNino"
                               name="nombreNino"
                               required
+                              value={formData.nombreNino}
+                              onChange={(e) => setFormData({ ...formData, nombreNino: e.target.value })}
                             />
                           </div>
                           <div className="grid grid-cols-2 gap-4">
@@ -749,6 +751,8 @@ export default function EventoDetailPage() {
                                 id="edad"
                                 name="edad"
                                 type="number"
+                                value={formData.edad}
+                                onChange={(e) => setFormData({ ...formData, edad: e.target.value })}
                               />
                             </div>
                             <div className="space-y-2">
@@ -756,6 +760,8 @@ export default function EventoDetailPage() {
                               <Input
                                 id="grupo"
                                 name="grupo"
+                                value={formData.grupo}
+                                onChange={(e) => setFormData({ ...formData, grupo: e.target.value })}
                               />
                             </div>
                           </div>
@@ -765,6 +771,8 @@ export default function EventoDetailPage() {
                               <Input
                                 id="responsable"
                                 name="responsable"
+                                value={formData.responsable}
+                                onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
                               />
                             </div>
                             <div className="space-y-2">
@@ -772,6 +780,8 @@ export default function EventoDetailPage() {
                               <Input
                                 id="telefonoResponsable"
                                 name="telefonoResponsable"
+                                value={formData.telefonoResponsable}
+                                onChange={(e) => setFormData({ ...formData, telefonoResponsable: e.target.value })}
                               />
                             </div>
                           </div>
