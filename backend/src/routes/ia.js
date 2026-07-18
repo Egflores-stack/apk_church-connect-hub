@@ -10,24 +10,35 @@ async function callNvidia(prompt) {
 
   const url = process.env.NVIDIA_API_URL || "https://integrate.api.nvidia.com/v1/chat/completions";
   const model = process.env.NVIDIA_MODEL || "minimaxai/minimax-m3";
+  const timeoutMs = Number(process.env.NVIDIA_TIMEOUT_MS || 120000);
 
-  console.log(`[IA] Llamando a NVIDIA con modelo ${model}...`);
+  console.log(`[IA] Llamando a NVIDIA con modelo ${model} (timeout: ${timeoutMs}ms)...`);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      model: model,
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 1024,
-      temperature: 0.7
-    }),
-    signal: controller.signal
-  });
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 1024,
+        temperature: 0.7
+      }),
+      signal: controller.signal
+    });
+  } catch (fetchError) {
+    clearTimeout(timeout);
+    if (fetchError.name === 'AbortError') {
+      console.error(`[IA] Timeout agotado (${timeoutMs}ms) llamando a NVIDIA API.`);
+      throw new Error(`La API de NVIDIA no respondió en ${timeoutMs / 1000} segundos.`);
+    }
+    throw fetchError;
+  }
   clearTimeout(timeout);
 
   if (!response.ok) {
@@ -43,6 +54,34 @@ async function callNvidia(prompt) {
   }
 
   return result.choices[0].message.content;
+}
+
+function calcularPrediccionLocal(historyData, notaAdicional) {
+  const promedios = {};
+  historyData.forEach(row => {
+    if (!promedios[row.grupo]) promedios[row.grupo] = [];
+    promedios[row.grupo].push(row.presentes);
+  });
+
+  let totalEsperado = 0;
+  let analisisAulas = [];
+  for (const [grupo, valores] of Object.entries(promedios)) {
+    const sum = valores.reduce((a, b) => a + b, 0);
+    const avg = Math.round(sum / valores.length);
+    totalEsperado += avg;
+    analisisAulas.push(`- **Aula ${grupo}**: Se espera una asistencia de aproximadamente **${avg} niños** (basado en el promedio de los últimos ${valores.length} servicios).`);
+  }
+
+  const nota = notaAdicional
+    ? `\n\n${notaAdicional}`
+    : "\n\n*Nota: Esta predicción se estimó usando el promedio histórico local del sistema debido a que no se ha configurado la API Key de NVIDIA.*";
+
+  return `### Predicción de Asistencia IA
+
+Basándome en los datos históricos recientes de este servicio, se proyecta una asistencia estimada de **${totalEsperado} niños** en el próximo servicio.
+
+**Análisis de tendencia por Aula:**
+${analisisAulas.length > 0 ? analisisAulas.join("\n") : "No hay suficientes registros históricos por aula para el análisis detallado."}${nota}`;
 }
 
 async function handlePrediccionAsistencia(req, res) {
@@ -134,38 +173,25 @@ Datos históricos de asistencia: ${JSON.stringify(historyData)}.
 ${historyContext}El usuario solicita el siguiente ajuste o hace la siguiente pregunta de seguimiento: "${message}".
 
 Responde en español de forma amigable y profesional. Recalcula o ajusta la predicción según lo solicitado por el usuario de forma coherente con los datos históricos y la conversación previa. Muestra el total esperado y un análisis de las aulas utilizando formato markdown (tablas si es apropiado, negritas, viñetas).`;
-        prediccion = await callNvidia(prompt);
+        try {
+          prediccion = await callNvidia(prompt);
+        } catch (nvidiaError) {
+          console.error("[IA - prediccion] Error en llamada NVIDIA (POST), usando fallback local:", nvidiaError.message);
+          prediccion = calcularPrediccionLocal(historyData, `(Fallo la conexión con IA avanzada. Predicción calculada con datos históricos locales. Ajuste solicitado: "${message}")`);
+        }
       }
     } else {
       // Predicción inicial (GET)
       if (!apiKey) {
-        // Calcular promedio por aula para la predicción en modo fallback
-        const promedios = {};
-        historyData.forEach(row => {
-          if (!promedios[row.grupo]) promedios[row.grupo] = [];
-          promedios[row.grupo].push(row.presentes);
-        });
-
-        let totalEsperado = 0;
-        let analisisAulas = [];
-        for (const [grupo, valores] of Object.entries(promedios)) {
-          const sum = valores.reduce((a, b) => a + b, 0);
-          const avg = Math.round(sum / valores.length);
-          totalEsperado += avg;
-          analisisAulas.push(`- **Aula ${grupo}**: Se espera una asistencia de aproximadamente **${avg} niños** (basado en el promedio de los últimos ${valores.length} servicios).`);
-        }
-
-        prediccion = `### Predicción de Asistencia IA (Modo Demo - Sin API Key)
-
-Basándome en los datos históricos recientes de este servicio, se proyecta una asistencia estimada de **${totalEsperado} niños** en el próximo servicio.
-
-**Análisis de tendencia por Aula:**
-${analisisAulas.length > 0 ? analisisAulas.join("\n") : "No hay suficientes registros históricos por aula para el análisis detallado."}
-
-*Nota: Esta predicción se estimó usando el promedio histórico local del sistema debido a que no se ha configurado la API Key de NVIDIA.*`;
+        prediccion = calcularPrediccionLocal(historyData);
       } else {
         const prompt = `Basándote en estos datos históricos de asistencia del ministerio de niños, predice cuántos niños llegarán al próximo servicio por aula. Datos: ${JSON.stringify(historyData)}. Responde en español con un análisis breve por aula y el total esperado. Utiliza formato markdown (tablas, listas, negritas) para presentarlo de manera limpia.`;
-        prediccion = await callNvidia(prompt);
+        try {
+          prediccion = await callNvidia(prompt);
+        } catch (nvidiaError) {
+          console.error("[IA - prediccion] Error en llamada NVIDIA (GET), usando fallback local:", nvidiaError.message);
+          prediccion = calcularPrediccionLocal(historyData, "(Fallo la conexión con IA avanzada. Predicción calculada con datos históricos locales.)");
+        }
       }
     }
 
