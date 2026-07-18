@@ -446,6 +446,13 @@ ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS firma_imagen TEXT;
 ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS firma_fecha TIMESTAMP;
 ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS autorizacion_fisica BOOLEAN DEFAULT FALSE;
 
+-- MEJORA 4: Parentesco del responsable
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS parentesco_responsable VARCHAR(50);
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS parentesco_otro_detalle VARCHAR(100);
+
+-- MEJORA 3: Permitir NULL en grupo (aula) para niños no recurrentes
+ALTER TABLE evento_inscripciones ALTER COLUMN grupo DROP NOT NULL;
+
 CREATE TABLE IF NOT EXISTS evento_pagos (
   id SERIAL PRIMARY KEY,
   inscripcion_id INTEGER NOT NULL REFERENCES evento_inscripciones(id) ON DELETE CASCADE,

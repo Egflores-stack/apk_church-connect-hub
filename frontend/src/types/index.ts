@@ -358,6 +358,8 @@ export interface EventoInscripcion {
   firmaImagen?: string | null;
   firmaFecha?: string | null;
   autorizacionFisica?: boolean;
+  parentescoResponsable?: string;
+  parentescoOtroDetalle?: string;
 }
 
 export interface EventoSummary {

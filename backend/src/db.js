@@ -183,6 +183,8 @@ function mapInscripcion(row) {
     firmaImagen: row.firma_imagen,
     firmaFecha: row.firma_fecha,
     autorizacionFisica: row.autorizacion_fisica,
+    parentescoResponsable: row.parentesco_responsable,
+    parentescoOtroDetalle: row.parentesco_otro_detalle,
   };
 }
 
@@ -2163,9 +2165,10 @@ async function createInscripcion(payload) {
     `INSERT INTO evento_inscripciones (
       evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, 
       estado_pago, monto_pagado, asistio, notas, 
-      autorizacion_firmada, firma_imagen, firma_fecha, autorizacion_fisica
+      autorizacion_firmada, firma_imagen, firma_fecha, autorizacion_fisica,
+      parentesco_responsable, parentesco_otro_detalle
     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING *`,
     [
       payload.eventoId,
@@ -2183,6 +2186,8 @@ async function createInscripcion(payload) {
       payload.firmaImagen || null,
       payload.firmaFecha || null,
       payload.autorizacionFisica || false,
+      payload.parentescoResponsable || null,
+      payload.parentescoOtroDetalle || null,
     ]
   );
 
@@ -2212,8 +2217,9 @@ async function updateInscripcion(id, payload) {
     `UPDATE evento_inscripciones
      SET nombre_nino = $1, edad = $2, grupo = $3, responsable = $4, telefono_responsable = $5, 
          estado_pago = $6, monto_pagado = $7, asistio = $8, notas = $9,
-         autorizacion_firmada = $10, firma_imagen = $11, firma_fecha = $12, autorizacion_fisica = $13
-     WHERE id = $14
+         autorizacion_firmada = $10, firma_imagen = $11, firma_fecha = $12, autorizacion_fisica = $13,
+         parentesco_responsable = $14, parentesco_otro_detalle = $15
+     WHERE id = $16
      RETURNING *`,
     [
       payload.nombreNino,
@@ -2229,6 +2235,8 @@ async function updateInscripcion(id, payload) {
       payload.firmaImagen,
       payload.firmaFecha,
       payload.autorizacionFisica,
+      payload.parentescoResponsable || null,
+      payload.parentescoOtroDetalle || null,
       id,
     ]
   );

@@ -15,6 +15,7 @@ import {
   cancelInscripcion,
   updateAutorizacionFisica,
   updateInscripcionDigital,
+  findNinoByName,
 } from "@/lib/api";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,15 @@ import {
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import {
+  Command,
+  CommandDialog,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+} from "@/components/ui/command";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -70,6 +80,21 @@ export default function EventoDetailPage() {
   const [selectedNinoId, setSelectedNinoId] = useState<number | null>(null);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [signatureBase64, setSignatureBase64] = useState<string | null>(null);
+  const [ninoSearchQuery, setNinoSearchQuery] = useState("");
+  const [ninoSearchResults, setNinoSearchResults] = useState<Nino[]>([]);
+  const [isSearchingNinos, setIsSearchingNinos] = useState(false);
+  const [selectedNino, setSelectedNino] = useState<Nino | null>(null);
+  const [formData, setFormData] = useState({
+    nombreNino: "",
+    edad: "",
+    grupo: "",
+    responsable: "",
+    telefonoResponsable: "",
+    parentescoResponsable: "",
+    parentescoOtroDetalle: "",
+    estadoPago: "pendiente",
+    montoPagado: "0",
+  });
 
   const { data: evento, isLoading: isLoadingEvento } = useQuery({
     queryKey: ["evento", eventoId],
@@ -94,6 +119,55 @@ export default function EventoDetailPage() {
     queryFn: () => getNinos({ limit: "1000", estado: "activo" }),
     enabled: hasAccess,
   });
+
+  // MEJORA 1: Buscador de niños en tiempo real
+  useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout>;
+    if (ninoSearchQuery.trim().length >= 2) {
+      setIsSearchingNinos(true);
+      timeoutId = setTimeout(async () => {
+        try {
+          const result = await findNinoByName(ninoSearchQuery.trim());
+          if (result) {
+            setNinoSearchResults([result]);
+          } else {
+            setNinoSearchResults([]);
+          }
+        } catch (err) {
+          setNinoSearchResults([]);
+        } finally {
+          setIsSearchingNinos(false);
+        }
+      }, 300);
+    } else {
+      setNinoSearchResults([]);
+      setIsSearchingNinos(false);
+    }
+    return () => clearTimeout(timeoutId);
+  }, [ninoSearchQuery]);
+
+  // MEJORA 2: Autocompletar campos al seleccionar un niño
+  useEffect(() => {
+    if (selectedNino) {
+      const edadCalculada = selectedNino.fechaNacimiento
+        ? Math.floor((Date.now() - new Date(selectedNino.fechaNacimiento).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
+        : selectedNino.edad;
+      
+      setFormData({
+        nombreNino: selectedNino.nombre,
+        edad: String(edadCalculada),
+        grupo: selectedNino.grupo,
+        responsable: selectedNino.responsable || "",
+        telefonoResponsable: selectedNino.telefonoResponsable || "",
+        parentescoResponsable: formData.parentescoResponsable,
+        parentescoOtroDetalle: formData.parentescoOtroDetalle,
+        estadoPago: formData.estadoPago,
+        montoPagado: formData.montoPagado,
+      });
+      setNinoSearchQuery(selectedNino.nombre);
+      setNinoSearchResults([]);
+    }
+  }, [selectedNino]);
 
   const inscribirMutation = useMutation({
     mutationFn: createEventoInscripcion,
@@ -181,40 +255,26 @@ export default function EventoDetailPage() {
 
   const handleInscribir = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
 
-    let ninoData = {
-      nombreNino: formData.get("nombreNino") as string,
-      edad: Number(formData.get("edad")),
-      grupo: formData.get("grupo") as string,
-      responsable: formData.get("responsable") as string,
-      telefonoResponsable: formData.get("telefonoResponsable") as string,
-    };
-
-    if (selectedNinoId) {
-      const nino = (Array.isArray(ninosRegistrados) ? ninosRegistrados : []).find(n => n.id === selectedNinoId);
-      if (nino) {
-        ninoData = {
-          nombreNino: nino.nombre,
-          edad: nino.edad,
-          grupo: nino.grupo,
-          responsable: nino.responsable || "",
-          telefonoResponsable: nino.telefonoResponsable || "",
-        };
-      }
-    }
-
-    inscribirMutation.mutate({
+    const payload = {
       eventoId,
-      ninoId: selectedNinoId,
-      ...ninoData,
-      estadoPago: (formData.get("estadoPago") as any) || "pendiente",
-      montoPagado: Number(formData.get("montoPagado") || 0),
+      ninoId: selectedNino?.id || null,
+      nombreNino: formData.nombreNino,
+      edad: Number(formData.edad) || undefined,
+      grupo: formData.grupo || null,
+      responsable: formData.responsable,
+      telefonoResponsable: formData.telefonoResponsable,
+      parentescoResponsable: formData.parentescoResponsable || null,
+      parentescoOtroDetalle: formData.parentescoOtroDetalle || null,
+      estadoPago: formData.estadoPago,
+      montoPagado: Number(formData.montoPagado) || 0,
       asistio: false,
       autorizacionFirmada: !!signatureBase64,
       firmaImagen: signatureBase64,
       firmaFecha: signatureBase64 ? new Date().toISOString() : null,
-    });
+    };
+
+    inscribirMutation.mutate(payload);
   };
 
   const generatePDF = (ins: any) => {
