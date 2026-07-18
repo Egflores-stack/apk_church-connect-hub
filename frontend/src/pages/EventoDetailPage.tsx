@@ -732,157 +732,176 @@ export default function EventoDetailPage() {
                               placeholder="Buscar niño por nombre..."
                               value={ninoSearchQuery}
                               onChange={(e) => setNinoSearchQuery(e.target.value)}
-                              onFocus={() => setShowNinoDropdown(true)}
-                              className="pl-10 h-10"
-                              autoComplete="off"
+                              id="ninoId"
+                              aria-label="Buscar niño registrado"
+                              className="h-10"
                             />
-                          </div>
-                          {showNinoDropdown && ninoSearchQuery.length > 0 && (
-                            <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover text-popover-foreground shadow-md outline-none max-h-60 overflow-auto">
-                              <div
-                                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground"
-                                onClick={() => {
-                                  setSelectedNino(null);
-                                  setSelectedNinoId(null);
-                                  setNinoSearchQuery("");
-                                  setShowNinoDropdown(false);
-                                  setFormData({
-                                    ...formData,
-                                    nombreNino: "",
-                                    edad: "",
-                                    grupo: "",
-                                    responsable: "",
-                                    telefonoResponsable: "",
-                                  });
-                                }}
-                              >
-                                <span className="flex items-center gap-2 text-muted-foreground">
-                                  <span className="text-xs bg-muted px-2 py-0.5 rounded">Manual</span>
-                                  Ingreso Manual
-                                </span>
-                              </div>
-                              {ninoSearchResults.map((nino) => (
-                                <div
-                                  key={nino.id}
-                                  className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground"
-                                  onClick={() => {
-                                    setSelectedNino(nino);
-                                    setSelectedNinoId(nino.id);
-                                    setShowNinoDropdown(false);
+                            <CommandList className="max-h-60">
+                              <CommandEmpty>
+                                {ninoSearchQuery.length >= 2 && !isSearchingNinos ? (
+                                  "No se encontraron niños con ese nombre"
+                                ) : isSearchingNinos ? (
+                                  "Buscando..."
+                                ) : (
+                                  "Escribe al menos 2 caracteres para buscar"
+                                )}
+                              </CommandEmpty>
+                              <CommandGroup>
+                                <CommandItem
+                                  onSelect={() => {
+                                    setSelectedNino(null);
+                                    setSelectedNinoId(null);
+                                    setNinoSearchQuery("");
+                                    setFormData({
+                                      ...formData,
+                                      nombreNino: "",
+                                      edad: "",
+                                      grupo: "",
+                                      responsable: "",
+                                      telefonoResponsable: "",
+                                    });
                                   }}
                                 >
-                                  <span className="flex flex-col gap-1">
-                                    <span className="font-medium">{nino.nombre}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                      Aula: {nino.grupo} · Edad: {nino.edad} años
-                                    </span>
+                                  <span className="flex items-center gap-2 text-muted-foreground">
+                                    <span className="text-xs bg-muted px-2 py-0.5 rounded">Manual</span>
+                                    Ingreso Manual
                                   </span>
-                                </div>
-                              ))}
-                              {ninoSearchResults.length === 0 && !isSearchingNinos && (
-                                <div className="py-6 text-center text-sm">
-                                  {ninoSearchQuery.length >= 2
-                                    ? "No se encontraron niños con ese nombre"
-                                    : "Escribe al menos 2 caracteres para buscar"
-                                  }
-                                </div>
-                              )}
-                              {isSearchingNinos && (
-                                <div className="py-6 text-center text-sm">
-                                  Buscando...
-                                </div>
-                              )}
-                            </div>
-                          )}
+                                </CommandItem>
+                                {ninoSearchResults.map((nino) => (
+                                  <CommandItem
+                                    key={nino.id}
+                                    onSelect={() => {
+                                      setSelectedNino(nino);
+                                      setSelectedNinoId(nino.id);
+                                    }}
+                                  >
+                                    <span className="flex flex-col gap-1">
+                                      <span className="font-medium">{nino.nombre}</span>
+                                      <span className="text-xs text-muted-foreground">
+                                        Aula: {nino.grupo} · Edad: {nino.edad} años
+                                      </span>
+                                    </span>
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
                         </div>
                       </div>
 
-                      {!selectedNinoId && (
-                        <>
-                          <div className="space-y-2">
-                            <Label htmlFor="nombreNino">Nombre Completo</Label>
-                            <Input
-                              id="nombreNino"
-                              name="nombreNino"
-                              required
-                              value={formData.nombreNino}
-                              onChange={(e) => setFormData({ ...formData, nombreNino: e.target.value })}
-                            />
-                          </div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label htmlFor="edad">Edad</Label>
-                              <Input
-                                id="edad"
-                                name="edad"
-                                type="number"
-                                value={formData.edad}
-                                onChange={(e) => setFormData({ ...formData, edad: e.target.value })}
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="grupo">Aula</Label>
-                              <Input
-                                id="grupo"
-                                name="grupo"
-                                value={formData.grupo}
-                                onChange={(e) => setFormData({ ...formData, grupo: e.target.value })}
-                              />
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label htmlFor="responsable">Responsable</Label>
-                              <Input
-                                id="responsable"
-                                name="responsable"
-                                value={formData.responsable}
-                                onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="telefonoResponsable">Teléfono</Label>
-                              <Input
-                                id="telefonoResponsable"
-                                name="telefonoResponsable"
-                                value={formData.telefonoResponsable}
-                                onChange={(e) => setFormData({ ...formData, telefonoResponsable: e.target.value })}
-                              />
-                            </div>
-                          </div>
-                          {/* MEJORA 4: Selector de parentesco */}
-                          <div className="space-y-2">
-                            <Label htmlFor="parentescoResponsable">Parentesco del Responsable</Label>
-                            <select
-                              id="parentescoResponsable"
-                              name="parentescoResponsable"
-                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                              value={formData.parentescoResponsable}
-                              onChange={(e) => setFormData({ ...formData, parentescoResponsable: e.target.value })}
-                            >
-                              <option value="">Seleccionar parentesco</option>
-                              <option value="Papá">Papá</option>
-                              <option value="Mamá">Mamá</option>
-                              <option value="Tío">Tío</option>
-                              <option value="Tía">Tía</option>
-                              <option value="Abuelo">Abuelo</option>
-                              <option value="Abuela">Abuela</option>
-                              <option value="Otro">Otro</option>
-                            </select>
-                          </div>
-                          {formData.parentescoResponsable === "Otro" && (
-                            <div className="space-y-2">
-                              <Label htmlFor="parentescoOtroDetalle">Especificar parentesco</Label>
-                              <Input
-                                id="parentescoOtroDetalle"
-                                name="parentescoOtroDetalle"
-                                placeholder="Ej: Hermano, Primo, Tutor legal..."
-                                value={formData.parentescoOtroDetalle}
-                                onChange={(e) => setFormData({ ...formData, parentescoOtroDetalle: e.target.value })}
-                              />
-                            </div>
-                          )}
-                        </>
+                      {selectedNinoId && (
+                        <div className="flex items-center justify-between p-2 rounded-md bg-blue-50 border border-blue-200 text-xs text-blue-700">
+                          <span className="font-medium">
+                            ✓ Niño seleccionado: {formData.nombreNino}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-blue-700 hover:bg-blue-100 hover:text-blue-800"
+                            onClick={() => {
+                              setSelectedNino(null);
+                              setSelectedNinoId(null);
+                              setNinoSearchQuery("");
+                              setFormData({
+                                ...formData,
+                                nombreNino: "",
+                                edad: "",
+                                grupo: "",
+                                responsable: "",
+                                telefonoResponsable: "",
+                                parentescoResponsable: "",
+                                parentescoOtroDetalle: "",
+                              });
+                            }}
+                          >
+                            Ingreso Manual / Limpiar
+                          </Button>
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <Label htmlFor="nombreNino">Nombre Completo</Label>
+                        <Input
+                          id="nombreNino"
+                          name="nombreNino"
+                          required
+                          value={formData.nombreNino}
+                          onChange={(e) => setFormData({ ...formData, nombreNino: e.target.value })}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="edad">Edad</Label>
+                          <Input
+                            id="edad"
+                            name="edad"
+                            type="number"
+                            value={formData.edad}
+                            onChange={(e) => setFormData({ ...formData, edad: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="grupo">Aula</Label>
+                          <Input
+                            id="grupo"
+                            name="grupo"
+                            value={formData.grupo}
+                            onChange={(e) => setFormData({ ...formData, grupo: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="responsable">Responsable</Label>
+                          <Input
+                            id="responsable"
+                            name="responsable"
+                            value={formData.responsable}
+                            onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="telefonoResponsable">Teléfono</Label>
+                          <Input
+                            id="telefonoResponsable"
+                            name="telefonoResponsable"
+                            value={formData.telefonoResponsable}
+                            onChange={(e) => setFormData({ ...formData, telefonoResponsable: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      {/* MEJORA 4: Selector de parentesco */}
+                      <div className="space-y-2">
+                        <Label htmlFor="parentescoResponsable">Parentesco del Responsable</Label>
+                        <select
+                          id="parentescoResponsable"
+                          name="parentescoResponsable"
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                          value={formData.parentescoResponsable}
+                          onChange={(e) => setFormData({ ...formData, parentescoResponsable: e.target.value })}
+                        >
+                          <option value="">Seleccionar parentesco</option>
+                          <option value="Papá">Papá</option>
+                          <option value="Mamá">Mamá</option>
+                          <option value="Tío">Tío</option>
+                          <option value="Tía">Tía</option>
+                          <option value="Abuelo">Abuelo</option>
+                          <option value="Abuela">Abuela</option>
+                          <option value="Otro">Otro</option>
+                        </select>
+                      </div>
+                      {formData.parentescoResponsable === "Otro" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="parentescoOtroDetalle">Especificar parentesco</Label>
+                          <Input
+                            id="parentescoOtroDetalle"
+                            name="parentescoOtroDetalle"
+                            placeholder="Ej: Hermano, Primo, Tutor legal..."
+                            value={formData.parentescoOtroDetalle}
+                            onChange={(e) => setFormData({ ...formData, parentescoOtroDetalle: e.target.value })}
+                          />
+                        </div>
                       )}
 
                       <div className="grid grid-cols-2 gap-4 pt-2 border-t">
