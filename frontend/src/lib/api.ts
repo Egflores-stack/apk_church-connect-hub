@@ -645,6 +645,10 @@ export async function getEventoSummary(id: number) {
   return apiFetch<EventoSummary>(`/api/eventos/${id}/summary`);
 }
 
+export async function getEventoDashboard(id: number) {
+  return apiFetch<EventoDashboard>(`/api/eventos/${id}/dashboard`);
+}
+
 export async function getEventoInscripciones(eventoId: number, filters?: { search?: string; estadoPago?: string }) {
   const params = new URLSearchParams();
   if (filters?.search) {

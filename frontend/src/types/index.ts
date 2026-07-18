@@ -374,6 +374,37 @@ export interface EventoSummary {
   cuposDisponibles: number | null;
 }
 
+export interface EventoDashboard {
+  totalInscritos: number;
+  pagados: number;
+  pendientes: number;
+  exonerados: number;
+  abonos: number;
+  totalRecaudado: number;
+  totalAsistentes: number;
+  cuposLimite: number | null;
+  cuposDisponibles: number | null;
+  totalEsperado: number;
+  saldoPendiente: number;
+  porEstadoPago: {
+    pendiente: number;
+    pagado: number;
+    abono: number;
+    exonerado: number;
+    cancelado: number;
+  };
+  asistencia: {
+    asistieron: number;
+    noAsistieron: number;
+    sinMarcar: number;
+    eventoYaPaso: boolean;
+  };
+  porGrupo: Array<{
+    grupo: string;
+    cantidad: number;
+  }>;
+}
+
 export interface Coordinador {
   id: number;
   nombre: string;

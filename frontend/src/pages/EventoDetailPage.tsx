@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getEventoById,
   getEventoSummary,
+  getEventoDashboard,
   getEventoInscripciones,
   createEventoInscripcion,
   updateInscripcionPayment,
@@ -21,6 +22,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import {
   ChevronLeft,
   Download,
@@ -38,7 +40,11 @@ import {
   CheckCircle,
   FileText,
   FileCheck,
-  Signature
+  Signature,
+  PieChart,
+  BarChart2,
+  ArrowUpRight,
+  ArrowDownRight,
 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -57,6 +63,19 @@ import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { cn } from "@/lib/utils";
 import { jsPDF } from "jspdf";
+import {
+  PieChart as RechartsPieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts";
 
 import { hasPermission, getDefaultRoute } from "@/lib/auth";
 
@@ -81,9 +100,9 @@ export default function EventoDetailPage() {
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [signatureBase64, setSignatureBase64] = useState<string | null>(null);
   const [ninoSearchQuery, setNinoSearchQuery] = useState("");
-  const [ninoSearchResults, setNinoSearchResults] = useState<Nino[]>([]);
+  const [ninoSearchResults, setNinoSearchResults] = useState<any[]>([]);
   const [isSearchingNinos, setIsSearchingNinos] = useState(false);
-  const [selectedNino, setSelectedNino] = useState<Nino | null>(null);
+  const [selectedNino, setSelectedNino] = useState<any | null>(null);
   const [formData, setFormData] = useState({
     nombreNino: "",
     edad: "",
@@ -105,6 +124,12 @@ export default function EventoDetailPage() {
   const { data: summary, isLoading: isLoadingSummary } = useQuery({
     queryKey: ["evento-summary", eventoId],
     queryFn: () => getEventoSummary(eventoId),
+    enabled: hasAccess,
+  });
+
+  const { data: dashboard, isLoading: isLoadingDashboard } = useQuery({
+    queryKey: ["evento-dashboard", eventoId],
+    queryFn: () => getEventoDashboard(eventoId),
     enabled: hasAccess,
   });
 
@@ -353,12 +378,26 @@ export default function EventoDetailPage() {
     toast.success("Reporte exportado correctamente");
   };
 
+  const PAYMENT_COLORS = ["#22c55e", "#06b6d4", "#f59e0b", "#3b82f6", "#ef4444"];
+  const GROUP_COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00C49F", "#0088FE", "#FFBB28", "#FF8042"];
+
   if (!hasAccess) {
     return null;
   }
 
   if (isLoadingEvento) return <AppLayout><div className="p-8 text-center">Cargando evento...</div></AppLayout>;
   if (!evento) return <AppLayout><div className="p-8 text-center text-destructive">Evento no encontrado</div></AppLayout>;
+
+  // Dashboard data
+  const d = dashboard;
+  const totalInscritos = d?.totalInscritos || 0;
+  const totalRecaudado = d?.totalRecaudado || 0;
+  const totalEsperado = d?.totalEsperado || 0;
+  const saldoPendiente = d?.saldoPendiente || 0;
+  const progresoRecaudacion = totalEsperado > 0 ? Math.min(100, Math.round((totalRecaudado / totalEsperado) * 100)) : 0;
+  const porEstadoPago = d?.porEstadoPago || { pendiente: 0, pagado: 0, abono: 0, exonerado: 0, cancelado: 0 };
+  const asistencia = d?.asistencia || { asistieron: 0, noAsistieron: 0, sinMarcar: 0, eventoYaPaso: false };
+  const porGrupo = d?.porGrupo || [];
 
   return (
     <AppLayout>
@@ -375,57 +414,204 @@ export default function EventoDetailPage() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Inscritos</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{summary?.totalInscritos || 0}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Pagados</CardTitle>
-              <CheckCircle2 className="h-4 w-4 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{summary?.pagados || 0}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Pendientes</CardTitle>
-              <Clock className="h-4 w-4 text-amber-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-amber-600">{summary?.pendientes || 0}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Cupos</CardTitle>
-              <Plus className="h-4 w-4 text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-blue-600">
-                {summary?.totalInscritos || 0} / {summary?.cuposLimite || "∞"}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Recaudado</CardTitle>
-              <Wallet className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">
-                {evento.moneda}{summary?.totalRecaudado.toLocaleString()}
-              </div>
-            </CardContent>
-          </Card>
+        {/* DASHBOARD DE EVENTOS - NUEVA SECCIÓN */}
+        <div className="space-y-6">
+          {/* Row 1: KPIs principales */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Inscritos</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{totalInscritos}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Pagados</CardTitle>
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600">{porEstadoPago.pagado || 0}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Con Abono</CardTitle>
+                <ArrowUpRight className="h-4 w-4 text-cyan-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-cyan-600">{porEstadoPago.abono || 0}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Pendientes</CardTitle>
+                <Clock className="h-4 w-4 text-amber-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-amber-600">{porEstadoPago.pendiente || 0}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Exonerados</CardTitle>
+                <CheckCircle className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-blue-600">{porEstadoPago.exonerado || 0}</div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Row 2: Financial progress + payment breakdown */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Financial Progress Card */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Recaudación</CardTitle>
+                <Wallet className="h-4 w-4 text-primary" />
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium">{evento.moneda}{totalRecaudado.toLocaleString()}</span>
+                  <span className="text-muted-foreground">de {evento.moneda}{totalEsperado.toLocaleString()}</span>
+                </div>
+                <Progress value={progresoRecaudacion} className="h-3" />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{progresoRecaudacion}% completado</span>
+                  <span className={saldoPendiente > 0 ? "text-amber-600" : "text-green-600"}>
+                    {saldoPendiente > 0 
+                      ? `Faltan ${evento.moneda}${saldoPendiente.toLocaleString()}` 
+                      : `Superado por ${evento.moneda}${Math.abs(saldoPendiente).toLocaleString()}`}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Payment Breakdown - Donut Chart */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Desglose de Pagos</CardTitle>
+                <PieChart className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="h-[200px] flex items-center justify-center">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RechartsPieChart>
+                      <Pie
+                        data={[
+                          { name: "Pagado", value: porEstadoPago.pagado || 0, color: PAYMENT_COLORS[0] },
+                          { name: "Con Abono", value: porEstadoPago.abono || 0, color: PAYMENT_COLORS[1] },
+                          { name: "Pendiente", value: porEstadoPago.pendiente || 0, color: PAYMENT_COLORS[2] },
+                          { name: "Exonerado", value: porEstadoPago.exonerado || 0, color: PAYMENT_COLORS[3] },
+                          { name: "Cancelado", value: porEstadoPago.cancelado || 0, color: PAYMENT_COLORS[4] },
+                        ].filter(d => d.value > 0)}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={80}
+                        paddingAngle={2}
+                        dataKey="value"
+                        nameKey="name"
+                        label={({ name, value, percent }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
+                        labelLine={false}
+                      >
+                        {[
+                          { name: "Pagado", value: porEstadoPago.pagado || 0, color: PAYMENT_COLORS[0] },
+                          { name: "Con Abono", value: porEstadoPago.abono || 0, color: PAYMENT_COLORS[1] },
+                          { name: "Pendiente", value: porEstadoPago.pendiente || 0, color: PAYMENT_COLORS[2] },
+                          { name: "Exonerado", value: porEstadoPago.exonerado || 0, color: PAYMENT_COLORS[3] },
+                          { name: "Cancelado", value: porEstadoPago.cancelado || 0, color: PAYMENT_COLORS[4] },
+                        ].filter(d => d.value > 0).map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value: number) => [value, "inscritos"]} />
+                    </RechartsPieChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Row 3: Attendance + Group breakdown */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Attendance Card */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Asistencia</CardTitle>
+                <BarChart2 className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                {!asistencia.eventoYaPaso ? (
+                  <div className="text-center py-6 text-muted-foreground">
+                    <p className="font-medium">El evento aún no ha ocurrido</p>
+                    <p className="text-sm mt-1">Total inscritos: {totalInscritos}</p>
+                  </div>
+                ) : (
+                  <div className="h-[200px] flex items-center justify-center">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={[
+                          { name: "Asistieron", value: asistencia.asistieron, color: PAYMENT_COLORS[0] },
+                          { name: "No asistieron", value: asistencia.noAsistieron, color: PAYMENT_COLORS[4] },
+                          { name: "Sin marcar", value: asistencia.sinMarcar, color: PAYMENT_COLORS[2] },
+                        ].filter(d => d.value > 0)}
+                        layout="vertical"
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis type="number" tickFormatter={v => v} />
+                        <YAxis type="category" dataKey="name" width={80} />
+                        <Tooltip formatter={(value: number) => [value, "personas"]} />
+                        <Legend />
+                        <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                          {[
+                            { name: "Asistieron", value: asistencia.asistieron, color: PAYMENT_COLORS[0] },
+                            { name: "No asistieron", value: asistencia.noAsistieron, color: PAYMENT_COLORS[4] },
+                            { name: "Sin marcar", value: asistencia.sinMarcar, color: PAYMENT_COLORS[2] },
+                          ].filter(d => d.value > 0).map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Group/Aula Breakdown */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Inscritos por Aula</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {porGrupo.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">Sin datos de aula</p>
+                  ) : (
+                    porGrupo.map((g, index) => (
+                      <div key={g.grupo} className="flex items-center justify-between p-2 rounded border bg-muted/30">
+                        <div className="flex items-center gap-3">
+                          <div 
+                            className="w-3 h-3 rounded-full" 
+                            style={{ backgroundColor: GROUP_COLORS[index % GROUP_COLORS.length] }}
+                          />
+                          <span className="font-medium text-sm">{g.grupo}</span>
+                        </div>
+                        <span className="text-lg font-bold text-primary">{g.cantidad}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
+        {/* FIN DASHBOARD DE EVENTOS */}
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-2">
@@ -531,144 +717,180 @@ export default function EventoDetailPage() {
                 <form onSubmit={handleInscribir} className="space-y-4 pt-4">
                   {!showSignaturePad ? (
                     <>
-                  <div className="space-y-2">
-                    <Label htmlFor="ninoId">Seleccionar Niño Registrado (Opcional)</Label>
-                    <select
-                      id="ninoId"
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                      value={selectedNinoId || ""}
-                      onChange={(e) => setSelectedNinoId(e.target.value ? Number(e.target.value) : null)}
-                    >
-                      <option value="">-- Ingreso Manual --</option>
-                      {(Array.isArray(ninosRegistrados) ? ninosRegistrados : []).map(n => (
-                        <option key={n.id} value={n.id}>{n.nombre} ({n.grupo})</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {!selectedNinoId && (
-                    <>
                       <div className="space-y-2">
-                        <Label htmlFor="nombreNino">Nombre Completo</Label>
-                        <Input
-                          id="nombreNino"
-                          name="nombreNino"
-                          required
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="edad">Edad</Label>
-                          <Input
-                            id="edad"
-                            name="edad"
-                            type="number"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="grupo">Aula</Label>
-                          <Input
-                            id="grupo"
-                            name="grupo"
-                          />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="responsable">Responsable</Label>
-                          <Input
-                            id="responsable"
-                            name="responsable"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="telefonoResponsable">Teléfono</Label>
-                          <Input
-                            id="telefonoResponsable"
-                            name="telefonoResponsable"
-                          />
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-4 pt-2 border-t">
-                    <div className="space-y-2">
-                      <Label htmlFor="estadoPago">Estado de Pago</Label>
-                      <select
-                        id="estadoPago"
-                        name="estadoPago"
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <option value="pendiente">Pendiente</option>
-                        <option value="pagado">Pagado</option>
-                        <option value="exonerado">Exonerado</option>
-                      </select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="montoPagado">Monto Abonado</Label>
-                      <Input
-                        id="montoPagado"
-                        name="montoPagado"
-                        type="number"
-                        step="0.01"
-                        defaultValue={0}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-3 pt-4">
-                    <Button type="button" variant="outline" onClick={() => { setIsInscribirModalOpen(false); setSelectedNinoId(null); }}>
-                      Cancelar
-                    </Button>
-                    <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)}>
-                      Siguiente: Autorización
-                    </Button>
-                    <Button type="submit" disabled={inscribirMutation.isPending}>
-                      Registrar sin firma
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-4">
-                  <p className="text-sm font-medium">Texto de Autorización:</p>
-                  <div className="text-xs text-muted-foreground bg-muted p-4 rounded-lg border leading-relaxed max-h-[150px] overflow-y-auto">
-                    Yo autorizo la participación en el <strong>{evento.nombre}</strong> el día <strong>{evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : '___'}</strong> en el <strong>{evento.lugar || 'lugar designado'}</strong>. Entiendo y acepto las condiciones de participación.
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Firma del Responsable</Label>
-                    {signatureBase64 ? (
-                      <div className="border rounded bg-white p-2 relative group">
-                        <img src={signatureBase64} alt="Firma" className="max-h-[100px] mx-auto" />
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="icon"
-                          className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={() => setSignatureBase64(null)}
+                        <Label htmlFor="ninoId">Seleccionar Niño Registrado (Opcional)</Label>
+                        <select
+                          id="ninoId"
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                          value={selectedNinoId || ""}
+                          onChange={(e) => setSelectedNinoId(e.target.value ? Number(e.target.value) : null)}
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <option value="">-- Ingreso Manual --</option>
+                          {(Array.isArray(ninosRegistrados) ? ninosRegistrados : []).map(n => (
+                            <option key={n.id} value={n.id}>{n.nombre} ({n.grupo})</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {!selectedNinoId && (
+                        <>
+                          <div className="space-y-2">
+                            <Label htmlFor="nombreNino">Nombre Completo</Label>
+                            <Input
+                              id="nombreNino"
+                              name="nombreNino"
+                              required
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="edad">Edad</Label>
+                              <Input
+                                id="edad"
+                                name="edad"
+                                type="number"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="grupo">Aula</Label>
+                              <Input
+                                id="grupo"
+                                name="grupo"
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="responsable">Responsable</Label>
+                              <Input
+                                id="responsable"
+                                name="responsable"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="telefonoResponsable">Teléfono</Label>
+                              <Input
+                                id="telefonoResponsable"
+                                name="telefonoResponsable"
+                              />
+                            </div>
+                          </div>
+                          {/* MEJORA 4: Selector de parentesco */}
+                          <div className="space-y-2">
+                            <Label htmlFor="parentescoResponsable">Parentesco del Responsable</Label>
+                            <select
+                              id="parentescoResponsable"
+                              name="parentescoResponsable"
+                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                              value={formData.parentescoResponsable}
+                              onChange={(e) => setFormData({ ...formData, parentescoResponsable: e.target.value })}
+                            >
+                              <option value="">Seleccionar parentesco</option>
+                              <option value="Papá">Papá</option>
+                              <option value="Mamá">Mamá</option>
+                              <option value="Tío">Tío</option>
+                              <option value="Tía">Tía</option>
+                              <option value="Abuelo">Abuelo</option>
+                              <option value="Abuela">Abuela</option>
+                              <option value="Otro">Otro</option>
+                            </select>
+                          </div>
+                          {formData.parentescoResponsable === "Otro" && (
+                            <div className="space-y-2">
+                              <Label htmlFor="parentescoOtroDetalle">Especificar parentesco</Label>
+                              <Input
+                                id="parentescoOtroDetalle"
+                                name="parentescoOtroDetalle"
+                                placeholder="Ej: Hermano, Primo, Tutor legal..."
+                                value={formData.parentescoOtroDetalle}
+                                onChange={(e) => setFormData({ ...formData, parentescoOtroDetalle: e.target.value })}
+                              />
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-4 pt-2 border-t">
+                        <div className="space-y-2">
+                          <Label htmlFor="estadoPago">Estado de Pago</Label>
+                          <select
+                            id="estadoPago"
+                            name="estadoPago"
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                            value={formData.estadoPago}
+                            onChange={(e) => setFormData({ ...formData, estadoPago: e.target.value })}
+                          >
+                            <option value="pendiente">Pendiente</option>
+                            <option value="pagado">Pagado</option>
+                            <option value="exonerado">Exonerado</option>
+                          </select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="montoPagado">Monto Abonado</Label>
+                          <Input
+                            id="montoPagado"
+                            name="montoPagado"
+                            type="number"
+                            step="0.01"
+                            defaultValue={0}
+                            value={formData.montoPagado}
+                            onChange={(e) => setFormData({ ...formData, montoPagado: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-3 pt-4">
+                        <Button type="button" variant="outline" onClick={() => { setIsInscribirModalOpen(false); setSelectedNinoId(null); }}>
+                          Cancelar
+                        </Button>
+                        <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)}>
+                          Siguiente: Autorización
+                        </Button>
+                        <Button type="submit" disabled={inscribirMutation.isPending}>
+                          Registrar sin firma
                         </Button>
                       </div>
-                    ) : (
-                      <SignaturePad onSave={(base64) => setSignatureBase64(base64)} />
-                    )}
-                  </div>
-                  <div className="flex justify-between items-center pt-4">
-                    <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)}>
-                      Atrás
-                    </Button>
-                    <Button type="submit" disabled={inscribirMutation.isPending}>
-                      {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción"}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
-    </div>
+                    </>
+                  ) : (
+                    <div className="space-y-4">
+                      <p className="text-sm font-medium">Texto de Autorización:</p>
+                      <div className="text-xs text-muted-foreground bg-muted p-4 rounded-lg border leading-relaxed max-h-[150px] overflow-y-auto">
+                        Yo autorizo la participación en el <strong>{evento.nombre}</strong> el día <strong>{evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : '___'}</strong> en el <strong>{evento.lugar || 'lugar designado'}</strong>. Entiendo y acepto las condiciones de participación.
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Firma del Responsable</Label>
+                        {signatureBase64 ? (
+                          <div className="border rounded bg-white p-2 relative group">
+                            <img src={signatureBase64} alt="Firma" className="max-h-[100px] mx-auto" />
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="icon"
+                              className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => setSignatureBase64(null)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <SignaturePad onSave={(base64) => setSignatureBase64(base64)} />
+                        )}
+                      </div>
+                      <div className="flex justify-between items-center pt-4">
+                        <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)}>
+                          Atrás
+                        </Button>
+                        <Button type="submit" disabled={inscribirMutation.isPending}>
+                          {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
 
         <Card>
           <CardContent className="p-0">
@@ -934,11 +1156,11 @@ export default function EventoDetailPage() {
                                   }}>
                                     Confirmar Cancelación
                                   </Button>
-                                </DialogFooter>
+</DialogFooter>
                               </div>
                             </DialogContent>
                           </Dialog>
-                          <Button
+                            <Button
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-destructive"

@@ -11,6 +11,7 @@ const {
   updateInscripcionAsistencia,
   deleteInscripcion,
   getEventoSummary,
+  getEventoDashboard,
   listInscripcionPagos,
   createInscripcionPago,
   cancelInscripcion,
@@ -186,6 +187,11 @@ async function handleGetEventoSummary(req, res) {
   sendJson(res, 200, await getEventoSummary(id));
 }
 
+async function handleGetEventoDashboard(req, res) {
+  const id = parseId(req.url);
+  sendJson(res, 200, await getEventoDashboard(id));
+}
+
 async function handleListInscripcionPagos(req, res) {
   const id = parseId(req.url);
   sendJson(res, 200, await listInscripcionPagos(id));
@@ -252,6 +258,7 @@ module.exports = {
   handleUpdateInscripcionAsistencia,
   handleDeleteInscripcion,
   handleGetEventoSummary,
+  handleGetEventoDashboard,
   handleListInscripcionPagos,
   handleCreateInscripcionPago,
   handleCancelInscripcion,

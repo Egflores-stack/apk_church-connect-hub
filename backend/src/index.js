@@ -43,6 +43,7 @@ const {
   handleUpdateInscripcionAsistencia,
   handleDeleteInscripcion,
   handleGetEventoSummary,
+  handleGetEventoDashboard,
   handleListInscripcionPagos,
   handleCreateInscripcionPago,
   handleCancelInscripcion,
@@ -779,6 +780,12 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "eventos.manage");
       if (!auth) return;
       await handleCreateEvento(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/eventos/") && pathname.endsWith("/dashboard") && req.method === "GET") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleGetEventoDashboard(req, res);
       return;
     }
     if (pathname.startsWith("/api/eventos/") && pathname.endsWith("/summary") && req.method === "GET") {

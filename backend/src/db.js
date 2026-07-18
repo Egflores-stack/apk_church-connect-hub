@@ -2317,6 +2317,100 @@ async function getEventoSummary(eventoId) {
   };
 }
 
+async function getEventoDashboard(eventoId) {
+  // Get basic summary
+  const summary = await getEventoSummary(eventoId);
+  const evento = await getEventoById(eventoId);
+  
+  // Get detailed payment breakdown
+  const paymentStats = await query(
+    `SELECT
+       estado_pago,
+       COUNT(*)::int as cantidad,
+       SUM(monto_pagado)::decimal as total_monto
+     FROM evento_inscripciones
+     WHERE evento_id = $1 AND estado_pago != 'cancelado'
+     GROUP BY estado_pago`,
+    [eventoId]
+  );
+
+  // Get attendance breakdown
+  const attendanceStats = await query(
+    `SELECT
+       SUM(CASE WHEN asistio = TRUE THEN 1 ELSE 0 END)::int as asistieron,
+       SUM(CASE WHEN asistio = FALSE THEN 1 ELSE 0 END)::int as no_asistieron,
+       SUM(CASE WHEN asistio IS NULL THEN 1 ELSE 0 END)::int as sin_marcar
+     FROM evento_inscripciones
+     WHERE evento_id = $1 AND estado_pago != 'cancelado'`,
+    [eventoId]
+  );
+
+  // Get group/aula breakdown
+  const groupStats = await query(
+    `SELECT
+       COALESCE(grupo, 'Sin aula') as grupo,
+       COUNT(*)::int as cantidad
+     FROM evento_inscripciones
+     WHERE evento_id = $1 AND estado_pago != 'cancelado'
+     GROUP BY grupo
+     ORDER BY cantidad DESC`,
+    [eventoId]
+  );
+
+  // Calculate expected total
+  const inversion = Number(evento?.inversion || 0);
+  const cuposLimite = evento?.cuposLimite;
+  const totalInscritos = summary.totalInscritos;
+  const totalEsperado = cuposLimite ? cuposLimite * inversion : totalInscritos * inversion;
+  const totalRecaudado = summary.totalRecaudado;
+  const saldoPendiente = totalEsperado - totalRecaudado;
+
+  // Build payment breakdown
+  const porEstadoPago = {
+    pendiente: 0,
+    pagado: 0,
+    abono: 0,
+    exonerado: 0,
+    cancelado: 0,
+  };
+  
+  paymentStats.rows.forEach(row => {
+    if (porEstadoPago.hasOwnProperty(row.estado_pago)) {
+      porEstadoPago[row.estado_pago] = row.cantidad;
+    }
+  });
+
+  // Get canceled count separately
+  const canceledStats = await query(
+    `SELECT COUNT(*)::int as cancelados FROM evento_inscripciones WHERE evento_id = $1 AND estado_pago = 'cancelado'`,
+    [eventoId]
+  );
+  porEstadoPago.cancelado = canceledStats.rows[0]?.cancelados || 0;
+
+  const attendance = attendanceStats.rows[0] || { asistieron: 0, no_asistieron: 0, sin_marcar: 0 };
+  const eventoFecha = evento?.fecha ? new Date(evento.fecha) : null;
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const eventoYaPaso = eventoFecha && eventoFecha < hoy;
+
+  return {
+    ...summary,
+    totalEsperado: Number(totalEsperado),
+    saldoPendiente: Number(saldoPendiente),
+    porEstadoPago,
+    asistencia: {
+      asistieron: Number(attendance.asistieron || 0),
+      noAsistieron: eventoYaPaso ? Number(attendance.no_asistieron || 0) : 0,
+      sinMarcar: eventoYaPaso ? Number(attendance.sin_marcar || 0) : totalInscritos,
+      eventoYaPaso,
+    },
+    porGrupo: groupStats.rows.map(row => ({
+      grupo: row.grupo,
+      cantidad: Number(row.cantidad),
+    })),
+  };
+}
+
 async function listInscripcionPagos(inscripcionId) {
   const result = await query(
     `SELECT * FROM evento_pagos WHERE inscripcion_id = $1 ORDER BY creado_en DESC`,
@@ -2503,6 +2597,7 @@ module.exports = {
   updateInscripcionAsistencia,
   deleteInscripcion,
   getEventoSummary,
+  getEventoDashboard,
   listInscripcionPagos,
   createInscripcionPago,
   cancelInscripcion,
