@@ -290,7 +290,7 @@ export default function DashboardPage() {
         if (!mounted) {
           return;
         }
-
+      
         setDashboard(dashboardData);
         setReport(reportData);
         setUpcomingBirthdays(birthdaysData);
