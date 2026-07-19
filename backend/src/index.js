@@ -49,6 +49,7 @@ const {
   handleCancelInscripcion,
   handleUpdateAutorizacionFisica,
   handleUpdateInscripcionDigital,
+  handleEventoCheckin,
 } = require("./routes/eventos");
 
 // WebSocket
@@ -807,6 +808,12 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "eventos.manage");
       if (!auth) return;
       await handleGetEventoSummary(req, res);
+      return;
+    }
+    if (pathname.startsWith("/api/eventos/") && pathname.endsWith("/checkin") && req.method === "POST") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleEventoCheckin(req, res);
       return;
     }
     if (pathname.startsWith("/api/eventos/") && pathname.endsWith("/inscripciones") && req.method === "GET") {

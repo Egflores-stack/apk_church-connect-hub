@@ -45,6 +45,7 @@ import {
   BarChart2,
   ArrowUpRight,
   ArrowDownRight,
+  QrCode,
 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -654,6 +655,10 @@ export default function EventoDetailPage() {
               <Download className="mr-2 h-4 w-4" />
               Excel
             </Button>
+            <Button variant="outline" className="border-emerald-500 text-emerald-600 hover:bg-emerald-50" onClick={() => navigate(`/eventos/${eventoId}/checkin`)}>
+              <QrCode className="mr-2 h-4 w-4" />
+              Escanear Check-in
+            </Button>
             <Dialog open={isAsistenciaModalOpen} onOpenChange={setIsAsistenciaModalOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" className="border-primary text-primary hover:bg-primary/10">
@@ -725,6 +730,7 @@ export default function EventoDetailPage() {
                       <div className="space-y-2">
                         <Label htmlFor="ninoSearch">Seleccionar Niño Registrado (Opcional)</Label>
                         <div className="relative" ref={ninoDropdownRef}>
+                          <Command className="rounded-lg border shadow-none">
                           <div className="relative">
                             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
@@ -736,7 +742,8 @@ export default function EventoDetailPage() {
                               aria-label="Buscar niño registrado"
                               className="h-10"
                             />
-                            <CommandList className="max-h-60">
+                          </div>
+                          <CommandList className="max-h-60">
                               <CommandEmpty>
                                 {ninoSearchQuery.length >= 2 && !isSearchingNinos ? (
                                   "No se encontraron niños con ese nombre"

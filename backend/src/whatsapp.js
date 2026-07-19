@@ -229,6 +229,36 @@ async function sendWhatsAppDirectly(phone, message, tipo = 'Notificación') {
 }
 
 /**
+ * Send an image directly via Baileys
+ */
+async function sendWhatsAppImageDirectly(phone, imageBuffer, caption = '', tipo = 'Notificación') {
+  if (!sock || connectionStatus !== "connected") {
+    const errMsg = "WhatsApp no está conectado.";
+    console.error(`[whatsapp] ${errMsg} Imagen no enviada a ${phone}`);
+    await logWhatsApp(phone, caption || '(imagen)', false, errMsg, tipo);
+    return false;
+  }
+
+  try {
+    const jid = `${phone}@s.whatsapp.net`;
+    console.log(`[whatsapp] Enviando imagen a ${jid}...`);
+
+    await sock.sendMessage(jid, {
+      image: imageBuffer,
+      caption: caption,
+    });
+
+    await logWhatsApp(phone, caption || '(imagen)', true, null, tipo);
+    console.log(`[whatsapp] Imagen enviada con éxito a ${phone}`);
+    return true;
+  } catch (err) {
+    console.error(`[whatsapp] Error al enviar imagen a ${phone}:`, err.message);
+    await logWhatsApp(phone, caption || '(imagen)', false, err.message, tipo);
+    return false;
+  }
+}
+
+/**
  * Process queue sequentially with random delay
  */
 async function processQueue() {
@@ -237,9 +267,11 @@ async function processQueue() {
 
   while (messageQueue.length > 0) {
     const item = messageQueue.shift();
-    const { phone, message, tipo, resolve } = item;
+    const { phone, message, tipo, resolve, imageBuffer, caption } = item;
 
-    const result = await sendWhatsAppDirectly(phone, message, tipo);
+    const result = imageBuffer
+      ? await sendWhatsAppImageDirectly(phone, imageBuffer, caption, tipo)
+      : await sendWhatsAppDirectly(phone, message, tipo);
     resolve(result);
 
     // Apply random delay between 3 and 8 seconds
@@ -259,6 +291,37 @@ function queueWhatsApp(phone, message, tipo = 'Notificación') {
     messageQueue.push({ phone, message, tipo, resolve });
     processQueue();
   });
+}
+
+/**
+ * Queue image for transmission
+ */
+function queueWhatsAppImage(phone, imageBuffer, caption = '', tipo = 'Notificación') {
+  return new Promise((resolve) => {
+    messageQueue.push({ phone, imageBuffer, caption, tipo, resolve, message: '(imagen)' });
+    processQueue();
+  });
+}
+
+/**
+ * Central function to send a WhatsApp image
+ */
+async function enviarWhatsAppImage(numero, imageBuffer, caption = '', tipo = 'Notificación') {
+  const cleanPhone = normalizarTelefono(numero);
+  if (!cleanPhone) {
+    await logWhatsApp(String(numero), caption || '(imagen)', false, `Número inválido: "${numero}"`, tipo);
+    return false;
+  }
+
+  const countToday = await getSentCountToday();
+  if (countToday >= DAILY_LIMIT) {
+    const limitMsg = `Límite diario de mensajes alcanzado (${DAILY_LIMIT}).`;
+    console.warn(`[whatsapp] ${limitMsg} Imagen no enviada a ${cleanPhone}`);
+    await logWhatsApp(cleanPhone, caption || '(imagen)', false, limitMsg, tipo);
+    return false;
+  }
+
+  return queueWhatsAppImage(cleanPhone, imageBuffer, caption, tipo);
 }
 
 /**
@@ -354,6 +417,7 @@ async function desvincularWhatsApp() {
 module.exports = {
   connectToWhatsApp,
   enviarWhatsApp,
+  enviarWhatsAppImage,
   normalizarTelefono,
   getWhatsAppStatus,
   desvincularWhatsApp

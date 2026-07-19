@@ -118,7 +118,7 @@ async function handleCreateInscripcion(req, res) {
   }
   const inscripcion = await createInscripcion(payload);
 
-  // Try to send WhatsApp notification
+  // Try to send WhatsApp notification (text + QR image)
   const evento = await getEventoById(payload.eventoId);
   if (evento && inscripcion.telefonoResponsable) {
     notifyEventRegistration(inscripcion, evento).catch(err => {
@@ -245,6 +245,63 @@ async function handleUpdateInscripcionDigital(req, res) {
   sendJson(res, 200, updated);
 }
 
+async function handleEventoCheckin(req, res) {
+  const eventoId = parseId(req.url);
+  const payload = await readJsonBody(req);
+  const { qrData } = payload;
+
+  if (!qrData) {
+    sendError(res, 400, "Falta el dato qrData del código QR escaneado.");
+    return;
+  }
+
+  const { parseQrPayload, verifyToken } = require("../qr");
+  const { getInscripcionById, updateInscripcionAsistencia } = require("../db");
+
+  const parsed = parseQrPayload(qrData);
+  if (!parsed) {
+    sendError(res, 400, "Código QR inválido o no reconocido.");
+    return;
+  }
+
+  if (parsed.eventoId !== eventoId) {
+    sendError(res, 400, "Este código QR no corresponde a este evento.");
+    return;
+  }
+
+  const inscripcion = await getInscripcionById(parsed.inscripcionId);
+  if (!inscripcion) {
+    sendError(res, 404, "Inscripción no encontrada.");
+    return;
+  }
+
+  if (!verifyToken(parsed.token, inscripcion.qrToken)) {
+    sendError(res, 400, "Código QR inválido o alterado.");
+    return;
+  }
+
+  if (inscripcion.asistio) {
+    sendJson(res, 200, {
+      alreadyCheckedIn: true,
+      message: `Este niño ya fue registrado como presente.`,
+      inscripcion,
+    });
+    return;
+  }
+
+  const updated = await updateInscripcionAsistencia(parsed.inscripcionId, true);
+  if (!updated) {
+    sendError(res, 500, "Error al marcar asistencia.");
+    return;
+  }
+
+  sendJson(res, 200, {
+    alreadyCheckedIn: false,
+    message: `✅ ${updated.nombreNino} marcado como presente.`,
+    inscripcion: updated,
+  });
+}
+
 module.exports = {
   handleListEventos,
   handleGetEvento,
@@ -264,4 +321,5 @@ module.exports = {
   handleCancelInscripcion,
   handleUpdateAutorizacionFisica,
   handleUpdateInscripcionDigital,
+  handleEventoCheckin,
 };

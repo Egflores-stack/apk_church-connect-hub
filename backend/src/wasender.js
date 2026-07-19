@@ -1,5 +1,5 @@
 const { getNotificationSettings } = require("./reminders");
-const { enviarWhatsApp } = require("./whatsapp");
+const { enviarWhatsApp, enviarWhatsAppImage } = require("./whatsapp");
 
 /**
  * Envia un mensaje de WhatsApp a traves de la integración Baileys
@@ -120,7 +120,26 @@ async function notifyEventRegistration(inscripcion, evento) {
 📍 Lugar: ${evento.lugar || 'el ministerio'}
 💰 Inversión: ${evento.moneda || 'C$'}${evento.inversion}
 Para más información contacta al coordinador.`;
-  return sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
+  
+  // Send text confirmation first
+  const textResult = await sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
+
+  // Then send QR image for check-in
+  try {
+    const { generateQrImage, buildQrPayload } = require("./qr");
+    if (inscripcion.qrToken) {
+      const qrPayload = buildQrPayload(evento.id, inscripcion.id, inscripcion.qrToken);
+      const qrDataUrl = await generateQrImage(qrPayload);
+      const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, "");
+      const imageBuffer = Buffer.from(base64Data, "base64");
+      const caption = `📱 Guarda esta imagen. Preséntala el día del evento para agilizar el ingreso de ${inscripcion.nombreNino}.`;
+      await enviarWhatsAppImage(inscripcion.telefonoResponsable, imageBuffer, caption, 'Notificación');
+    }
+  } catch (err) {
+    console.error("[wasender] Error al enviar QR por WhatsApp:", err.message);
+  }
+
+  return textResult;
 }
 
 /**
