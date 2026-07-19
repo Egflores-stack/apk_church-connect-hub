@@ -9,6 +9,7 @@ const {
   updateInscripcion,
   updateInscripcionPayment,
   updateInscripcionAsistencia,
+  updateInscripcionRetiro,
   deleteInscripcion,
   getEventoSummary,
   getEventoDashboard,
@@ -302,6 +303,64 @@ async function handleEventoCheckin(req, res) {
   });
 }
 
+async function handleEventoRetiro(req, res) {
+  const eventoId = parseId(req.url);
+  const payload = await readJsonBody(req);
+  const { qrData } = payload;
+
+  if (!qrData) {
+    sendError(res, 400, "Falta el dato qrData del código QR escaneado.");
+    return;
+  }
+
+  const { parseQrPayload, verifyToken } = require("../qr");
+  const { getInscripcionById } = require("../db");
+
+  const parsed = parseQrPayload(qrData);
+  if (!parsed) {
+    sendError(res, 400, "Código QR inválido o no reconocido.");
+    return;
+  }
+
+  if (parsed.eventoId !== eventoId) {
+    sendError(res, 400, "Este código QR no corresponde a este evento.");
+    return;
+  }
+
+  const inscripcion = await getInscripcionById(parsed.inscripcionId);
+  if (!inscripcion) {
+    sendError(res, 404, "Inscripción no encontrada.");
+    return;
+  }
+
+  if (!verifyToken(parsed.token, inscripcion.qrToken)) {
+    sendError(res, 400, "Código QR inválido o alterado.");
+    return;
+  }
+
+  const result = await updateInscripcionRetiro(parsed.inscripcionId);
+
+  if (result.error) {
+    sendError(res, 400, result.error);
+    return;
+  }
+
+  if (result.alreadyRetirado) {
+    sendJson(res, 200, {
+      alreadyRetirado: true,
+      message: result.message,
+      inscripcion: result.inscripcion,
+    });
+    return;
+  }
+
+  sendJson(res, 200, {
+    alreadyRetirado: false,
+    message: `✅ ${result.inscripcion.nombreNino} marcado como retirado.`,
+    inscripcion: result.inscripcion,
+  });
+}
+
 module.exports = {
   handleListEventos,
   handleGetEvento,
@@ -322,4 +381,5 @@ module.exports = {
   handleUpdateAutorizacionFisica,
   handleUpdateInscripcionDigital,
   handleEventoCheckin,
+  handleEventoRetiro,
 };

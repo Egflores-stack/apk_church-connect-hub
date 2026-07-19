@@ -186,6 +186,8 @@ function mapInscripcion(row) {
     parentescoResponsable: row.parentesco_responsable,
     parentescoOtroDetalle: row.parentesco_otro_detalle,
     qrToken: row.qr_token,
+    retirado: row.retirado || false,
+    retiradoAt: row.retirado_at || null,
   };
 }
 
@@ -2290,6 +2292,24 @@ async function updateInscripcionAsistencia(id, asistio) {
   return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
 }
 
+async function updateInscripcionRetiro(id) {
+  const current = await getInscripcionById(id);
+  if (!current) {
+    return { error: "Inscripción no encontrada." };
+  }
+  if (!current.asistio) {
+    return { error: "Este niño no ha sido marcado como presente (check-in de entrada). Debe hacer check-in antes de registrar el retiro." };
+  }
+  if (current.retirado) {
+    return { alreadyRetirado: true, inscripcion: current, message: `Este niño ya fue retirado a las ${current.retiradoAt ? new Date(current.retiradoAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : ''}.` };
+  }
+  const result = await query(
+    `UPDATE evento_inscripciones SET retirado = TRUE, retirado_at = NOW() WHERE id = $1 RETURNING *`,
+    [id]
+  );
+  return { inscripcion: result.rows[0] ? mapInscripcion(result.rows[0]) : null };
+}
+
 async function deleteInscripcion(id) {
   const result = await query("DELETE FROM evento_inscripciones WHERE id = $1", [id]);
   return result.rowCount > 0;
@@ -2304,7 +2324,8 @@ async function getEventoSummary(eventoId) {
        SUM(CASE WHEN estado_pago = 'exonerado' THEN 1 ELSE 0 END)::int AS exonerados,
        SUM(CASE WHEN estado_pago = 'abono' THEN 1 ELSE 0 END)::int AS abonos,
        SUM(CASE WHEN estado_pago != 'cancelado' THEN monto_pagado ELSE 0 END)::decimal AS total_recaudado,
-       SUM(CASE WHEN estado_pago != 'cancelado' AND asistio = TRUE THEN 1 ELSE 0 END)::int AS total_asistentes
+       SUM(CASE WHEN estado_pago != 'cancelado' AND asistio = TRUE THEN 1 ELSE 0 END)::int AS total_asistentes,
+       SUM(CASE WHEN estado_pago != 'cancelado' AND retirado = TRUE THEN 1 ELSE 0 END)::int AS total_retirados
      FROM evento_inscripciones
      WHERE evento_id = $1`,
     [eventoId]
@@ -2321,6 +2342,8 @@ async function getEventoSummary(eventoId) {
     abonos: row.abonos || 0,
     totalRecaudado: Number(row.total_recaudado || 0),
     totalAsistentes: row.total_asistentes || 0,
+    totalRetirados: row.total_retirados || 0,
+    totalEnElEvento: (row.total_asistentes || 0) - (row.total_retirados || 0),
     cuposLimite: evento?.cuposLimite || null,
     cuposDisponibles: evento?.cuposLimite ? Math.max(0, evento.cuposLimite - (row.total_inscritos || 0)) : null,
   };
@@ -2343,12 +2366,14 @@ async function getEventoDashboard(eventoId) {
     [eventoId]
   );
 
-  // Get attendance breakdown
+  // Get attendance breakdown (with retiro stats)
   const attendanceStats = await query(
     `SELECT
        SUM(CASE WHEN asistio = TRUE THEN 1 ELSE 0 END)::int as asistieron,
        SUM(CASE WHEN asistio = FALSE THEN 1 ELSE 0 END)::int as no_asistieron,
-       SUM(CASE WHEN asistio IS NULL THEN 1 ELSE 0 END)::int as sin_marcar
+       SUM(CASE WHEN asistio IS NULL THEN 1 ELSE 0 END)::int as sin_marcar,
+       SUM(CASE WHEN retirado = TRUE THEN 1 ELSE 0 END)::int as retirados,
+       SUM(CASE WHEN asistio = TRUE AND (retirado = FALSE OR retirado IS NULL) THEN 1 ELSE 0 END)::int as en_el_evento
      FROM evento_inscripciones
      WHERE evento_id = $1 AND estado_pago != 'cancelado'`,
     [eventoId]
@@ -2396,7 +2421,7 @@ async function getEventoDashboard(eventoId) {
   );
   porEstadoPago.cancelado = canceledStats.rows[0]?.cancelados || 0;
 
-  const attendance = attendanceStats.rows[0] || { asistieron: 0, no_asistieron: 0, sin_marcar: 0 };
+  const attendance = attendanceStats.rows[0] || { asistieron: 0, no_asistieron: 0, sin_marcar: 0, retirados: 0, en_el_evento: 0 };
   const eventoFecha = evento?.fecha ? new Date(evento.fecha) : null;
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
@@ -2411,6 +2436,8 @@ async function getEventoDashboard(eventoId) {
       asistieron: Number(attendance.asistieron || 0),
       noAsistieron: eventoYaPaso ? Number(attendance.no_asistieron || 0) : 0,
       sinMarcar: eventoYaPaso ? Number(attendance.sin_marcar || 0) : totalInscritos,
+      retirados: Number(attendance.retirados || 0),
+      enElEvento: Number(attendance.en_el_evento || 0),
       eventoYaPaso,
     },
     porGrupo: groupStats.rows.map(row => ({
@@ -2605,6 +2632,7 @@ module.exports = {
   updateInscripcion,
   updateInscripcionPayment,
   updateInscripcionAsistencia,
+  updateInscripcionRetiro,
   deleteInscripcion,
   getEventoSummary,
   getEventoDashboard,

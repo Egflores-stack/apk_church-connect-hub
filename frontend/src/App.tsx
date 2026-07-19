@@ -19,6 +19,7 @@ import ChatsPage from "./pages/ChatsPage";
 import EventosPage from "./pages/EventosPage";
 import EventoDetailPage from "./pages/EventoDetailPage";
 import CheckinPage from "./pages/CheckinPage";
+import RetiroPage from "./pages/RetiroPage";
 import AsistenteIaPage from "./pages/AsistenteIaPage";
 import CoordinadoresPage from "./pages/CoordinadoresPage";
 import NotFound from "./pages/NotFound";
@@ -40,6 +41,7 @@ function AppRoutes() {
       <Route path="/eventos" element={<ProtectedRoute><EventosPage /></ProtectedRoute>} />
       <Route path="/eventos/:id" element={<ProtectedRoute><EventoDetailPage /></ProtectedRoute>} />
       <Route path="/eventos/:id/checkin" element={<ProtectedRoute><CheckinPage /></ProtectedRoute>} />
+      <Route path="/eventos/:id/retiro" element={<ProtectedRoute><RetiroPage /></ProtectedRoute>} />
       <Route path="/coordinadores" element={<ProtectedRoute><CoordinadoresPage /></ProtectedRoute>} />
       <Route path="/walkie-talkie" element={<ProtectedRoute><ChatsPage /></ProtectedRoute>} />
       <Route path="/asistente-ia" element={<ProtectedRoute><AsistenteIaPage /></ProtectedRoute>} />

@@ -140,7 +140,7 @@ export default function EventoDetailPage() {
     enabled: hasAccess,
   });
 
-  // MEJORA 1: Buscador de niÃ±os en tiempo real
+  // MEJORA 1: Buscador de niños en tiempo real
   useEffect(() => {
     let timeoutId: ReturnType<typeof setTimeout>;
     if (ninoSearchQuery.trim().length >= 2) {
@@ -166,7 +166,7 @@ export default function EventoDetailPage() {
     return () => clearTimeout(timeoutId);
   }, [ninoSearchQuery]);
 
-  // MEJORA 2: Autocompletar campos al seleccionar un niÃ±o
+  // MEJORA 2: Autocompletar campos al seleccionar un niño
   useEffect(() => {
     if (selectedNino) {
       const edadCalculada = selectedNino.fechaNacimiento
@@ -207,7 +207,7 @@ export default function EventoDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       setIsInscribirModalOpen(false);
       setSelectedNinoId(null);
-      toast.success("InscripciÃ³n realizada exitosamente");
+      toast.success("Inscripción realizada exitosamente");
     },
     onError: (error: any) => {
       toast.error("Error al inscribir: " + error.message);
@@ -238,7 +238,7 @@ export default function EventoDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
-      toast.success("InscripciÃ³n eliminada");
+      toast.success("Inscripción eliminada");
     },
   });
 
@@ -262,7 +262,7 @@ export default function EventoDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
-      toast.success("InscripciÃ³n cancelada");
+      toast.success("Inscripción cancelada");
     },
   });
 
@@ -271,7 +271,7 @@ export default function EventoDetailPage() {
       updateInscripcionDigital(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
-      toast.success("AutorizaciÃ³n digital guardada");
+      toast.success("Autorización digital guardada");
     },
   });
 
@@ -280,7 +280,7 @@ export default function EventoDetailPage() {
       updateAutorizacionFisica(id, autorizacionFisica),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
-      toast.success("Estado de autorizaciÃ³n fÃ­sica actualizado");
+      toast.success("Estado de autorización física actualizado");
     },
   });
 
@@ -316,7 +316,7 @@ export default function EventoDetailPage() {
     doc.setFontSize(18);
     doc.text("MINISTERIO INFANTIL LIDERA", pageWidth / 2, 20, { align: "center" });
     doc.setFontSize(14);
-    doc.text("AutorizaciÃ³n de ParticipaciÃ³n", pageWidth / 2, 30, { align: "center" });
+    doc.text("Autorización de Participación", pageWidth / 2, 30, { align: "center" });
 
     // Event Info
     doc.setFontSize(11);
@@ -328,22 +328,22 @@ export default function EventoDetailPage() {
     doc.line(20, 65, pageWidth - 20, 65);
     doc.text(`Datos del Participante:`, 20, 72);
     doc.text(`Nombre: ${ins.nombreNino}`, 25, 79);
-    doc.text(`Edad: ${ins.edad} aÃ±os`, 25, 86);
+    doc.text(`Edad: ${ins.edad} años`, 25, 86);
     doc.text(`Aula: ${ins.grupo || "Sin definir"}`, 25, 93);
 
     doc.text(`Datos del Responsable:`, 20, 105);
     doc.text(`Nombre: ${ins.responsable || "Sin definir"}`, 25, 112);
-    doc.text(`TelÃ©fono: ${ins.telefonoResponsable || "Sin definir"}`, 25, 119);
+    doc.text(`Teléfono: ${ins.telefonoResponsable || "Sin definir"}`, 25, 119);
 
     // Authorization Text
     doc.line(20, 125, pageWidth - 20, 125);
     doc.setFontSize(12);
-    const authText = `Yo, ${ins.responsable || "____________________"}, autorizo la participaciÃ³n de ${ins.nombreNino} en el ${evento.nombre} el ${evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es }) : '___'} en el ${evento.lugar || 'lugar designado'}.`;
+    const authText = `Yo, ${ins.responsable || "____________________"}, autorizo la participación de ${ins.nombreNino} en el ${evento.nombre} el ${evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es }) : '___'} en el ${evento.lugar || 'lugar designado'}.`;
     const splitText = doc.splitTextToSize(authText, pageWidth - 40);
     doc.text(splitText, 20, 135);
 
     // Signature Space
-    doc.text("Firma FÃ­sica:", 20, 170);
+    doc.text("Firma Física:", 20, 170);
     doc.line(20, 190, 100, 190);
     doc.text("Nombre y Firma del Responsable", 20, 195);
 
@@ -362,14 +362,14 @@ export default function EventoDetailPage() {
     if (!inscripciones || (Array.isArray(inscripciones) && inscripciones.length === 0)) return;
 
     const data = (Array.isArray(inscripciones) ? inscripciones : []).map(ins => ({
-      "Nombre del NiÃ±o": ins.nombreNino,
+      "Nombre del Niño": ins.nombreNino,
       "Edad": ins.edad,
       "Aula": ins.grupo,
       "Responsable": ins.responsable,
-      "TelÃ©fono": ins.telefonoResponsable,
+      "Teléfono": ins.telefonoResponsable,
       "Estado de Pago": ins.estadoPago,
       "Monto Pagado": ins.montoPagado,
-      "AsistiÃ³": ins.asistio ? "SÃ" : "NO",
+      "Asistió": ins.asistio ? "SÍ" : "NO",
       "Fecha Registro": ins.creadoEn ? format(new Date(ins.creadoEn), "dd/MM/yyyy HH:mm") : ""
     }));
 
@@ -420,7 +420,7 @@ export default function EventoDetailPage() {
           </div>
         </div>
 
-        {/* DASHBOARD DE EVENTOS - NUEVA SECCIÃ“N */}
+        {/* DASHBOARD DE EVENTOS - NUEVA SECCIÓN */}
         <div className="space-y-6">
           {/* Row 1: KPIs principales */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -476,7 +476,7 @@ export default function EventoDetailPage() {
             {/* Financial Progress Card */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">RecaudaciÃ³n</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Recaudación</CardTitle>
                 <Wallet className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent className="space-y-4">
@@ -553,7 +553,7 @@ export default function EventoDetailPage() {
               <CardContent>
                 {!asistencia.eventoYaPaso ? (
                   <div className="text-center py-6 text-muted-foreground">
-                    <p className="font-medium">El evento aÃºn no ha ocurrido</p>
+                    <p className="font-medium">El evento aún no ha ocurrido</p>
                     <p className="text-sm mt-1">Total inscritos: {totalInscritos}</p>
                   </div>
                 ) : (
@@ -717,18 +717,18 @@ export default function EventoDetailPage() {
               <DialogTrigger asChild>
                 <Button>
                   <UserPlus className="mr-2 h-4 w-4" />
-                  Inscribir NiÃ±o
+                  Inscribir Niño
                 </Button>
               </DialogTrigger>
               <DialogContent className={cn("sm:max-w-[500px] transition-all", showSignaturePad && "sm:max-w-[600px]")}>
                 <DialogHeader>
-                  <DialogTitle>{showSignaturePad ? "AutorizaciÃ³n Digital" : "Nueva InscripciÃ³n"}</DialogTitle>
+                  <DialogTitle>{showSignaturePad ? "Autorización Digital" : "Nueva Inscripción"}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleInscribir} className="space-y-4 pt-4">
                   {!showSignaturePad ? (
                     <>
                       <div className="space-y-2">
-                        <Label htmlFor="ninoSearch">Seleccionar NiÃ±o Registrado (Opcional)</Label>
+                        <Label htmlFor="ninoSearch">Seleccionar Niño Registrado (Opcional)</Label>
                         <div className="relative" ref={ninoDropdownRef}>
                           {ninoSearchQuery.length > 0 && (
                             <div className="rounded-lg border shadow-none max-h-60 overflow-auto">
@@ -785,7 +785,7 @@ export default function EventoDetailPage() {
                       {selectedNinoId && (
                         <div className="flex items-center justify-between p-2 rounded-md bg-blue-50 border border-blue-200 text-xs text-blue-700">
                           <span className="font-medium">
-                            âœ“ NiÃ±o seleccionado: {formData.nombreNino}
+                            âœ“ Niño seleccionado: {formData.nombreNino}
                           </span>
                           <Button
                             type="button"
@@ -855,7 +855,7 @@ export default function EventoDetailPage() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="telefonoResponsable">TelÃ©fono</Label>
+                          <Label htmlFor="telefonoResponsable">Teléfono</Label>
                           <Input
                             id="telefonoResponsable"
                             name="telefonoResponsable"
@@ -875,10 +875,10 @@ export default function EventoDetailPage() {
                           onChange={(e) => setFormData({ ...formData, parentescoResponsable: e.target.value })}
                         >
                           <option value="">Seleccionar parentesco</option>
-                          <option value="PapÃ¡">PapÃ¡</option>
-                          <option value="MamÃ¡">MamÃ¡</option>
-                          <option value="TÃ­o">TÃ­o</option>
-                          <option value="TÃ­a">TÃ­a</option>
+                          <option value="Papá">Papá</option>
+                          <option value="Mamá">Mamá</option>
+                          <option value="Tío">Tío</option>
+                          <option value="Tía">Tía</option>
                           <option value="Abuelo">Abuelo</option>
                           <option value="Abuela">Abuela</option>
                           <option value="Otro">Otro</option>
@@ -931,7 +931,7 @@ export default function EventoDetailPage() {
                           Cancelar
                         </Button>
                         <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)}>
-                          Siguiente: AutorizaciÃ³n
+                          Siguiente: Autorización
                         </Button>
                         <Button type="submit" disabled={inscribirMutation.isPending}>
                           Registrar sin firma
@@ -940,9 +940,9 @@ export default function EventoDetailPage() {
                     </>
                   ) : (
                     <div className="space-y-4">
-                      <p className="text-sm font-medium">Texto de AutorizaciÃ³n:</p>
+                      <p className="text-sm font-medium">Texto de Autorización:</p>
                       <div className="text-xs text-muted-foreground bg-muted p-4 rounded-lg border leading-relaxed max-h-[150px] overflow-y-auto">
-                        Yo autorizo la participaciÃ³n en el <strong>{evento.nombre}</strong> el dÃ­a <strong>{evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : '___'}</strong> en el <strong>{evento.lugar || 'lugar designado'}</strong>. Entiendo y acepto las condiciones de participaciÃ³n.
+                        Yo autorizo la participación en el <strong>{evento.nombre}</strong> el día <strong>{evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : '___'}</strong> en el <strong>{evento.lugar || 'lugar designado'}</strong>. Entiendo y acepto las condiciones de participación.
                       </div>
                       <div className="space-y-2">
                         <Label>Firma del Responsable</Label>
@@ -965,10 +965,10 @@ export default function EventoDetailPage() {
                       </div>
                       <div className="flex justify-between items-center pt-4">
                         <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)}>
-                          AtrÃ¡s
+                          Atrás
                         </Button>
                         <Button type="submit" disabled={inscribirMutation.isPending}>
-                          {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar InscripciÃ³n"}
+                          {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción"}
                         </Button>
                       </div>
                     </div>
@@ -985,11 +985,11 @@ export default function EventoDetailPage() {
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 border-b">
                   <tr>
-                    <th className="px-4 py-3 text-left font-medium">NiÃ±o</th>
+                    <th className="px-4 py-3 text-left font-medium">Niño</th>
                     <th className="px-4 py-3 text-left font-medium hidden md:table-cell">Aula</th>
                     <th className="px-4 py-3 text-left font-medium hidden sm:table-cell">Responsable</th>
                     <th className="px-4 py-3 text-left font-medium">Pago</th>
-                    <th className="px-4 py-3 text-left font-medium">AutorizaciÃ³n</th>
+                    <th className="px-4 py-3 text-left font-medium">Autorización</th>
                     <th className="px-4 py-3 text-left font-medium">Asistencia</th>
                     <th className="px-4 py-3 text-right font-medium">Acciones</th>
                   </tr>
@@ -1029,12 +1029,12 @@ export default function EventoDetailPage() {
                               <span className="text-[10px] uppercase">Digital</span>
                             </span>
                           ) : ins.autorizacionFisica ? (
-                            <span className="flex items-center gap-1 text-blue-600 font-medium" title="Firma FÃ­sica Recibida">
+                            <span className="flex items-center gap-1 text-blue-600 font-medium" title="Firma Física Recibida">
                               <FileCheck className="h-4 w-4" />
-                              <span className="text-[10px] uppercase">FÃ­sica</span>
+                              <span className="text-[10px] uppercase">Física</span>
                             </span>
                           ) : (
-                            <span className="flex items-center gap-1 text-amber-500 font-medium" title="Pendiente de AutorizaciÃ³n">
+                            <span className="flex items-center gap-1 text-amber-500 font-medium" title="Pendiente de Autorización">
                               <Clock className="h-4 w-4" />
                               <span className="text-[10px] uppercase">Pendiente</span>
                             </span>
@@ -1056,13 +1056,13 @@ export default function EventoDetailPage() {
                         <div className="flex justify-end gap-2">
                           <Dialog>
                             <DialogTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" title="AutorizaciÃ³n">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" title="Autorización">
                                 <FileText className="h-4 w-4" />
                               </Button>
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-[450px]">
                               <DialogHeader>
-                                <DialogTitle>AutorizaciÃ³n: {ins.nombreNino}</DialogTitle>
+                                <DialogTitle>Autorización: {ins.nombreNino}</DialogTitle>
                               </DialogHeader>
                               <div className="space-y-6 py-4">
                                 <div className="space-y-4">
@@ -1071,7 +1071,7 @@ export default function EventoDetailPage() {
                                       <FileText className="h-5 w-5 text-muted-foreground" />
                                       <div>
                                         <p className="text-sm font-medium">Formato para Imprimir</p>
-                                        <p className="text-xs text-muted-foreground">Genera un PDF con los datos para firma fÃ­sica.</p>
+                                        <p className="text-xs text-muted-foreground">Genera un PDF con los datos para firma física.</p>
                                       </div>
                                     </div>
                                     <Button size="sm" variant="outline" onClick={() => generatePDF(ins)}>
@@ -1099,7 +1099,7 @@ export default function EventoDetailPage() {
                                         </DialogHeader>
                                         <div className="py-4 space-y-4">
                                           <p className="text-xs italic text-muted-foreground bg-muted p-3 rounded">
-                                            Yo, {ins.responsable || 'el responsable'}, autorizo la participaciÃ³n de {ins.nombreNino} en el {evento.nombre} en el lugar y fecha indicados.
+                                            Yo, {ins.responsable || 'el responsable'}, autorizo la participación de {ins.nombreNino} en el {evento.nombre} en el lugar y fecha indicados.
                                           </p>
                                           <SignaturePad onSave={(base64) => {
                                             digitalAuthMutation.mutate({
@@ -1118,8 +1118,8 @@ export default function EventoDetailPage() {
                                     <div className="flex items-center gap-3">
                                       <FileCheck className="h-5 w-5 text-muted-foreground" />
                                       <div>
-                                        <p className="text-sm font-medium">AutorizaciÃ³n FÃ­sica</p>
-                                        <p className="text-xs text-muted-foreground">Marcar si ya se recibiÃ³ el papel firmado.</p>
+                                        <p className="text-sm font-medium">Autorización Física</p>
+                                        <p className="text-xs text-muted-foreground">Marcar si ya se recibió el papel firmado.</p>
                                       </div>
                                     </div>
                                     <input
@@ -1159,7 +1159,7 @@ export default function EventoDetailPage() {
                               <div className="space-y-6 py-4">
                                 <div className="grid grid-cols-3 gap-2 text-center border rounded-lg p-3 bg-muted/20">
                                   <div>
-                                    <p className="text-[10px] uppercase text-muted-foreground font-semibold">InversiÃ³n</p>
+                                    <p className="text-[10px] uppercase text-muted-foreground font-semibold">Inversión</p>
                                     <p className="text-sm font-bold">{evento.moneda}{Number(evento.inversion).toLocaleString()}</p>
                                   </div>
                                   <div>
@@ -1214,17 +1214,17 @@ export default function EventoDetailPage() {
 
                           <Dialog>
                             <DialogTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" title="Cancelar InscripciÃ³n" disabled={ins.estadoPago === 'cancelado'}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" title="Cancelar Inscripción" disabled={ins.estadoPago === 'cancelado'}>
                                 <Ban className="h-4 w-4" />
                               </Button>
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-[400px]">
                               <DialogHeader>
-                                <DialogTitle>Cancelar InscripciÃ³n: {ins.nombreNino}</DialogTitle>
+                                <DialogTitle>Cancelar Inscripción: {ins.nombreNino}</DialogTitle>
                               </DialogHeader>
                               <div className="space-y-4 py-4">
                                 <p className="text-sm text-muted-foreground">
-                                  Â¿EstÃ¡ seguro de cancelar esta inscripciÃ³n? Se marcarÃ¡ como cancelado y no contarÃ¡ en los cupos.
+                                  ¿Está seguro de cancelar esta inscripción? Se marcará como cancelado y no contará en los cupos.
                                 </p>
                                 <div className="space-y-2">
                                   <Label htmlFor="refundAmount">Monto a Devolver ({evento.moneda})</Label>
@@ -1232,7 +1232,7 @@ export default function EventoDetailPage() {
                                   <p className="text-[10px] text-muted-foreground">Total abonado actualmente: {evento.moneda}{ins.montoPagado}</p>
                                 </div>
                                 <div className="space-y-2">
-                                  <Label htmlFor="cancelNote">Motivo de CancelaciÃ³n</Label>
+                                  <Label htmlFor="cancelNote">Motivo de Cancelación</Label>
                                   <Input id="cancelNote" placeholder="Ej: Cambio de planes..." />
                                 </div>
                                 <DialogFooter>
@@ -1241,7 +1241,7 @@ export default function EventoDetailPage() {
                                     const nota = (document.getElementById("cancelNote") as HTMLInputElement).value;
                                     cancelMutation.mutate({ id: ins.id, refundAmount: refund, nota });
                                   }}>
-                                    Confirmar CancelaciÃ³n
+                                    Confirmar Cancelación
                                   </Button>
 </DialogFooter>
                               </div>
@@ -1252,7 +1252,7 @@ export default function EventoDetailPage() {
                             size="icon"
                             className="h-8 w-8 text-destructive"
                             onClick={() => {
-                              if (confirm("Â¿EstÃ¡s seguro de eliminar esta inscripciÃ³n?")) {
+                              if (confirm("¿Estás seguro de eliminar esta inscripción?")) {
                                 deleteMutation.mutate(ins.id);
                               }
                             }}

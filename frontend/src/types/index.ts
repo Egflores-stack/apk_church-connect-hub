@@ -352,6 +352,8 @@ export interface EventoInscripcion {
   estadoPago: "pendiente" | "pagado" | "exonerado" | "abono" | "cancelado";
   montoPagado: number;
   asistio: boolean;
+  retirado: boolean;
+  retiradoAt?: string | null;
   notas?: string;
   creadoEn?: string;
   autorizacionFirmada?: boolean;
@@ -369,6 +371,12 @@ export interface CheckinResult {
   inscripcion: EventoInscripcion;
 }
 
+export interface RetiroResult {
+  alreadyRetirado: boolean;
+  message: string;
+  inscripcion: EventoInscripcion;
+}
+
 export interface EventoSummary {
   totalInscritos: number;
   pagados: number;
@@ -377,6 +385,8 @@ export interface EventoSummary {
   abonos: number;
   totalRecaudado: number;
   totalAsistentes: number;
+  totalRetirados: number;
+  totalEnElEvento: number;
   cuposLimite: number | null;
   cuposDisponibles: number | null;
 }
@@ -404,6 +414,8 @@ export interface EventoDashboard {
     asistieron: number;
     noAsistieron: number;
     sinMarcar: number;
+    retirados: number;
+    enElEvento: number;
     eventoYaPaso: boolean;
   };
   porGrupo: Array<{

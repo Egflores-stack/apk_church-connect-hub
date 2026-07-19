@@ -194,7 +194,7 @@ CREATE TABLE IF NOT EXISTS servicios (
   actualizado_en TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ WHATSAPP INTEGRATION LOGS ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── WHATSAPP INTEGRATION LOGS ──
 CREATE TABLE IF NOT EXISTS whatsapp_logs (
   id SERIAL PRIMARY KEY,
   telefono VARCHAR(30) NOT NULL,
@@ -214,7 +214,7 @@ ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS enviado_at TIMESTAMP DEFAULT 
 
 -- Update existing rows (if any) to have non-null values
 UPDATE whatsapp_logs SET telefono = destinatario WHERE telefono IS NULL AND destinatario IS NOT NULL;
-UPDATE whatsapp_logs SET tipo = 'NotificaciÃƒÆ’Ã‚Â³n' WHERE tipo IS NULL;
+UPDATE whatsapp_logs SET tipo = 'Notificación' WHERE tipo IS NULL;
 UPDATE whatsapp_logs SET estado = CASE WHEN exito = TRUE THEN 'Enviado' ELSE 'Fallido' END WHERE estado IS NULL;
 UPDATE whatsapp_logs SET error_interno = error WHERE error_interno IS NULL;
 UPDATE whatsapp_logs SET enviado_at = creado_en WHERE enviado_at IS NULL;
@@ -228,7 +228,7 @@ ALTER TABLE whatsapp_logs ALTER COLUMN estado SET NOT NULL;
 ALTER TABLE whatsapp_logs DROP CONSTRAINT IF EXISTS whatsapp_logs_estado_check;
 ALTER TABLE whatsapp_logs ADD CONSTRAINT whatsapp_logs_estado_check CHECK (estado IN ('Enviado', 'Fallido'));
 
--- MigraciÃƒÆ’Ã‚Â³n: Agregar columna cierre_automatico a servicios
+-- Migración: Agregar columna cierre_automatico a servicios
 ALTER TABLE servicios ADD COLUMN IF NOT EXISTS cierre_automatico BOOLEAN NOT NULL DEFAULT TRUE;
 UPDATE servicios SET cierre_automatico = FALSE WHERE nombre = 'Domingo 10AM';
 
@@ -259,7 +259,7 @@ INSERT INTO system_catalogs (id)
 VALUES (1)
 ON CONFLICT (id) DO NOTHING;
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MIGRACIONES DE ACTUALIZACIÃƒÆ’Ã¢â‚¬Å“N DE CONSTRAINTS Y DATOS EXISTENTES ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MIGRACIONES DE ACTUALIZACIÓN DE CONSTRAINTS Y DATOS EXISTENTES ──
 
 -- Drop old check constraints if they exist
 ALTER TABLE maestros DROP CONSTRAINT IF EXISTS maestros_turno_check;
@@ -310,13 +310,13 @@ WHERE id = 1;
 -- WhatsApp integration - coordinator_phone column
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS coordinator_phone TEXT;
 
--- TelÃƒÆ’Ã‚Â©fono del Encargado de Artes (cumpleaÃƒÆ’Ã‚Â±os de maestro/staff/coordinador)
+-- Teléfono del Encargado de Artes (cumpleaños de maestro/staff/coordinador)
 ALTER TABLE notification_settings ADD COLUMN IF NOT EXISTS telefono_encargado_artes TEXT;
 
--- Coordinador de Aula (recibe avisos de cumpleaÃƒÆ’Ã‚Â±os de niÃƒÆ’Ã‚Â±os)
+-- Coordinador de Aula (recibe avisos de cumpleaños de niños)
 ALTER TABLE maestros ADD COLUMN IF NOT EXISTS es_coordinador_ninos BOOLEAN DEFAULT false;
 
--- NiÃƒÆ’Ã‚Â±os: servicio de asistencia (ParametrizaciÃƒÆ’Ã‚Â³n)
+-- Niños: servicio de asistencia (Parametrización)
 ALTER TABLE ninos ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id);
 
 UPDATE ninos
@@ -326,7 +326,7 @@ WHERE servicio_id IS NULL;
 -- Staff: grupo de trabajo (A/B/C/D)
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
 
--- MigraciÃƒÆ’Ã‚Â³n a grupo_trabajo
+-- Migración a grupo_trabajo
 ALTER TABLE maestros ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
 ALTER TABLE ninos ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
@@ -337,7 +337,7 @@ UPDATE ninos SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
 UPDATE asistencias SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
 UPDATE asistencias_maestros SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MEJORAS ASISTENCIA ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MEJORAS ASISTENCIA ──
 
 -- Agregar columnas de cierre y servicio a asistencias
 ALTER TABLE asistencias ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL;
@@ -378,7 +378,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS maestro_id INTEGER REFERENCES maestro
 
 ALTER TABLE ninos ALTER COLUMN fecha_nacimiento DROP NOT NULL;
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ PERFORMANCE INDEXES ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── PERFORMANCE INDEXES ──
 CREATE INDEX IF NOT EXISTS idx_ninos_estado_grupo ON ninos(estado, grupo);
 CREATE INDEX IF NOT EXISTS idx_maestros_estado_grupo ON maestros(estado, grupo);
 CREATE INDEX IF NOT EXISTS idx_maestros_grupo_trabajo ON maestros(grupo_trabajo);
@@ -404,7 +404,7 @@ CREATE TABLE IF NOT EXISTS role_permissions (
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MODULO DE PUSH NOTIFICATIONS ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MODULO DE PUSH NOTIFICATIONS ──
 CREATE TABLE IF NOT EXISTS push_subscriptions (
   id SERIAL PRIMARY KEY,
   usuario_id INTEGER NOT NULL REFERENCES users(id),
@@ -418,7 +418,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 
 CREATE INDEX IF NOT EXISTS idx_push_subscriptions_usuario_id ON push_subscriptions(usuario_id);
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MODULO DE EVENTOS ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MODULO DE EVENTOS ──
 
 CREATE TABLE IF NOT EXISTS eventos (
   id SERIAL PRIMARY KEY,
@@ -452,7 +452,7 @@ CREATE TABLE IF NOT EXISTS evento_inscripciones (
 );
 
 INSERT INTO eventos (nombre, descripcion, fecha, lugar, edad_minima, edad_maxima, cupos_limite, inversion, moneda)
-SELECT 'Campa Retiro GPS - Guiados Por Su Voz', '1 Samuel 3:10 - Habla, SeÃƒÆ’Ã‚Â±or, que tu siervo escucha.', '2026-08-22', 'Centro de CapacitaciÃƒÆ’Ã‚Â³n El Faro, Managua, Nicaragua', 7, 12, NULL, 700, 'C$'
+SELECT 'Campa Retiro GPS - Guiados Por Su Voz', '1 Samuel 3:10 - Habla, Señor, que tu siervo escucha.', '2026-08-22', 'Centro de Capacitación El Faro, Managua, Nicaragua', 7, 12, NULL, 700, 'C$'
 WHERE NOT EXISTS (SELECT 1 FROM eventos WHERE nombre = 'Campa Retiro GPS - Guiados Por Su Voz');
 
 -- Asegurar que los roles admin y supervisor tengan el nuevo permiso de eventos
@@ -461,7 +461,7 @@ SET permissions = permissions || '["eventos.manage"]'::jsonb
 WHERE role IN ('admin', 'supervisor')
 AND NOT (permissions @> '["eventos.manage"]'::jsonb);
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MEJORAS DE EVENTOS ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MEJORAS DE EVENTOS ──
 ALTER TABLE evento_inscripciones DROP CONSTRAINT IF EXISTS evento_inscripciones_estado_pago_check;
 ALTER TABLE evento_inscripciones ADD CONSTRAINT evento_inscripciones_estado_pago_check CHECK (estado_pago IN ('pendiente', 'pagado', 'exonerado', 'abono', 'cancelado'));
 
@@ -474,7 +474,7 @@ ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS autorizacion_fisica BO
 ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS parentesco_responsable VARCHAR(50);
 ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS parentesco_otro_detalle VARCHAR(100);
 
--- MEJORA 3: Permitir NULL en grupo (aula) para niÃƒÆ’Ã‚Â±os no recurrentes
+-- MEJORA 3: Permitir NULL en grupo (aula) para niños no recurrentes
 ALTER TABLE evento_inscripciones ALTER COLUMN grupo DROP NOT NULL;
 
 -- QR CHECK-IN: Token único para generar QR de check-in
@@ -491,7 +491,7 @@ CREATE TABLE IF NOT EXISTS evento_pagos (
   creado_en TIMESTAMP DEFAULT NOW()
 );
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ INTELIGENCIA ARTIFICIAL ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── INTELIGENCIA ARTIFICIAL ──
 CREATE TABLE IF NOT EXISTS servicio_resumenes_ia (
   fecha DATE NOT NULL,
   servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
@@ -500,12 +500,12 @@ CREATE TABLE IF NOT EXISTS servicio_resumenes_ia (
   CONSTRAINT servicio_resumenes_ia_pkey PRIMARY KEY (fecha, servicio_id)
 );
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ SISTEMA DE CHAT POR AULA CON ENRUTAMIENTO AUTOMÃƒÆ’Ã‚ÂTICO ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── SISTEMA DE CHAT POR AULA CON ENRUTAMIENTO AUTOMÁTICO ──
 CREATE TABLE IF NOT EXISTS chats (
   id SERIAL PRIMARY KEY,
   grupo VARCHAR(20) NOT NULL,
   servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
-  turno VARCHAR(20),  -- legacy column, nullable ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â chat ahora se organiza por servicio_id
+  turno VARCHAR(20),  -- legacy column, nullable ─── chat ahora se organiza por servicio_id
   creado_en TIMESTAMP NOT NULL DEFAULT NOW(),
   CONSTRAINT chats_grupo_servicio_unique UNIQUE (grupo, servicio_id)
 );
@@ -522,20 +522,20 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   CONSTRAINT chat_messages_tipo_usuario_check CHECK (tipo_usuario IN ('admin', 'supervisor', 'digitador', 'maestro', 'staff'))
 );
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MIGRACIÃƒÆ’Ã¢â‚¬Å“N: chats.servicio_id (faltaba en DBs creadas antes de agregar chat) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MIGRACIÓN: chats.servicio_id (faltaba en DBs creadas antes de agregar chat) ──
 ALTER TABLE chats ADD COLUMN IF NOT EXISTS servicio_id INTEGER REFERENCES servicios(id) ON DELETE CASCADE;
 ALTER TABLE chats DROP CONSTRAINT IF EXISTS chats_grupo_servicio_unique;
 ALTER TABLE chats ADD CONSTRAINT chats_grupo_servicio_unique UNIQUE (grupo, servicio_id);
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MIGRACIÃƒÆ’Ã¢â‚¬Å“N: chats.turno nullable (legacy column, chat ahora usa servicio_id) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MIGRACIÓN: chats.turno nullable (legacy column, chat ahora usa servicio_id) ──
 ALTER TABLE chats ALTER COLUMN turno DROP NOT NULL;
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ MIGRACIÃƒÆ’Ã¢â‚¬Å“N: chat_messages.tipo_usuario CHECK constraint (incluye digitador) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── MIGRACIÓN: chat_messages.tipo_usuario CHECK constraint (incluye digitador) ──
 ALTER TABLE chat_messages DROP CONSTRAINT IF EXISTS chat_messages_tipo_usuario_check;
 ALTER TABLE chat_messages ADD CONSTRAINT chat_messages_tipo_usuario_check
   CHECK (tipo_usuario IN ('admin', 'supervisor', 'digitador', 'maestro', 'staff'));
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ FASE 2: Tabla de Coordinadores con RotaciÃƒÆ’Ã‚Â³n AutomÃƒÆ’Ã‚Â¡tica ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── FASE 2: Tabla de Coordinadores con Rotación Automática ──
 CREATE TABLE IF NOT EXISTS coordinadores (
   id SERIAL PRIMARY KEY,
   nombre VARCHAR(255) NOT NULL,
@@ -556,7 +556,7 @@ INSERT INTO config_rotacion_coordinadores (id, fecha_referencia, grupo_referenci
 VALUES (1, '2026-07-13', 'A')
 ON CONFLICT (id) DO NOTHING;
 
--- ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ FASE 3: Encargados de FelicitaciÃƒÆ’Ã‚Â³n Interna (rotaciÃƒÆ’Ã‚Â³n mensual) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+-- ── FASE 3: Encargados de Felicitación Interna (rotación mensual) ──
 CREATE TABLE IF NOT EXISTS encargados_felicitacion_interna (
   id SERIAL PRIMARY KEY,
   nombre VARCHAR(255) NOT NULL,
@@ -580,7 +580,7 @@ VALUES
   ('Natasha Largaespada', '58685326', 2, true)
 ON CONFLICT DO NOTHING;
 
--- Ancla de rotaciÃƒÆ’Ã‚Â³n: julio 2026 le corresponde a Scarleth (orden 1)
+-- Ancla de rotación: julio 2026 le corresponde a Scarleth (orden 1)
 INSERT INTO config_rotacion_felicitacion (mes_referencia, encargado_referencia_id)
 SELECT '2026-07-01', id FROM encargados_felicitacion_interna
 WHERE nombre = 'Scarleth Gomez'

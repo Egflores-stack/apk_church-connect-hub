@@ -3,6 +3,7 @@ import type {
   AppNotification,
   AsistenciaRegistro,
   CheckinResult,
+  RetiroResult,
   ConfigRotacionCoordinadores,
   ConfigRotacionFelicitacion,
   Coordinador,
@@ -723,6 +724,13 @@ export async function updateAutorizacionFisica(id: number, autorizacionFisica: b
 
 export async function eventoCheckin(eventoId: number, qrData: string) {
   return apiFetch<CheckinResult>(`/api/eventos/${eventoId}/checkin`, {
+    method: "POST",
+    body: JSON.stringify({ qrData }),
+  });
+}
+
+export async function eventoRetiro(eventoId: number, qrData: string) {
+  return apiFetch<RetiroResult>(`/api/eventos/${eventoId}/retiro`, {
     method: "POST",
     body: JSON.stringify({ qrData }),
   });
