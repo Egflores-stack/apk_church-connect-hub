@@ -332,7 +332,8 @@ export default function ConfiguracionPage() {
         setLoading(true);
         const [settingsData, birthdaysData, catalogsData, serviciosData, coordinadoresData, grupoActualData, configRotacionData] = await Promise.all([
           getNotificationSettings(),
-          getUpcomingBirthdays(30),
+          // getUpcomingBirthdays(30), // Comentado: sección "Próximos cumpleaños" oculta en UI
+          Promise.resolve<UpcomingBirthday[]>([]),
           getCatalogSettings(),
           getServicios({ estado: "todos" }),
           getCoordinadores().catch(() => []),
@@ -341,7 +342,7 @@ export default function ConfiguracionPage() {
         ]);
 
         setSettings({ ...defaultSettings, ...settingsData });
-        setBirthdays(birthdaysData);
+        // setBirthdays(birthdaysData); // Comentado: sección "Próximos cumpleaños" oculta en UI
         setCatalogs(normalizeCatalogs(catalogsData));
         setServicios(serviciosData);
         setCoordinadores(coordinadoresData);
@@ -1176,6 +1177,7 @@ export default function ConfiguracionPage() {
           </div>
         </div>
 
+        {/* 🔽 Comentado: sección "Próximos cumpleaños" oculta en UI (reactivar descomentando)
         <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm animate-fade-in">
           <div className="mb-4 flex items-center gap-2">
             <Settings className="h-4 w-4 text-primary" />
@@ -1200,6 +1202,7 @@ export default function ConfiguracionPage() {
             )}
           </div>
         </div>
+        */}
       </div>
 
       {/* Dialog para el Historial de Envíos */}
