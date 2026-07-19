@@ -2,6 +2,7 @@ import type {
   AdvancedReportResponse,
   AppNotification,
   AsistenciaRegistro,
+  CheckinResult,
   ConfigRotacionCoordinadores,
   ConfigRotacionFelicitacion,
   Coordinador,
@@ -717,6 +718,13 @@ export async function updateAutorizacionFisica(id: number, autorizacionFisica: b
   return apiFetch<EventoInscripcion>(`/api/inscripciones/${id}/autorizacion-fisica`, {
     method: "PUT",
     body: JSON.stringify({ autorizacionFisica }),
+  });
+}
+
+export async function eventoCheckin(eventoId: number, qrData: string) {
+  return apiFetch<CheckinResult>(`/api/eventos/${eventoId}/checkin`, {
+    method: "POST",
+    body: JSON.stringify({ qrData }),
   });
 }
 

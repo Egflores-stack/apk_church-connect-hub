@@ -477,6 +477,10 @@ ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS parentesco_otro_detall
 -- MEJORA 3: Permitir NULL en grupo (aula) para niÃƒÆ’Ã‚Â±os no recurrentes
 ALTER TABLE evento_inscripciones ALTER COLUMN grupo DROP NOT NULL;
 
+-- QR CHECK-IN: Token único para generar QR de check-in
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS qr_token VARCHAR(64);
+CREATE INDEX IF NOT EXISTS idx_evento_inscripciones_qr_token ON evento_inscripciones(qr_token);
+
 CREATE TABLE IF NOT EXISTS evento_pagos (
   id SERIAL PRIMARY KEY,
   inscripcion_id INTEGER NOT NULL REFERENCES evento_inscripciones(id) ON DELETE CASCADE,

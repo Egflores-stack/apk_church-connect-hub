@@ -185,6 +185,7 @@ function mapInscripcion(row) {
     autorizacionFisica: row.autorizacion_fisica,
     parentescoResponsable: row.parentesco_responsable,
     parentescoOtroDetalle: row.parentesco_otro_detalle,
+    qrToken: row.qr_token,
   };
 }
 
@@ -2160,15 +2161,22 @@ async function listInscripciones(eventoId, filters = {}) {
   return result.rows.map(mapInscripcion);
 }
 
+async function getInscripcionById(id) {
+  const result = await query("SELECT * FROM evento_inscripciones WHERE id = $1", [id]);
+  return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
+}
+
 async function createInscripcion(payload) {
+  const { generateQrToken } = require("./qr");
+  const qrToken = generateQrToken();
   const result = await query(
     `INSERT INTO evento_inscripciones (
       evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, 
       estado_pago, monto_pagado, asistio, notas, 
       autorizacion_firmada, firma_imagen, firma_fecha, autorizacion_fisica,
-      parentesco_responsable, parentesco_otro_detalle
+      parentesco_responsable, parentesco_otro_detalle, qr_token
     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      RETURNING *`,
     [
       payload.eventoId,
@@ -2188,6 +2196,7 @@ async function createInscripcion(payload) {
       payload.autorizacionFisica || false,
       payload.parentescoResponsable || null,
       payload.parentescoOtroDetalle || null,
+      qrToken,
     ]
   );
 
@@ -2591,6 +2600,7 @@ module.exports = {
   updateEvento,
   deleteEvento,
   listInscripciones,
+  getInscripcionById,
   createInscripcion,
   updateInscripcion,
   updateInscripcionPayment,

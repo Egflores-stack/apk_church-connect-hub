@@ -360,6 +360,13 @@ export interface EventoInscripcion {
   autorizacionFisica?: boolean;
   parentescoResponsable?: string;
   parentescoOtroDetalle?: string;
+  qrToken?: string;
+}
+
+export interface CheckinResult {
+  alreadyCheckedIn: boolean;
+  message: string;
+  inscripcion: EventoInscripcion;
 }
 
 export interface EventoSummary {
