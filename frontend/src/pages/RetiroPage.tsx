@@ -1,15 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getEventoById, eventoRetiro } from "@/lib/api";
 import type { EventoInscripcion } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Camera, CameraOff, CheckCircle2, AlertTriangle, XCircle, QrCode, DoorOpen } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, CheckCircle2, AlertTriangle, XCircle, QrCode, DoorOpen, RotateCcw } from "lucide-react";
 
 export default function RetiroPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const eventoId = Number(id);
 
   const [scannerActive, setScannerActive] = useState(false);
@@ -30,6 +31,10 @@ export default function RetiroPage() {
   const retiroMutation = useMutation({
     mutationFn: (qrData: string) => eventoRetiro(eventoId, qrData),
     onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["evento", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       if (data.alreadyRetirado) {
         setScanResult({
           type: "already",
@@ -43,7 +48,6 @@ export default function RetiroPage() {
           inscripcion: data.inscripcion,
         });
       }
-      setTimeout(() => startScanner(), 3000);
     },
     onError: (error: unknown) => {
       const errMsg = error instanceof Error ? error.message : String(error);
@@ -58,7 +62,6 @@ export default function RetiroPage() {
         msg = "Este niño NO ha realizado check-in de entrada. Debe marcar entrada antes del retiro.";
       }
       setScanResult({ type: errMsg.includes("check-in") ? "noCheckin" : "invalid", message: msg });
-      setTimeout(() => startScanner(), 4000);
     },
   });
 
@@ -212,7 +215,7 @@ export default function RetiroPage() {
                   </div>
                   <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                     <p className="text-lg font-bold text-orange-700">
-                      🕐 Retirado a las {formatRetiroTime(scanResult.inscripcion.retiradoAt)}
+                      Retirado a las {formatRetiroTime(scanResult.inscripcion.retiradoAt)}
                     </p>
                   </div>
                   <p className="text-sm text-orange-600 font-medium">{scanResult.message}</p>
@@ -231,7 +234,7 @@ export default function RetiroPage() {
                   </div>
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <p className="text-base font-bold text-blue-800">
-                      ⚠️ Este niño YA FUE RETIRADO a las {formatRetiroTime(scanResult.inscripcion.retiradoAt)}.
+                      Este niño YA FUE RETIRADO a las {formatRetiroTime(scanResult.inscripcion.retiradoAt)}.
                     </p>
                   </div>
                 </div>
@@ -252,6 +255,15 @@ export default function RetiroPage() {
                   <p className="text-lg font-medium text-red-700">{scanResult.message}</p>
                 </div>
               )}
+              <div className="mt-4 flex flex-col gap-2">
+                <Button onClick={startScanner} variant="default" className="gap-2">
+                  <RotateCcw className="h-4 w-4" />
+                  Escanear otro
+                </Button>
+                <Button variant="outline" onClick={() => navigate(`/eventos/${eventoId}`)} className="gap-2">
+                  Volver al evento
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}

@@ -697,6 +697,10 @@ export default function EventoDetailPage() {
               <QrCode className="mr-2 h-4 w-4" />
               Escanear Check-in
             </Button>
+            <Button variant="outline" className="border-amber-500 text-amber-600 hover:bg-amber-50" onClick={() => navigate(`/eventos/${eventoId}/retiro`)}>
+              <QrCode className="mr-2 h-4 w-4" />
+              Escanear Retiro
+            </Button>
             <Dialog open={isAsistenciaModalOpen} onOpenChange={setIsAsistenciaModalOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" className="border-primary text-primary hover:bg-primary/10">

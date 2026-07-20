@@ -1,15 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getEventoById, eventoCheckin } from "@/lib/api";
 import type { EventoInscripcion } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Camera, CameraOff, CheckCircle2, AlertTriangle, XCircle, QrCode } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, CheckCircle2, AlertTriangle, XCircle, QrCode, RotateCcw } from "lucide-react";
 
 export default function CheckinPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const eventoId = Number(id);
 
   const [scannerActive, setScannerActive] = useState(false);
@@ -30,6 +31,10 @@ export default function CheckinPage() {
   const checkinMutation = useMutation({
     mutationFn: (qrData: string) => eventoCheckin(eventoId, qrData),
     onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["evento", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       if (data.alreadyCheckedIn) {
         setScanResult({
           type: "already",
@@ -43,7 +48,6 @@ export default function CheckinPage() {
           inscripcion: data.inscripcion,
         });
       }
-      setTimeout(() => startScanner(), 3000);
     },
     onError: (error: unknown) => {
       const errMsg = error instanceof Error ? error.message : String(error);
@@ -56,7 +60,6 @@ export default function CheckinPage() {
         msg = "Inscripción no encontrada.";
       }
       setScanResult({ type: "invalid", message: msg });
-      setTimeout(() => startScanner(), 3000);
     },
   });
 
@@ -230,7 +233,7 @@ export default function CheckinPage() {
                     </span>
                   </div>
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <p className="text-sm font-bold text-amber-800">⚠️ Este niño ya fue registrado como presente.</p>
+                    <p className="text-sm font-bold text-amber-800">Este niño ya fue registrado como presente.</p>
                   </div>
                 </div>
               )}
@@ -242,6 +245,15 @@ export default function CheckinPage() {
                   <p className="text-lg font-medium text-red-700">{scanResult.message}</p>
                 </div>
               )}
+              <div className="mt-4 flex flex-col gap-2">
+                <Button onClick={startScanner} variant="default" className="gap-2">
+                  <RotateCcw className="h-4 w-4" />
+                  Escanear otro
+                </Button>
+                <Button variant="outline" onClick={() => navigate(`/eventos/${eventoId}`)} className="gap-2">
+                  Volver al evento
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}
