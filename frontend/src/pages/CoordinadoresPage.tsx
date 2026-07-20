@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -359,6 +359,7 @@ export default function CoordinadoresPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">{editingCoordinador ? "Editar Coordinador" : "Nuevo Coordinador"}</DialogTitle>
+            <DialogDescription className="sr-only">{editingCoordinador ? "Formulario para editar los datos del coordinador" : "Formulario para agregar un nuevo coordinador"}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
@@ -392,6 +393,7 @@ export default function CoordinadoresPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">{editingEncargado ? "Editar Encargado" : "Nuevo Encargado"}</DialogTitle>
+            <DialogDescription className="sr-only">{editingEncargado ? "Formulario para editar los datos del encargado de felicitación" : "Formulario para agregar un nuevo encargado de felicitación"}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">

@@ -1,167 +1,252 @@
-const { getNotificationSettings } = require("./reminders");
-const { enviarWhatsApp, enviarWhatsAppImage } = require("./whatsapp");
+var getNotificationSettings = require("./reminders").getNotificationSettings;
+var enviarWhatsApp = require("./whatsapp").enviarWhatsApp;
+var enviarWhatsAppImage = require("./whatsapp").enviarWhatsAppImage;
 
-/**
- * Envia un mensaje de WhatsApp a traves de la integración Baileys
- */
-async function sendWhatsApp(phone, message, tipo = 'Notificación') {
-  try {
-    const settings = await getNotificationSettings();
+var http = require("http");
+var https = require("https");
+var fs = require("fs");
 
-    if (!settings.wasenderEnabled) {
-      console.log(`[wasender] Envío de WhatsApp deshabilitado en configuración. Mensaje no enviado a ${phone}`);
-      return false;
+function getFotoBuffer(fotoUrl) {
+  return new Promise(function (resolve) {
+    if (!fotoUrl) return resolve(null);
+
+    // If it's a local file path
+    if (fotoUrl.startsWith('/') || fotoUrl.match(/^[A-Za-z]:\\/) || !fotoUrl.includes('://')) {
+      var abspath = fotoUrl;
+      if (fotoUrl.startsWith('uploads') || fotoUrl.startsWith('images')) {
+        abspath = require('path').join(__dirname, '..', fotoUrl);
+      }
+      try {
+        if (fs.existsSync(abspath)) {
+          resolve(fs.readFileSync(abspath));
+          return;
+        }
+      } catch (err) {
+        console.log('[wasender] Local file not found:', abspath);
+      }
+      resolve(null);
+      return;
     }
 
+    // Remote URL
+    var lib = fotoUrl.startsWith('https') ? https : http;
+    lib.get(fotoUrl, function (res) {
+      if (res.statusCode !== 200) {
+        console.log('[wasender] Failed to fetch image, status:', res.statusCode);
+        resolve(null);
+        return;
+      }
+      var chunks = [];
+      res.on('data', function (ch) { chunks.push(ch); });
+      res.on('end', function () {
+        resolve(Buffer.concat(chunks));
+      });
+    }).on('error', function () {
+      console.log('[wasender] Error fetching image');
+      resolve(null);
+    });
+  });
+}
+
+function buildFallbackBirthdayText(nombre, tipo) {
+  var typeLabel = tipo ? tipo + ' ' : '';
+  return '\uD83C\uDF89 \u00a1Feliz cumplea\u00f1os, ' + typeLabel + nombre + '! Que Dios te bendiga en este d\u00eda. N\u00fameros 6:24 - Jehov\u00e1 te bendiga, y te guarde.';
+}
+
+function buildCaptionTexto(nombre) {
+  return '\uD83C\uDF89 \u00a1Feliz cumplea\u00f1os, ' + nombre + '! N\u00fameros 6:24';
+}
+
+async function sendBirthdayCard(phone, nombre, fotoUrl, tipo) {
+  var fotoBuffer = await getFotoBuffer(fotoUrl);
+  if (!fotoBuffer) {
+    // Fallback to text message
+    var message = buildFallbackBirthdayText(nombre, tipo);
+    return await enviarWhatsApp(phone, message, 'Cumplea\u00f1os');
+  }
+
+  try {
+    var generateBirthdayCard = require('./birthdayCard').generateBirthdayCard;
+    var cardBuffer = await generateBirthdayCard(fotoBuffer, nombre);
+    if (!cardBuffer) {
+      var message = buildFallbackBirthdayText(nombre, tipo);
+      return await enviarWhatsApp(phone, message, 'Cumplea\u00f1os');
+    }
+    var caption = buildCaptionTexto(nombre);
+    return await enviarWhatsAppImage(phone, cardBuffer, caption, 'Cumplea\u00f1os');
+  } catch (err) {
+    console.error("[wasender] Error generating birthday card:", err.message);
+    var message = buildFallbackBirthdayText(nombre, tipo);
+    return await enviarWhatsApp(phone, message, 'Cumplea\u00f1os');
+  }
+}
+
+async function sendBirthdayCardToGroup(groupJid, nombre, fotoUrl) {
+  var fotoBuffer = await getFotoBuffer(fotoUrl);
+  if (!fotoBuffer) {
+    var message = buildFallbackBirthdayText(nombre);
+    return await enviarWhatsApp(groupJid, message, 'Cumplea\u00f1os');
+  }
+
+  try {
+    var generateBirthdayCard = require('./birthdayCard').generateBirthdayCard;
+    var cardBuffer = await generateBirthdayCard(fotoBuffer, nombre);
+    if (!cardBuffer) {
+      var message = buildFallbackBirthdayText(nombre);
+      return await enviarWhatsApp(groupJid, message, 'Cumplea\u00f1os');
+    }
+    var caption = buildCaptionTexto(nombre);
+    return await enviarWhatsAppImage(groupJid, cardBuffer, caption, 'Cumplea\u00f1os');
+  } catch (err) {
+    console.error("[wasender] Error generating birthday card for group:", err.message);
+    var message = buildFallbackBirthdayText(nombre);
+    return await enviarWhatsApp(groupJid, message, 'Cumplea\u00f1os');
+  }
+}
+
+async function sendBirthdayCardUpdated(phone, nombre, fotoUrl, tipo) {
+  return await sendBirthdayCard(phone, nombre, fotoUrl, tipo);
+}
+
+/**
+ * Envia un mensaje de WhatsApp a través de la integración Baileys
+ */
+async function sendWhatsApp(phone, message, tipo) {
+  if (tipo === undefined) { tipo = 'Notificaci\u00f3n'; }
+  try {
+    var settings = await getNotificationSettings();
+    if (!settings.wasenderEnabled) {
+      console.log("[wasender] Envío de WhatsApp deshabilitado en configuración. Mensaje no enviado a " + phone);
+      return false;
+    }
     return await enviarWhatsApp(phone, message, tipo);
   } catch (error) {
-    console.error(`[wasender] Error de conexión al enviar WhatsApp a ${phone}:`, error.message);
-    const db = require("./db");
+    console.error("[wasender] Error de conexión:", error.message);
+    var db = require("./db");
     try {
       await db.query(
-        `INSERT INTO whatsapp_logs (telefono, tipo, mensaje, estado, error_interno, enviado_at)
-         VALUES ($1, $2, $3, $4, $5, NOW())`,
+        "INSERT INTO whatsapp_logs (telefono, tipo, mensaje, estado, error_interno, enviado_at) VALUES ($1, $2, $3, $4, $5, NOW())",
         [phone, tipo, message, 'Fallido', error.message]
       );
     } catch (logErr) {
-      console.error("[wasender] Error al insertar log de error en wasender:", logErr.message);
+      console.error("[wasender] Error al insertar log:", logErr.message);
     }
     return false;
   }
 }
 
-/**
- * Notifica el cumpleaños de un maestro a su propio telefono
- */
-async function notifyBirthdayMaestro(maestro) {
+function notifyBirthdayMaestro(maestro) {
   if (!maestro.telefono) {
-    console.log(`[wasender] Maestro ${maestro.nombre} no tiene telefono registrado.`);
+    console.log("[wasender] Maestro " + maestro.nombre + " no tiene telefono.");
     return false;
   }
-  const msg = `¡Hola ${maestro.nombre}! Desde el Ministerio Infantil LIDERA te deseamos un muy Feliz Cumpleaños. Que Dios te bendiga grandemente y gracias por tu dedicación en el aula. ¡Felicidades! 🎉🎂`;
+  var msg = "\u00a1Hola " + maestro.nombre + "! Desde el Ministerio Infantil LIDERA te deseamos un muy Feliz Cumpleaños. Que Dios te bendiga grandemente y gracias por tu dedicación en el aula. ¡Felicidades! \uD83C\uDF89\uD83C\uDF82";
   return sendWhatsApp(maestro.telefono, msg, 'Cumpleaños');
 }
 
-/**
- * Notifica el cumpleaños de un staff a su propio telefono
- */
-async function notifyBirthdayStaff(staff) {
+function notifyBirthdayStaff(staff) {
   if (!staff.telefono) {
-    console.log(`[wasender] Staff ${staff.nombre} no tiene telefono registrado.`);
+    console.log("[wasender] Staff " + staff.nombre + " no tiene telefono.");
     return false;
   }
-  const msg = `¡Hola ${staff.nombre}! Desde el Ministerio Infantil LIDERA te deseamos un muy Feliz Cumpleaños. Que Dios te bendiga abundantemente y te guíe en todas tus labores. ¡Feliz Cumpleaños! 🎉🎂`;
+  var msg = "\u00a1Hola " + staff.nombre + "! Desde el Ministerio Infantil LIDERA te deseamos un muy Feliz Cumpleaños. Que Dios te bendiga abundantemente y te guíe en todas tus labores. \u00a1Feliz Cumpleaños! \uD83C\uDF89\uD83C\uDF82";
   return sendWhatsApp(staff.telefono, msg, 'Cumpleaños');
 }
 
-/**
- * Notifica el cumpleaños de un maestro/staff/coordinador al Encargado de Artes
- */
-async function notifyBirthdayToEncargadoArtes(person, tipo, telefonoEncargadoArtes) {
-  if (!telefonoEncargadoArtes) {
-    console.log(`[wasender] Cumpleaños de ${tipo} ${person.nombre}: no hay teléfono del Encargado de Artes configurado.`);
+async function notifyBirthdayToEncargadoArtes(person, tipo, telefonoEncargado) {
+  if (!telefonoEncargado) {
+    console.log("[wasender] Cumpleaños de " + tipo + " " + person.nombre + ": no hay teléfono del Encargado.");
     return false;
   }
-  if (!person.nombre) {
-    return false;
-  }
-  const msg = `🎉 ¡Hoy es el cumpleaños de ${person.nombre}, ${tipo}! No olvides preparar su arte de felicitación.`;
-  return sendWhatsApp(telefonoEncargadoArtes, msg, 'Cumpleaños');
+  if (!person.nombre) return false;
+  // Updated: send birthday card or fallback text
+  return await sendBirthdayCard(telefonoEncargado, person.nombre, person.fotoUrl || null, tipo);
 }
 
-/**
- * Notifica el cumpleaños de un niño a un maestro específico (coordinador o maestro de turno)
- */
 async function notifyBirthdayNinoToMaestros(nino, maestro) {
   if (!maestro.telefono) {
-    console.log(`[wasender] Cumpleaños de niño ${nino.nombre}: maestro ${maestro.nombre} no tiene teléfono.`);
+    console.log("[wasender] Cumpleaños de niño " + nino.nombre + ": maestro " + maestro.nombre + " no tiene teléfono.");
     return false;
   }
-  const aulaStr = nino.grupo ? ` de Aula ${nino.grupo}` : "";
-  const msg = `🎂 Hoy ${nino.nombre}${aulaStr} cumple años. ¡No olvides felicitarle en el servicio de hoy!`;
-  return sendWhatsApp(maestro.telefono, msg, 'Cumpleaños');
+  // Replaced: send birthday card instead of simple text
+  return await sendBirthdayCard(maestro.telefono, nino.nombre, nino.fotoUrl || null);
 }
 
-/**
- * Notifica el cumpleaños de un niño al coordinador (legacy, Flujo 2)
- */
-async function notifyBirthdayNino(nino, coordinatorPhone) {
-  if (!coordinatorPhone) {
-    console.log(`[wasender] Cumpleaños de niño ${nino.nombre}: no hay telefono de coordinador configurado.`);
+async function notifyBirthdayNinoToGroup(nino, groupJid) {
+  if (!groupJid) {
+    console.log("[wasender] Cumpleaños de niño " + nino.nombre + ": no hay grupo de WhatsApp configurado para su aula.");
     return false;
   }
-  const aulaStr = nino.grupo ? ` del aula ${nino.grupo}` : "";
-  const msg = `[LIDERA] Recordatorio de Cumpleaños: Hoy cumple años el niño(a) ${nino.nombre}${aulaStr}. ¡No olvides felicitarlo! 🎉🎈`;
+  return await sendBirthdayCardToGroup(groupJid, nino.nombre, nino.fotoUrl || null);
+}
+
+function notifyBirthdayNino(nino, coordinatorPhone) {
+  // note: this is legacy and not used
+  if (!coordinatorPhone) {
+    console.log("[wasender] Cumpleaños de niño " + nino.nombre + ": no hay teléfono de coordinador.");
+    return false;
+  }
+  var aulaStr = nino.grupo ? " del aula " + nino.grupo : "";
+  var msg = "[LIDERA] Recordatorio de Cumpleaños: Hoy cumple años el niño(a) " + nino.nombre + aulaStr + ". ¡No olvides felicitarlo! \uD83C\uDF89\uD83C\uDF88";
   return sendWhatsApp(coordinatorPhone, msg, 'Cumpleaños');
 }
 
-/**
- * Notifica el cambio de aula de un niño al coordinador
- */
-async function notifyClassroomChange(nino, oldClassroom, newClassroom, coordinatorPhone) {
+async function notifyClassroomChange(nino, oldClass, newClass, coordinatorPhone) {
   if (!coordinatorPhone) {
-    console.log(`[wasender] Cambio de aula para ${nino.nombre}: no hay telefono de coordinador configurado.`);
+    console.log("[wasender] Cambio de aula para " + nino.nombre + ": no hay teléfono.");
     return false;
   }
-  const msg = `[LIDERA] Notificación de Cambio de Aula: El niño(a) ${nino.nombre} ha cumplido la edad para transicionar de aula. Debe cambiar de ${oldClassroom} a ${newClassroom} para el próximo día de servicio.`;
+  var msg = "[LIDERA] Notificación de Cambio de Aula: El niño(a) " + nino.nombre + " ha cumplido la edad para transicionar de aula. Debe cambiar de " + oldClass + " a " + newClass + ".";
   return sendWhatsApp(coordinatorPhone, msg, 'Notificación');
 }
 
 async function notifyEventRegistration(inscripcion, evento) {
-  if (!inscripcion.telefonoResponsable) {
-    return false;
-  }
-  const dateObj = new Date(evento.fecha + 'T00:00:00');
-  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  const formattedDate = `${dateObj.getDate()} de ${meses[dateObj.getMonth()]} de ${dateObj.getFullYear()}`;
-  
-  const msg = `✅ ${inscripcion.nombreNino} ha sido inscrito en el ${evento.nombre} 🎉
-📅 Fecha: ${formattedDate}
-📍 Lugar: ${evento.lugar || 'el ministerio'}
-💰 Inversión: ${evento.moneda || 'C$'}${evento.inversion}
-Para más información contacta al coordinador.`;
-  
-  // Send text confirmation first
-  const textResult = await sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
+  if (!inscripcion.telefonoResponsable) return false;
+  var dateObj = new Date(evento.fecha + 'T00:00:00');
+  var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var formattedDate = dateObj.getDate() + ' de ' + meses[dateObj.getMonth()] + ' de ' + dateObj.getFullYear();
 
-  // Then send QR image for check-in
+  var msg = '\u2705 ' + inscripcion.nombreNino + ' ha sido inscrito en ' + evento.nombre + ' \uD83C\uDF89\n' +
+    '\uD83D\uDCC5 Fecha: ' + formattedDate + '\n' +
+    '\uD83D\uDCCD Lugar: ' + (evento.lugar || 'el ministerio') + '\n' +
+    '\uD83D\uDCB0 Inversión: ' + (evento.moneda || 'C$') + evento.inversion + '\n' +
+    'Para más información contacta al coordinador.';
+
+  var textResult = await sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
   try {
-    const { generateQrImage, buildQrPayload } = require("./qr");
+    var qrModule = require("./qr");
     if (inscripcion.qrToken) {
-      const qrPayload = buildQrPayload(evento.id, inscripcion.id, inscripcion.qrToken);
-      const qrDataUrl = await generateQrImage(qrPayload);
-      const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, "");
-      const imageBuffer = Buffer.from(base64Data, "base64");
-      const caption = `📱 Guarda esta imagen. Preséntala el día del evento para agilizar el ingreso de ${inscripcion.nombreNino}.`;
-      await enviarWhatsAppImage(inscripcion.telefonoResponsable, imageBuffer, caption, 'Notificación');
+      var qrPayload = qrModule.buildQrPayload(evento.id, inscripcion.id, inscripcion.qrToken);
+      var qrDataUrl = await qrModule.generateQrImage(qrPayload);
+      var base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, "");
+      var imageBuffer = Buffer.from(base64Data, "base64");
+      await enviarWhatsAppImage(inscripcion.telefonoResponsable, imageBuffer, '📱 Guarda esta imagen. Preséntala día del evento.', 'Notificación');
     }
   } catch (err) {
-    console.error("[wasender] Error al enviar QR por WhatsApp:", err.message);
+    console.error("[wasender] Error al enviar QR:", err.message);
   }
-
   return textResult;
 }
 
-/**
- * Notifica recordatorio de un evento
- */
 async function notifyEventReminder(inscripcion, evento, daysLeft) {
-  if (!inscripcion.telefonoResponsable) {
-    return false;
-  }
-  const label = daysLeft === 1 ? "mañana" : `en ${daysLeft} días`;
-  const msg = `⏰ Recordatorio: ${evento.nombre} es ${label}. ¡Te esperamos con ${inscripcion.nombreNino}! Lugar: ${evento.lugar}`;
+  if (!inscripcion.telefonoResponsable) return false;
+  var label = daysLeft === 1 ? 'mañana' : 'en ' + daysLeft + ' días';
+  var msg = '⏰ Recordatorio: ' + evento.nombre + ' es ' + label + '. ¡Te esperamos con ' + inscripcion.nombreNino + '! ' + evento.lugar;
   return sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
 }
 
 module.exports = {
   sendWhatsApp,
+  sendBirthdayCard,
+  sendBirthdayCardToGroup,
   notifyBirthdayMaestro,
   notifyBirthdayStaff,
   notifyBirthdayNino,
   notifyBirthdayToEncargadoArtes,
   notifyBirthdayNinoToMaestros,
+  notifyBirthdayNinoToGroup,
   notifyClassroomChange,
   notifyEventRegistration,
-  notifyEventReminder
+  notifyEventReminder,
+  buildFallbackBirthdayText
 };

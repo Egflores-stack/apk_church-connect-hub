@@ -10,7 +10,7 @@ const {
   scheduleDailyBirthdayReminderRefresh,
 } = require("./reminders");
 const { connectToWhatsApp } = require("./whatsapp");
-const { getCatalogSettings, updateCatalogSettings } = require("./catalogs");
+const { getCatalogSettings, updateCatalogSettings, setWhatsAppGroupForAula, getWhatsAppGroupForAula } = require("./catalogs");
 const { buildRolePermissions, getPermissionsForRole } = require("./permissions");
 const { verifySessionToken, getBearerToken } = require("./auth");
 const { sendJson, sendError } = require("./http");
@@ -697,6 +697,30 @@ const server = http.createServer(async (req, res) => {
       const { readJsonBody } = require("./http");
       const payload = await readJsonBody(req);
       sendJson(res, 200, await updateCatalogSettings(payload));
+      return;
+    }
+
+    // WhatsApp Groups per classroom
+    if (pathname === "/api/config/whatsapp-groups" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      var catalogs = await getCatalogSettings();
+      sendJson(res, 200, catalogs.whatsappGroups || {});
+      return;
+    }
+    if (pathname === "/api/config/whatsapp-groups" && req.method === "PUT") {
+      const auth = await requirePermission(req, res, "settings.manage");
+      if (!auth) return;
+      const { readJsonBody } = require("./http");
+      const payload = await readJsonBody(req);
+      var aula = payload.aula;
+      var groupId = payload.groupId;
+      if (!aula) {
+        sendJson(res, 400, { error: "Falta el aula" });
+        return;
+      }
+      var result = await setWhatsAppGroupForAula(aula, groupId);
+      sendJson(res, 200, result.whatsappGroups || {});
       return;
     }
 

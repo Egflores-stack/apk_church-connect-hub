@@ -49,7 +49,7 @@ async function handleGet(req, res) {
 async function handleCreate(req, res) {
   const payload = await readJsonBody(req);
   payload.grupo = normalizeGrupo(payload.grupo);
-  const required = validateRequired(payload, ["nombre", "cargo"]);
+  const required = validateRequired(payload, ["nombre"]);
   if (!required.valid) {
     sendError(res, 400, required.error, { operation: "handleCreateStaff", resource: "/api/staff", fields: required.fields });
     return;
@@ -80,7 +80,7 @@ async function handleUpdate(req, res) {
 
   const payload = await readJsonBody(req);
   payload.grupo = normalizeGrupo(payload.grupo);
-  const required = validateRequired(payload, ["nombre", "cargo"]);
+  const required = validateRequired(payload, ["nombre"]);
   if (!required.valid) {
     sendError(res, 400, required.error, {
       operation: "handleUpdateStaff",

@@ -571,7 +571,8 @@ async function runDailyNotifications() {
 
     const settings = await getNotificationSettings();
     if (settings.wasenderEnabled) {
-      const { notifyBirthdayToEncargadoArtes, notifyBirthdayNinoToMaestros } = require("./wasender");
+      const { notifyBirthdayToEncargadoArtes, notifyBirthdayNinoToMaestros, notifyBirthdayNinoToGroup } = require("./wasender");
+      const { getWhatsAppGroupForAula } = require("./catalogs");
       
       const today = new Date();
       const todayMonth = today.getMonth();
@@ -586,7 +587,7 @@ async function runDailyNotifications() {
 
       if (telefonoEncargado) {
         const maestrosResult = await query(
-          `SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, es_coordinador_ninos
+          `SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, es_coordinador_ninos, foto_url
            FROM maestros 
            WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`
         );
@@ -637,7 +638,7 @@ async function runDailyNotifications() {
         }
         // Also check the staff table directly for people who might not have a user account
         const directStaffResult = await query(
-          `SELECT id, nombre, telefono, fecha_cumpleanos, cargo
+          `SELECT id, nombre, telefono, fecha_cumpleanos, cargo, foto_url
            FROM staff
            WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL
            AND NOT EXISTS (
@@ -668,9 +669,9 @@ async function runDailyNotifications() {
         console.log("[reminders] No hay encargado de felicitación configurado para este mes. Saltando notificaciones de cumpleaños de maestros/staff.");
       }
 
-      // ── FLUJO 1B: Cumpleaños de Niño → Coordinadores de Aula + Maestros de turno ──
+      // ── FLUJO 1B: Cumpleaños de Niño → Grupo de WhatsApp de Padres del Aula ──
       const ninosResult = await query(
-        `SELECT id, nombre, fecha_nacimiento, grupo
+        `SELECT id, nombre, fecha_nacimiento, grupo, foto_url
          FROM ninos
          WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`
       );
@@ -679,49 +680,21 @@ async function runDailyNotifications() {
         if (n.fecha_nacimiento) {
           const nDob = new Date(n.fecha_nacimiento);
           if (nDob.getMonth() === todayMonth && nDob.getDate() === todayDate && n.grupo) {
-            // Group A: Coordinadores de turno (rotación A/B/C/D desde tabla coordinadores)
-            const { calcularGrupoDeTurno, getCoordinadoresByGrupo } = require("./coordinadores");
-            const grupoTurno = await calcularGrupoDeTurno(new Date());
-            const coordinadoresGrupo = await getCoordinadoresByGrupo(grupoTurno);
-
-            // Group B: Maestros del aula del niño que pertenezcan al grupo de rotación de turno
-            const maestrosAulaResult = await query(
-              `SELECT id, nombre, telefono, grupo_rotacion FROM maestros
-               WHERE grupo = $1 AND estado = 'activo' AND telefono IS NOT NULL AND telefono != ''`,
-              [n.grupo]
-            );
-
-            // Filtrar maestros: solo los que tengan grupo_rotacion = grupoTurno (pueden tener NULL)
-            const maestrosFiltrados = maestrosAulaResult.rows.filter(
-              (m) => m.grupo_rotacion === grupoTurno
-            );
-
-            if (maestrosFiltrados.length === 0) {
-              console.warn(`[reminders] Niño ${n.nombre} (aula ${n.grupo}): No hay maestros con grupo_rotacion=${grupoTurno} en esta aula. Verificar asignación.`);
+            // Get the WhatsApp group ID for this child's classroom
+            const groupJid = await getWhatsAppGroupForAula(n.grupo);
+            if (!groupJid) {
+              console.warn(`[reminders] Niño ${n.nombre} (aula ${n.grupo}): No hay grupo de WhatsApp configurado para esta aula. Saltando.`);
+              continue;
             }
-
-            // Dedup by id (usar prefijo para evitar colisión ids)
-            const recipientsMap = new Map();
-            for (const coord of coordinadoresGrupo) {
-              recipientsMap.set(`coord_${coord.id}`, { id: `coord_${coord.id}`, nombre: coord.nombre, telefono: coord.telefono });
+            const yaEnviado = await checkNotificacionEnviada(n.id, 'nino', groupJid);
+            if (yaEnviado) {
+              console.log(`[reminders] Cumpleaños de ${n.nombre} ya notificado al grupo ${groupJid}. Saltando.`);
+              continue;
             }
-            for (const m of maestrosFiltrados) {
-              recipientsMap.set(m.id, m);
-            }
-
-            for (const [, maestro] of recipientsMap) {
-              if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
-              // Antes de enviar, verificar que no se haya enviado ya (anti-spam)
-              const yaEnviado = await checkNotificacionEnviada(n.id, 'nino', maestro.telefono);
-              if (yaEnviado) {
-                console.log(`[reminders] Cumpleaños de ${n.nombre} ya notificado a ${maestro.nombre} (${maestro.telefono}). Saltando.`);
-                continue;
-              }
-              const sent = await notifyBirthdayNinoToMaestros(n, maestro);
-              if (sent) {
-                messagesSent++;
-                await marcarNotificacionEnviada(n.id, 'nino', maestro.telefono);
-              }
+            const sent = await notifyBirthdayNinoToGroup(n, groupJid);
+            if (sent) {
+              messagesSent++;
+              await marcarNotificacionEnviada(n.id, 'nino', groupJid);
             }
           }
         }

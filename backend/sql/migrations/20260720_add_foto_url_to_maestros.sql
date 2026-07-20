@@ -1,0 +1,1 @@
+ALTER TABLE maestros ADD COLUMN IF NOT EXISTS foto_url TEXT;

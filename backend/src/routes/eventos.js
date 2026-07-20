@@ -18,6 +18,7 @@ const {
   cancelInscripcion,
   updateAutorizacionFisica,
   updateInscripcionDigital,
+  partialUpdateNino,
 } = require("../db");
 const { readJsonBody, sendJson, sendError, parseId: originalParseId } = require("../http");
 const { validateRequired } = require("../middleware/validator");
@@ -118,6 +119,15 @@ async function handleCreateInscripcion(req, res) {
     return;
   }
   const inscripcion = await createInscripcion(payload);
+
+  // If the child exists and profile updates were provided, update the permanent record
+  if (payload.ninoId && payload.updateNinoProfile) {
+    try {
+      await partialUpdateNino(payload.ninoId, payload.updateNinoProfile);
+    } catch (err) {
+      console.error("[eventos] Error updating nino profile:", err);
+    }
+  }
 
   // Try to send WhatsApp notification (text + QR image)
   const evento = await getEventoById(payload.eventoId);

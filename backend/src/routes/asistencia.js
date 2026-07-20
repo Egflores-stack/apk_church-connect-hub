@@ -152,16 +152,16 @@ async function handleCloseAttendance(req, res, auth) {
       return;
     }
 
+    const role = String(auth.user.role || "").trim().toLowerCase();
+
     const expired = await isServiceExpired(payload.fecha, Number(payload.servicioId));
-    if (!expired && !payload.force) {
+    if (!expired && !payload.force && role !== "admin") {
       sendError(res, 400, "El turno sigue activo. El cierre manual solo se permite una vez finalizado el horario del turno (o usa el parametro force).", {
         code: "SHIFT_ACTIVE",
         detail: "No se puede cerrar manualmente un turno que todavia esta en curso segun su horario definido."
       });
       return;
     }
-
-    const role = String(auth.user.role || "").trim().toLowerCase();
     let targetGrupo = payload.grupo;
 
     if (role !== "admin" && role !== "supervisor") {

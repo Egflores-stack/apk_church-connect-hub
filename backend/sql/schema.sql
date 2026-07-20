@@ -337,6 +337,9 @@ UPDATE ninos SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
 UPDATE asistencias SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
 UPDATE asistencias_maestros SET grupo_trabajo = turno WHERE grupo_trabajo IS NULL;
 
+-- WhatsApp Groups for classroom birthday notifications (parents group)
+ALTER TABLE system_catalogs ADD COLUMN IF NOT EXISTS whatsapp_groups JSONB NOT NULL DEFAULT '{}'::jsonb;
+
 -- ── MEJORAS ASISTENCIA ──
 
 -- Agregar columnas de cierre y servicio a asistencias
@@ -481,6 +484,11 @@ ALTER TABLE evento_inscripciones ALTER COLUMN grupo DROP NOT NULL;
 ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS qr_token VARCHAR(64);
 CREATE INDEX IF NOT EXISTS idx_evento_inscripciones_qr_token ON evento_inscripciones(qr_token);
 
+-- RETIRO/SALIDA: Columnas para registrar retiro de niños
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS retirado BOOLEAN DEFAULT FALSE;
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS retirado_at TIMESTAMP;
+CREATE INDEX IF NOT EXISTS idx_evento_inscripciones_retirado ON evento_inscripciones(retirado);
+
 CREATE TABLE IF NOT EXISTS evento_pagos (
   id SERIAL PRIMARY KEY,
   inscripcion_id INTEGER NOT NULL REFERENCES evento_inscripciones(id) ON DELETE CASCADE,
@@ -594,4 +602,14 @@ CREATE TABLE IF NOT EXISTS notificaciones_cumpleanos_enviadas (
   destinatario_telefono VARCHAR(20) NOT NULL,
   enviado_at TIMESTAMP DEFAULT NOW(),
   UNIQUE(persona_id, tipo_persona, fecha, destinatario_telefono)
+);
+
+-- Tabla de control de invitaciones a grupos de WhatsApp de padres
+CREATE TABLE IF NOT EXISTS invitaciones_grupo_enviadas (
+  id SERIAL PRIMARY KEY,
+  telefono VARCHAR(30) NOT NULL,
+  aula VARCHAR(20) NOT NULL,
+  nino_id INTEGER NOT NULL REFERENCES ninos(id) ON DELETE CASCADE,
+  enviado_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE(telefono, aula)
 );

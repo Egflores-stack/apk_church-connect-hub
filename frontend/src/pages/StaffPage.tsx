@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createStaff, deleteStaff, getStaff, updateStaff } from "@/lib/api";
@@ -22,8 +22,8 @@ const emptyForm: Omit<StaffMember, "id"> = {
   email: "",
   fechaCumpleanos: "",
   genero: "Varon",
-  cargo: "Asistente",
   grupo: "grupo-a",
+  grupoRotacion: null,
   estado: "activo",
 };
 
@@ -101,8 +101,8 @@ export default function StaffPage() {
       email: member.email || "",
       fechaCumpleanos: initialFecha,
       genero: normalizedGenero,
-      cargo: member.cargo,
       grupo: member.grupo || "grupo-a",
+      grupoRotacion: member.grupoRotacion || null,
       estado: member.estado,
     });
     setDialogOpen(true);
@@ -178,7 +178,6 @@ export default function StaffPage() {
                 <tr className="border-b border-border/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-3">Nombre</th>
                   <th className="px-4 py-3">Genero</th>
-                  <th className="px-4 py-3">Cargo</th>
                   <th className="px-4 py-3">Grupo</th>
                   <th className="px-4 py-3">Contacto</th>
                   <th className="px-4 py-3">Cumpleanos</th>
@@ -191,7 +190,6 @@ export default function StaffPage() {
                   <tr key={member.id} className="border-b border-border/30 hover:bg-muted/30 transition">
                     <td className="px-4 py-3 text-sm font-medium">{member.nombre}</td>
                     <td className="px-4 py-3 text-sm capitalize">{member.genero || "—"}</td>
-                    <td className="px-4 py-3 text-sm">{member.cargo}</td>
                     <td className="px-4 py-3 text-sm">{formatGrupoTrabajo(member.grupo)}</td>
                     <td className="px-4 py-3 text-sm">
                       <div className="space-y-1">
@@ -246,6 +244,7 @@ export default function StaffPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">Detalles del Staff</DialogTitle>
+            <DialogDescription className="sr-only">Detalles del miembro del staff seleccionado</DialogDescription>
           </DialogHeader>
           {viewingStaff && (
             <div className="space-y-4 py-2">
@@ -259,8 +258,8 @@ export default function StaffPage() {
                   <div><StatusBadge status={viewingStaff.estado} /></div>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Cargo</Label>
-                  <p className="text-sm">{viewingStaff.cargo}</p>
+                  <Label className="text-xs text-muted-foreground">Rotación</Label>
+                  <p className="text-sm">{viewingStaff.grupoRotacion ? `Grupo ${viewingStaff.grupoRotacion}` : "—"}</p>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Grupo</Label>
@@ -296,76 +295,69 @@ export default function StaffPage() {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingStaff ? "Editar staff" : "Agregar nuevo staff"}</DialogTitle>
+            <DialogTitle className="font-display">{editingStaff ? "Editar Staff" : "Nuevo Staff"}</DialogTitle>
+            <DialogDescription className="sr-only">{editingStaff ? "Formulario para editar los datos del miembro del staff" : "Formulario para crear un nuevo miembro del staff"}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="nombre">Nombre</Label>
-              <Input
-                id="nombre"
-                value={form.nombre}
-                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-              />
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Nombre completo</Label>
+              <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
             </div>
-            <div>
-              <Label htmlFor="genero">Genero</Label>
-              <Select value={form.genero || "Varon"} onValueChange={(value) => setForm({ ...form, genero: value })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Varon">Masculino</SelectItem>
-                  <SelectItem value="Mujer">Femenino</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-4 items-center">
+              <div className="space-y-2">
+                <Label>Telefono</Label>
+                <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Email</Label>
+                <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
             </div>
-            <div>
-              <Label htmlFor="cargo">Cargo</Label>
-              <Input
-                id="cargo"
-                value={form.cargo}
-                onChange={(e) => setForm({ ...form, cargo: e.target.value })}
-              />
+            <div className="grid grid-cols-2 gap-4 items-center">
+              <div className="space-y-2">
+                <Label>Cumpleanos</Label>
+                <Input type="date" value={form.fechaCumpleanos} onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Genero</Label>
+                <Select value={form.genero || "Varon"} onValueChange={(value) => setForm({ ...form, genero: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Varon">Masculino</SelectItem>
+                    <SelectItem value="Mujer">Femenino</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div>
-              <Label>Grupo</Label>
-              <Select value={form.grupo || "grupo-a"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {GRUPO_TRABAJO_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-4 items-center">
+              <div className="space-y-2">
+                <Label>Grupo</Label>
+                <Select value={form.grupo || "grupo-a"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {GRUPO_TRABAJO_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Rotación</Label>
+                <Select value={form.grupoRotacion || ""} onValueChange={(value) => setForm({ ...form, grupoRotacion: value || null })}>
+                  <SelectTrigger><SelectValue placeholder="Sin asignar" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="A">Grupo A</SelectItem>
+                    <SelectItem value="B">Grupo B</SelectItem>
+                    <SelectItem value="C">Grupo C</SelectItem>
+                    <SelectItem value="D">Grupo D</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div>
-              <Label htmlFor="email">Correo</Label>
-              <Input
-                id="email"
-                type="email"
-                value={form.email || ""}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="telefono">Telefono</Label>
-              <Input
-                id="telefono"
-                value={form.telefono || ""}
-                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="fechaCumpleanos">Fecha de cumpleanos</Label>
-              <Input
-                id="fechaCumpleanos"
-                type="date"
-                value={form.fechaCumpleanos || ""}
-                onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="estado">Estado</Label>
+            <div className="space-y-2">
+              <Label>Estado</Label>
               <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -374,14 +366,9 @@ export default function StaffPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex gap-2 justify-end pt-4 items-center">
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancelar
-              </Button>
-              <Button onClick={handleSave}>
-                {editingStaff ? "Actualizar" : "Crear"}
-              </Button>
-            </div>
+            <Button onClick={handleSave} className="w-full">
+              {editingStaff ? "Guardar Cambios" : "Crear Staff"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -9,6 +9,7 @@ const defaultCatalogs = {
     { label: "7-9 anos", min: 7, max: 9 },
     { label: "10-12 anos", min: 10, max: 12 },
   ],
+  whatsapp_groups: {},
 };
 
 function uniqueNonEmptyStrings(values, fallback) {
@@ -41,12 +42,32 @@ function mapCatalogsRow(row) {
     turnos: row.turnos || defaultCatalogs.turnos,
     roles: row.roles || defaultCatalogs.roles,
     edades: row.edades || defaultCatalogs.edades,
+    whatsappGroups: row.whatsapp_groups || {},
   };
 }
 
 async function getCatalogSettings() {
-  const result = await query("SELECT aulas, turnos, roles, edades FROM system_catalogs WHERE id = 1");
+  const result = await query("SELECT aulas, turnos, roles, edades, whatsapp_groups FROM system_catalogs WHERE id = 1");
   return mapCatalogsRow(result.rows[0] || defaultCatalogs);
+}
+
+async function getWhatsAppGroupForAula(aula) {
+  var settings = await getCatalogSettings();
+  return settings.whatsappGroups[aula] || null;
+}
+
+async function setWhatsAppGroupForAula(aula, groupId) {
+  var settings = await getCatalogSettings();
+  var groups = Object.assign({}, settings.whatsappGroups);
+  if (groupId === null || groupId === undefined || groupId.trim() === "") {
+    delete groups[aula];
+  } else {
+    groups[aula] = groupId.trim();
+  }
+  await query("UPDATE system_catalogs SET whatsapp_groups = $1::jsonb, updated_at = NOW() WHERE id = 1", [
+    JSON.stringify(groups),
+  ]);
+  return await getCatalogSettings();
 }
 
 async function updateCatalogSettings(payload) {
@@ -80,4 +101,6 @@ module.exports = {
   defaultCatalogs,
   getCatalogSettings,
   updateCatalogSettings,
+  getWhatsAppGroupForAula,
+  setWhatsAppGroupForAula,
 };

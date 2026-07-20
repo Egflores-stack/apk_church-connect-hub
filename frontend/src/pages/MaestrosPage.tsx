@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye, User } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { PhotoUpload } from "@/components/shared/PhotoUpload";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -23,6 +24,7 @@ const emptyForm: Omit<Maestro, "id"> = {
   email: "",
   fechaCumpleanos: "",
   genero: "Varon",
+  fotoUrl: "",
   grupo: "3-6",
   turno: "grupo-a",
   estado: "activo",
@@ -104,6 +106,7 @@ export default function MaestrosPage() {
       email: maestro.email || "",
       fechaCumpleanos: initialFecha,
       genero: normalizedGenero,
+      fotoUrl: maestro.fotoUrl || "",
       grupo: maestro.grupo || "3-6",
       turno: maestro.turno,
       estado: maestro.estado,
@@ -186,7 +189,18 @@ export default function MaestrosPage() {
               <tbody>
                 {filtered.map((maestro) => (
                   <tr key={maestro.id} className="border-b border-border/30 hover:bg-muted/30 transition">
-                    <td className="px-4 py-3 text-sm font-medium">{maestro.nombre}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 overflow-hidden">
+                          {maestro.fotoUrl ? (
+                            <img src={maestro.fotoUrl} alt={maestro.nombre} className="h-full w-full object-cover" />
+                          ) : (
+                            <span className="text-xs font-bold text-primary">{maestro.nombre.charAt(0)}</span>
+                          )}
+                        </div>
+                        <span className="text-sm font-medium">{maestro.nombre}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">Aula {maestro.grupo || "—"}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">{formatGrupoTrabajo(maestro.turno)}</td>
                     <td className="px-4 py-3 text-sm">
@@ -235,9 +249,19 @@ export default function MaestrosPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">Detalles del Maestro</DialogTitle>
+            <DialogDescription className="sr-only">Detalles del maestro seleccionado</DialogDescription>
           </DialogHeader>
           {viewingMaestro && (
             <div className="space-y-4 py-2">
+              <div className="flex justify-center mb-4 items-center">
+                <div className="h-32 w-32 rounded-full overflow-hidden border-2 border-primary/20 bg-muted flex items-center justify-center">
+                  {viewingMaestro.fotoUrl ? (
+                    <img src={viewingMaestro.fotoUrl} alt={viewingMaestro.nombre} className="h-full w-full object-cover" />
+                  ) : (
+                    <User className="h-16 w-16 text-muted-foreground/30" />
+                  )}
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 items-center">
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Nombre</Label>
@@ -298,8 +322,16 @@ export default function MaestrosPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">{editingMaestro ? "Editar Maestro" : "Nuevo Maestro"}</DialogTitle>
+            <DialogDescription className="sr-only">{editingMaestro ? "Formulario para editar los datos del maestro" : "Formulario para crear un nuevo maestro"}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Foto de perfil</Label>
+              <PhotoUpload
+                value={form.fotoUrl}
+                onChange={(base64) => setForm({ ...form, fotoUrl: base64 })}
+              />
+            </div>
             <div className="space-y-2">
               <Label>Nombre completo</Label>
               <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />

@@ -41,6 +41,7 @@ function mapMaestro(row) {
     email: row.email,
     fechaCumpleanos: row.fecha_cumpleanos,
     genero: row.genero,
+    fotoUrl: row.foto_url,
     grupo: row.grupo,
     grupoTrabajo: row.grupo_trabajo,
     grupoRotacion: row.grupo_rotacion || null,
@@ -81,6 +82,7 @@ function mapStaff(row) {
     genero: row.genero,
     cargo: row.cargo,
     grupo: row.grupo,
+    grupoRotacion: row.grupo_rotacion || null,
     estado: row.estado,
     creadoEn: row.creado_en,
   };
@@ -517,7 +519,7 @@ async function listMaestros(filters = {}) {
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, creado_en
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, foto_url, grupo, grupo_trabajo, grupo_rotacion, turno, estado, creado_en
      FROM maestros
      ${whereClause}
      ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
@@ -529,7 +531,7 @@ async function listMaestros(filters = {}) {
 
 async function getMaestroById(id) {
   const result = await query(
-    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, creado_en FROM maestros WHERE id = $1",
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, foto_url, grupo, grupo_trabajo, grupo_rotacion, turno, estado, creado_en FROM maestros WHERE id = $1",
     [id],
   );
   return result.rows[0] ? mapMaestro(result.rows[0]) : null;
@@ -537,15 +539,16 @@ async function getMaestroById(id) {
 
 async function createMaestro(payload) {
   const result = await query(
-    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos, creado_en`,
+    `INSERT INTO maestros (nombre, telefono, email, fecha_cumpleanos, genero, foto_url, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, foto_url, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
       payload.genero || null,
+      payload.fotoUrl || null,
       payload.grupo || null,
       payload.grupoTrabajo || payload.turno,
       payload.grupoRotacion || null,
@@ -560,15 +563,16 @@ async function createMaestro(payload) {
 async function updateMaestro(id, payload) {
   const result = await query(
     `UPDATE maestros
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_trabajo = $7, grupo_rotacion = $8, turno = $9, estado = $10, es_coordinador_ninos = $11
-     WHERE id = $12
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos, creado_en`,
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, foto_url = $6, grupo = $7, grupo_trabajo = $8, grupo_rotacion = $9, turno = $10, estado = $11, es_coordinador_ninos = $12
+     WHERE id = $13
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, foto_url, grupo, grupo_trabajo, grupo_rotacion, turno, estado, es_coordinador_ninos, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
       payload.genero || null,
+      payload.fotoUrl || null,
       payload.grupo || null,
       payload.grupoTrabajo || payload.turno,
       payload.grupoRotacion || null,
@@ -903,10 +907,47 @@ async function deleteNino(id) {
 
 async function findNinoByNombre(nombre) {
   const result = await query(
-    `SELECT id, nombre, grupo, estado
+    `SELECT id, nombre, grupo, estado, responsable, telefono_responsable, fecha_nacimiento
      FROM ninos
-     WHERE nombre ILIKE $1 LIMIT 1`,
-    [nombre]
+     WHERE nombre ILIKE $1 AND estado = 'activo'
+     ORDER BY nombre ASC
+     LIMIT 10`,
+    [`%${nombre}%`]
+  );
+  return result.rows.map(mapNino);
+}
+
+async function partialUpdateNino(id, fields) {
+  const sets = [];
+  const params = [];
+  let index = 1;
+
+  if (fields.nombre !== undefined) {
+    sets.push(`nombre = $${index++}`);
+    params.push(fields.nombre);
+  }
+  if (fields.grupo !== undefined) {
+    sets.push(`grupo = $${index++}`);
+    params.push(fields.grupo);
+  }
+  if (fields.responsable !== undefined) {
+    sets.push(`responsable = $${index++}`);
+    params.push(fields.responsable);
+  }
+  if (fields.telefonoResponsable !== undefined) {
+    sets.push(`telefono_responsable = $${index++}`);
+    params.push(fields.telefonoResponsable);
+  }
+
+  if (sets.length === 0) return null;
+
+  params.push(id);
+  const result = await query(
+    `UPDATE ninos SET ${sets.join(', ')} WHERE id = $${index}
+     RETURNING id, nombre, DATE_PART('year', AGE(CURRENT_DATE, fecha_nacimiento))::int AS edad,
+       fecha_nacimiento, genero, foto_url, grupo, grupo_trabajo,
+       servicio_id, turno, responsable, telefono_responsable, estado, creado_en`,
+    params
   );
   return result.rows[0] ? mapNino(result.rows[0]) : null;
 }
@@ -941,7 +982,7 @@ async function listStaff(filters = {}) {
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en
      FROM staff
      ${whereClause}
      ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
@@ -953,7 +994,7 @@ async function listStaff(filters = {}) {
 
 async function getStaffById(id) {
   const result = await query(
-    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en FROM staff WHERE id = $1",
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en FROM staff WHERE id = $1",
     [id],
   );
   return result.rows[0] ? mapStaff(result.rows[0]) : null;
@@ -961,17 +1002,17 @@ async function getStaffById(id) {
 
 async function createStaff(payload) {
   const result = await query(
-    `INSERT INTO staff (nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado)
+    `INSERT INTO staff (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_rotacion, estado)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en`,
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
       payload.genero || null,
-      payload.cargo,
       payload.grupo || null,
+      payload.grupoRotacion || null,
       payload.estado || "activo",
     ],
   );
@@ -981,17 +1022,17 @@ async function createStaff(payload) {
 async function updateStaff(id, payload) {
   const result = await query(
     `UPDATE staff
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, cargo = $6, grupo = $7, estado = $8
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_rotacion = $7, estado = $8
      WHERE id = $9
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, estado, creado_en`,
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
       payload.email || null,
       payload.fechaCumpleanos || null,
       payload.genero || null,
-      payload.cargo,
       payload.grupo || null,
+      payload.grupoRotacion || null,
       payload.estado || "activo",
       id,
     ],
@@ -2603,6 +2644,7 @@ module.exports = {
   updateNino,
   deleteNino,
   findNinoByNombre,
+  partialUpdateNino,
   listStaff,
   getStaffById,
   createStaff,

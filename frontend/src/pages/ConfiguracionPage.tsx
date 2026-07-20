@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   apiFetch,
   createCoordinador,
@@ -1213,6 +1213,7 @@ export default function ConfiguracionPage() {
               <History className="h-5 w-5 text-primary" />
               Historial de Envíos de WhatsApp
             </DialogTitle>
+            <DialogDescription className="sr-only">Historial de mensajes enviados a través de la integración de WhatsApp</DialogDescription>
           </DialogHeader>
 
           <div className="py-2">

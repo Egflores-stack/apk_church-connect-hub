@@ -414,11 +414,31 @@ async function desvincularWhatsApp() {
   }
 }
 
+/**
+ * Generate a WhatsApp group invite link using Baileys groupInviteCode
+ */
+async function generateGroupInviteLink(groupJid) {
+  if (!sock || connectionStatus !== "connected") {
+    console.error("[whatsapp] No se puede generar link de invitación: WhatsApp no conectado");
+    return null;
+  }
+  try {
+    const code = await sock.groupInviteCode(groupJid);
+    const link = `https://chat.whatsapp.com/${code}`;
+    console.log(`[whatsapp] Link de invitación generado para ${groupJid}: ${link}`);
+    return link;
+  } catch (err) {
+    console.error(`[whatsapp] Error al generar link de invitación para ${groupJid}:`, err.message);
+    return null;
+  }
+}
+
 module.exports = {
   connectToWhatsApp,
   enviarWhatsApp,
   enviarWhatsAppImage,
   normalizarTelefono,
   getWhatsAppStatus,
-  desvincularWhatsApp
+  desvincularWhatsApp,
+  generateGroupInviteLink
 };

@@ -21,6 +21,7 @@ export interface Maestro {
   email: string;
   fechaCumpleanos: string;
   genero?: string;
+  fotoUrl?: string;
   grupo?: string;
   grupoTrabajo?: Turno;
   grupoRotacion?: string | null;
@@ -206,8 +207,9 @@ export interface StaffMember {
   email?: string;
   fechaCumpleanos?: string;
   genero?: string;
-  cargo: string;
+  cargo?: string;
   grupo?: string;
+  grupoRotacion?: string | null;
   estado: Estado;
   creadoEn?: string;
 }

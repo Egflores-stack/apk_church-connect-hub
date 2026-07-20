@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   FileBarChart,
   FolderPlus,
-  LayoutDashboard,
   LogOut,
   Menu,
   Radio,
@@ -34,20 +33,42 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const navItems = [
-  { path: "/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
-  { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "ninos.manage" },
-  { path: "/usuarios", label: "Usuarios", icon: ShieldCheck, permission: "users.manage" },
-  { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.manage" },
-  { path: "/staff", label: "Staff", icon: Users2, permission: "maestros.manage" },
-  { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.manage" },
-  { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.manage" },
-  { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
-  { path: "/asistente-ia", label: "Asistente", icon: Sparkles, permission: "users.manage" },
-  { path: "/walkie-talkie", label: "Chat por Aula", icon: Radio, permission: "chats.view" },
-  { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
-  { path: "/coordinadores", label: "Coordinadores", icon: Users, permission: "settings.manage" },
-  { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
+interface NavChild {
+  path: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  permission: string;
+}
+
+interface NavGroup {
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  path: string;
+  permission?: string;
+  children: NavChild[];
+}
+
+const navGroups: NavGroup[] = [
+  {
+    label: "Ministerio Infantil",
+    icon: Church,
+    path: "/",
+    permission: "dashboard.view",
+    children: [
+      { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "ninos.manage" },
+      { path: "/usuarios", label: "Usuarios", icon: ShieldCheck, permission: "users.manage" },
+      { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.manage" },
+      { path: "/staff", label: "Staff", icon: Users2, permission: "maestros.manage" },
+      { path: "/ninos", label: "Ninos", icon: Baby, permission: "ninos.manage" },
+      { path: "/asistencia", label: "Asistencia", icon: ClipboardCheck, permission: "attendance.manage" },
+      { path: "/eventos", label: "Eventos", icon: CalendarDays, permission: "eventos.manage" },
+      { path: "/asistente-ia", label: "Asistente", icon: Sparkles, permission: "users.manage" },
+      { path: "/walkie-talkie", label: "Chat por Aula", icon: Radio, permission: "chats.view" },
+      { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
+      { path: "/coordinadores", label: "Coordinadores", icon: Users, permission: "settings.manage" },
+      { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
+    ],
+  },
 ];
 
 export function MobileHeader() {
@@ -101,32 +122,63 @@ export function MobileHeader() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <button onClick={() => setOpen(!open)} className="rounded-md p-2 text-foreground transition-colors hover:bg-muted lg:hidden">
+          <button
+            onClick={() => setOpen(!open)}
+            aria-label={open ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
+            className="rounded-md border border-border/50 bg-muted/30 p-2 text-foreground transition-colors hover:bg-muted lg:hidden"
+          >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
       {open && (
         <nav className="space-y-1 border-t border-border px-3 pb-3 pt-3 lg:hidden">
-          {navItems.filter((item) => !item.permission || hasPermission(item.permission)).map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            );
-          })}
+          {navGroups
+            .filter((group) => !group.permission || hasPermission(group.permission))
+            .map((group) => {
+              const isGroupActive = location.pathname === group.path;
+              return (
+                <div key={group.label}>
+                  <Link
+                    to={group.path}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      isGroupActive
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <group.icon className="h-4 w-4" />
+                    {group.label}
+                  </Link>
+
+                  <div className="ml-3 mt-1 space-y-1 border-l border-border pl-3">
+                    {group.children
+                      .filter((child) => !child.permission || hasPermission(child.permission))
+                      .map((child) => {
+                        const isChildActive = location.pathname === child.path;
+                        return (
+                          <Link
+                            key={child.path}
+                            to={child.path}
+                            onClick={() => setOpen(false)}
+                            className={cn(
+                              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                              isChildActive
+                                ? "bg-primary/10 text-primary"
+                                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                            )}
+                          >
+                            <child.icon className="h-4 w-4" />
+                            {child.label}
+                          </Link>
+                        );
+                      })}
+                  </div>
+                </div>
+              );
+            })}
         </nav>
       )}
     </header>

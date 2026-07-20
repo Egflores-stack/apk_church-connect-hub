@@ -49,7 +49,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -98,6 +98,7 @@ export default function EventoDetailPage() {
   const [selectedNino, setSelectedNino] = useState<any | null>(null);
   const [showNinoDropdown, setShowNinoDropdown] = useState(false);
   const ninoDropdownRef = useRef<HTMLDivElement>(null);
+  const originalNinoData = useRef<any>(null);
   const [formData, setFormData] = useState({
     nombreNino: "",
     edad: "",
@@ -120,12 +121,16 @@ export default function EventoDetailPage() {
     queryKey: ["evento-summary", eventoId],
     queryFn: () => getEventoSummary(eventoId),
     enabled: hasAccess,
+    retry: 1,
+    refetchOnWindowFocus: false,
   });
 
   const { data: dashboard, isLoading: isLoadingDashboard } = useQuery({
     queryKey: ["evento-dashboard", eventoId],
     queryFn: () => getEventoDashboard(eventoId),
     enabled: hasAccess,
+    retry: 1,
+    refetchOnWindowFocus: false,
   });
 
   const { data: inscripciones, isLoading: isLoadingInscripciones } = useQuery({
@@ -140,19 +145,16 @@ export default function EventoDetailPage() {
     enabled: hasAccess,
   });
 
-  // MEJORA 1: Buscador de niños en tiempo real
+  // Buscador de niños en tiempo real
   useEffect(() => {
     let timeoutId: ReturnType<typeof setTimeout>;
     if (ninoSearchQuery.trim().length >= 2) {
       setIsSearchingNinos(true);
+      setShowNinoDropdown(true);
       timeoutId = setTimeout(async () => {
         try {
-          const result = await findNinoByName(ninoSearchQuery.trim());
-          if (result) {
-            setNinoSearchResults([result]);
-          } else {
-            setNinoSearchResults([]);
-          }
+          const results = await findNinoByName(ninoSearchQuery.trim());
+          setNinoSearchResults(results);
         } catch (err) {
           setNinoSearchResults([]);
         } finally {
@@ -162,30 +164,32 @@ export default function EventoDetailPage() {
     } else {
       setNinoSearchResults([]);
       setIsSearchingNinos(false);
+      if (ninoSearchQuery.trim().length === 0) {
+        setShowNinoDropdown(false);
+      }
     }
     return () => clearTimeout(timeoutId);
   }, [ninoSearchQuery]);
 
-  // MEJORA 2: Autocompletar campos al seleccionar un niño
+  // Autocompletar campos al seleccionar un niño
   useEffect(() => {
     if (selectedNino) {
+      originalNinoData.current = { ...selectedNino };
       const edadCalculada = selectedNino.fechaNacimiento
         ? Math.floor((Date.now() - new Date(selectedNino.fechaNacimiento).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
         : selectedNino.edad;
       
-      setFormData({
+      setFormData(prev => ({
+        ...prev,
         nombreNino: selectedNino.nombre,
         edad: String(edadCalculada),
         grupo: selectedNino.grupo,
         responsable: selectedNino.responsable || "",
         telefonoResponsable: selectedNino.telefonoResponsable || "",
-        parentescoResponsable: formData.parentescoResponsable,
-        parentescoOtroDetalle: formData.parentescoOtroDetalle,
-        estadoPago: formData.estadoPago,
-        montoPagado: formData.montoPagado,
-      });
+      }));
       setNinoSearchQuery(selectedNino.nombre);
       setNinoSearchResults([]);
+      setShowNinoDropdown(false);
     }
   }, [selectedNino]);
 
@@ -205,8 +209,11 @@ export default function EventoDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["ninos-compact"] });
       setIsInscribirModalOpen(false);
       setSelectedNinoId(null);
+      setSelectedNino(null);
+      originalNinoData.current = null;
       toast.success("Inscripción realizada exitosamente");
     },
     onError: (error: any) => {
@@ -287,7 +294,7 @@ export default function EventoDetailPage() {
   const handleInscribir = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const payload = {
+    const payload: any = {
       eventoId,
       ninoId: selectedNino?.id || null,
       nombreNino: formData.nombreNino,
@@ -304,6 +311,19 @@ export default function EventoDetailPage() {
       firmaImagen: signatureBase64,
       firmaFecha: signatureBase64 ? new Date().toISOString() : null,
     };
+
+    // If a child was selected, detect profile changes to sync back to ninos table
+    if (selectedNino && originalNinoData.current) {
+      const orig = originalNinoData.current;
+      const profileUpdates: Record<string, any> = {};
+      if (formData.nombreNino !== orig.nombre) profileUpdates.nombre = formData.nombreNino;
+      if (formData.grupo !== orig.grupo) profileUpdates.grupo = formData.grupo;
+      if (formData.responsable !== (orig.responsable || "")) profileUpdates.responsable = formData.responsable;
+      if (formData.telefonoResponsable !== (orig.telefonoResponsable || "")) profileUpdates.telefonoResponsable = formData.telefonoResponsable;
+      if (Object.keys(profileUpdates).length > 0) {
+        payload.updateNinoProfile = profileUpdates;
+      }
+    }
 
     inscribirMutation.mutate(payload);
   };
@@ -402,7 +422,7 @@ export default function EventoDetailPage() {
   const saldoPendiente = d?.saldoPendiente || 0;
   const progresoRecaudacion = totalEsperado > 0 ? Math.min(100, Math.round((totalRecaudado / totalEsperado) * 100)) : 0;
   const porEstadoPago = d?.porEstadoPago || { pendiente: 0, pagado: 0, abono: 0, exonerado: 0, cancelado: 0 };
-  const asistencia = d?.asistencia || { asistieron: 0, noAsistieron: 0, sinMarcar: 0, eventoYaPaso: false };
+  const asistencia = d?.asistencia || { asistieron: 0, noAsistieron: 0, sinMarcar: 0, retirados: 0, enElEvento: 0, eventoYaPaso: false };
   const porGrupo = d?.porGrupo || [];
 
   return (
@@ -557,32 +577,50 @@ export default function EventoDetailPage() {
                     <p className="text-sm mt-1">Total inscritos: {totalInscritos}</p>
                   </div>
                 ) : (
-                  <div className="h-[200px] flex items-center justify-center">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={[
-                          { name: "Asistieron", value: asistencia.asistieron, color: PAYMENT_COLORS[0] },
-                          { name: "No asistieron", value: asistencia.noAsistieron, color: PAYMENT_COLORS[4] },
-                          { name: "Sin marcar", value: asistencia.sinMarcar, color: PAYMENT_COLORS[2] },
-                        ].filter(d => d.value > 0)}
-                        layout="vertical"
-                      >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                        <XAxis type="number" tickFormatter={v => v} />
-                        <YAxis type="category" dataKey="name" width={80} />
-                        <Tooltip formatter={(value: number) => [value, "personas"]} />
-                        <Legend />
-                        <Bar dataKey="value" radius={[0, 4, 4, 0]}>
-                          {[
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                      <div className="bg-green-50 rounded p-2">
+                        <p className="text-green-700 font-bold text-lg">{asistencia.enElEvento}</p>
+                        <p className="text-green-600">En el evento</p>
+                      </div>
+                      <div className="bg-orange-50 rounded p-2">
+                        <p className="text-orange-700 font-bold text-lg">{asistencia.retirados}</p>
+                        <p className="text-orange-600">Retirados</p>
+                      </div>
+                      <div className="bg-blue-50 rounded p-2">
+                        <p className="text-blue-700 font-bold text-lg">{asistencia.asistieron}</p>
+                        <p className="text-blue-600">Total presentes</p>
+                      </div>
+                    </div>
+                    <div className="h-[180px] flex items-center justify-center">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={[
                             { name: "Asistieron", value: asistencia.asistieron, color: PAYMENT_COLORS[0] },
+                            { name: "Retirados", value: asistencia.retirados, color: "#f97316" },
                             { name: "No asistieron", value: asistencia.noAsistieron, color: PAYMENT_COLORS[4] },
                             { name: "Sin marcar", value: asistencia.sinMarcar, color: PAYMENT_COLORS[2] },
-                          ].filter(d => d.value > 0).map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
+                          ].filter(d => d.value > 0)}
+                          layout="vertical"
+                        >
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                          <XAxis type="number" tickFormatter={v => v} />
+                          <YAxis type="category" dataKey="name" width={80} />
+                          <Tooltip formatter={(value: number) => [value, "personas"]} />
+                          <Legend />
+                          <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                            {[
+                              { name: "Asistieron", value: asistencia.asistieron, color: PAYMENT_COLORS[0] },
+                              { name: "Retirados", value: asistencia.retirados, color: "#f97316" },
+                              { name: "No asistieron", value: asistencia.noAsistieron, color: PAYMENT_COLORS[4] },
+                              { name: "Sin marcar", value: asistencia.sinMarcar, color: PAYMENT_COLORS[2] },
+                            ].filter(d => d.value > 0).map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
                   </div>
                 )}
               </CardContent>
@@ -669,6 +707,7 @@ export default function EventoDetailPage() {
               <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
                 <DialogHeader>
                   <DialogTitle>Asistencia: {evento.nombre}</DialogTitle>
+                  <DialogDescription className="sr-only">Modal para tomar asistencia de los inscritos en el evento</DialogDescription>
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto py-4 space-y-2">
                   {(Array.isArray(inscripciones) ? inscripciones : []).map(ins => (
@@ -712,6 +751,22 @@ export default function EventoDetailPage() {
                 setShowSignaturePad(false);
                 setSignatureBase64(null);
                 setSelectedNinoId(null);
+                setSelectedNino(null);
+                setNinoSearchQuery("");
+                setNinoSearchResults([]);
+                setShowNinoDropdown(false);
+                originalNinoData.current = null;
+                setFormData({
+                  nombreNino: "",
+                  edad: "",
+                  grupo: "",
+                  responsable: "",
+                  telefonoResponsable: "",
+                  parentescoResponsable: "",
+                  parentescoOtroDetalle: "",
+                  estadoPago: "pendiente",
+                  montoPagado: "0",
+                });
               }
             }}>
               <DialogTrigger asChild>
@@ -723,49 +778,47 @@ export default function EventoDetailPage() {
               <DialogContent className={cn("sm:max-w-[500px] transition-all", showSignaturePad && "sm:max-w-[600px]")}>
                 <DialogHeader>
                   <DialogTitle>{showSignaturePad ? "Autorización Digital" : "Nueva Inscripción"}</DialogTitle>
+                  <DialogDescription className="sr-only">{showSignaturePad ? "Panel para capturar la firma digital del responsable" : "Formulario para inscribir a un niño en el evento"}</DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleInscribir} className="space-y-4 pt-4">
                   {!showSignaturePad ? (
                     <>
                       <div className="space-y-2">
-                        <Label htmlFor="ninoSearch">Seleccionar Niño Registrado (Opcional)</Label>
+                        <Label htmlFor="ninoSearch">Buscar niño registrado</Label>
                         <div className="relative" ref={ninoDropdownRef}>
-                          {ninoSearchQuery.length > 0 && (
-                            <div className="rounded-lg border shadow-none max-h-60 overflow-auto">
-                              {ninoSearchQuery.length >= 2 && !isSearchingNinos && ninoSearchResults.length === 0 ? (
-                                <div className="px-3 py-2 text-sm text-muted-foreground">
-                                  No se encontraron ninos con ese nombre
-                                </div>
-                              ) : isSearchingNinos ? (
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                          <Input
+                            id="ninoSearch"
+                            placeholder="Buscar niño por nombre..."
+                            className="pl-9"
+                            value={ninoSearchQuery}
+                            onChange={(e) => {
+                              setNinoSearchQuery(e.target.value);
+                              if (e.target.value.trim().length >= 2) {
+                                setShowNinoDropdown(true);
+                              } else {
+                                setShowNinoDropdown(false);
+                              }
+                            }}
+                            onFocus={() => {
+                              if (ninoSearchQuery.trim().length >= 2) {
+                                setShowNinoDropdown(true);
+                              }
+                            }}
+                          />
+                          {showNinoDropdown && (
+                            <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover text-popover-foreground shadow-md max-h-60 overflow-auto">
+                              {isSearchingNinos ? (
                                 <div className="px-3 py-2 text-sm text-muted-foreground">Buscando...</div>
-                              ) : ninoSearchQuery.length < 2 ? (
+                              ) : ninoSearchResults.length === 0 && ninoSearchQuery.trim().length >= 2 ? (
                                 <div className="px-3 py-2 text-sm text-muted-foreground">
-                                  Escribe al menos 2 caracteres para buscar
+                                  No se encontraron niños con ese nombre
                                 </div>
                               ) : null}
-                              <div
-                                className="px-3 py-2 text-sm cursor-pointer hover:bg-muted flex items-center gap-2 text-muted-foreground"
-                                onClick={() => {
-                                  setSelectedNino(null);
-                                  setSelectedNinoId(null);
-                                  setNinoSearchQuery("");
-                                  setFormData({
-                                    ...formData,
-                                    nombreNino: "",
-                                    edad: "",
-                                    grupo: "",
-                                    responsable: "",
-                                    telefonoResponsable: "",
-                                  });
-                                }}
-                              >
-                                <span className="text-xs bg-muted px-2 py-0.5 rounded">Manual</span>
-                                Ingreso Manual
-                              </div>
                               {ninoSearchResults.map((nino) => (
                                 <div
                                   key={nino.id}
-                                  className="px-3 py-2 text-sm cursor-pointer hover:bg-muted flex flex-col gap-1"
+                                  className="px-3 py-2 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground flex flex-col gap-1"
                                   onClick={() => {
                                     setSelectedNino(nino);
                                     setSelectedNinoId(nino.id);
@@ -773,10 +826,31 @@ export default function EventoDetailPage() {
                                 >
                                   <span className="font-medium">{nino.nombre}</span>
                                   <span className="text-xs text-muted-foreground">
-                                    Aula: {nino.grupo} - Edad: {nino.edad} anios
+                                    Aula: {nino.grupo} - Edad: {nino.edad} años
                                   </span>
                                 </div>
                               ))}
+                              <div
+                                className="px-3 py-2 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground flex items-center gap-2 text-muted-foreground border-t"
+                                onClick={() => {
+                                  setSelectedNino(null);
+                                  setSelectedNinoId(null);
+                                  originalNinoData.current = null;
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    nombreNino: "",
+                                    edad: "",
+                                    grupo: "",
+                                    responsable: "",
+                                    telefonoResponsable: "",
+                                  }));
+                                  setNinoSearchQuery("");
+                                  setShowNinoDropdown(false);
+                                }}
+                              >
+                                <span className="text-xs bg-muted px-2 py-0.5 rounded">Manual</span>
+                                Ingreso Manual
+                              </div>
                             </div>
                           )}
                         </div>
@@ -795,6 +869,7 @@ export default function EventoDetailPage() {
                             onClick={() => {
                               setSelectedNino(null);
                               setSelectedNinoId(null);
+                              originalNinoData.current = null;
                               setNinoSearchQuery("");
                               setFormData({
                                 ...formData,
@@ -1063,6 +1138,7 @@ export default function EventoDetailPage() {
                             <DialogContent className="sm:max-w-[450px]">
                               <DialogHeader>
                                 <DialogTitle>Autorización: {ins.nombreNino}</DialogTitle>
+                                <DialogDescription className="sr-only">Detalles de autorización para el inscrito</DialogDescription>
                               </DialogHeader>
                               <div className="space-y-6 py-4">
                                 <div className="space-y-4">
@@ -1096,6 +1172,7 @@ export default function EventoDetailPage() {
                                       <DialogContent className="sm:max-w-[500px]">
                                         <DialogHeader>
                                           <DialogTitle>Firma Digital: {ins.nombreNino}</DialogTitle>
+                                          <DialogDescription className="sr-only">Panel para capturar la firma digital del responsable</DialogDescription>
                                         </DialogHeader>
                                         <div className="py-4 space-y-4">
                                           <p className="text-xs italic text-muted-foreground bg-muted p-3 rounded">
@@ -1155,6 +1232,7 @@ export default function EventoDetailPage() {
                             <DialogContent className="sm:max-w-[500px]">
                               <DialogHeader>
                                 <DialogTitle>Pagos y Abonos: {ins.nombreNino}</DialogTitle>
+                                <DialogDescription className="sr-only">Gestión de pagos y abonos para el inscrito</DialogDescription>
                               </DialogHeader>
                               <div className="space-y-6 py-4">
                                 <div className="grid grid-cols-3 gap-2 text-center border rounded-lg p-3 bg-muted/20">
@@ -1221,6 +1299,7 @@ export default function EventoDetailPage() {
                             <DialogContent className="sm:max-w-[400px]">
                               <DialogHeader>
                                 <DialogTitle>Cancelar Inscripción: {ins.nombreNino}</DialogTitle>
+                                <DialogDescription className="sr-only">Confirmación para cancelar la inscripción del niño</DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4 py-4">
                                 <p className="text-sm text-muted-foreground">

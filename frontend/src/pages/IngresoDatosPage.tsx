@@ -33,6 +33,7 @@ const maestroFormBase = {
   email: "",
   fechaCumpleanos: "",
   genero: "M",
+  fotoUrl: "",
   grupo: "3-6",
   grupoTrabajo: "grupo-a" as Turno,
   turno: "grupo-a" as Turno,
@@ -242,7 +243,15 @@ export default function IngresoDatosPage() {
           <TabsContent value="maestros" className="space-y-6">
             <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
               <h3 className="mb-4 text-base font-semibold text-foreground">Registrar Maestro</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-center">
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr] items-center">
+                <div className="space-y-2">
+                  <Label>Foto de perfil</Label>
+                  <PhotoUpload
+                    value={maestroForm.fotoUrl}
+                    onChange={(base64) => setMaestroForm({ ...maestroForm, fotoUrl: base64 })}
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-center">
                 <div className="space-y-2">
                   <Label>Nombre completo</Label>
                   <Input value={maestroForm.nombre} onChange={(e) => setMaestroForm({ ...maestroForm, nombre: e.target.value })} />
@@ -282,6 +291,7 @@ export default function IngresoDatosPage() {
                   </Select>
                 </div>
               </div>
+            </div>
               <div className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3 mt-4">
                 <div>
                   <p className="text-sm font-medium text-foreground">Coordinador de Aula</p>

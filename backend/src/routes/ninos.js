@@ -76,7 +76,10 @@ async function handleCreate(req, res) {
     });
     return;
   }
-  sendJson(res, 201, await createNino(payload));
+  const created = await createNino(payload);
+  sendJson(res, 201, created);
+  const { enviarInvitacionSiCorresponde } = require("./invitacionWhatsApp");
+  enviarInvitacionSiCorresponde(created);
 }
 
 async function handleUpdate(req, res) {
@@ -122,7 +125,16 @@ async function handleUpdate(req, res) {
     recalculateAppBirthdayNotifications().catch(() => {});
   }
 
-  sendJson(res, 200, await updateNino(id, payload));
+  const updated = await updateNino(id, payload);
+  sendJson(res, 200, updated);
+
+  // If responsible phone changed, try to send WhatsApp group invitation to new number
+  const oldPhone = n.telefonoResponsable;
+  const newPhone = updated.telefonoResponsable;
+  if (oldPhone !== newPhone && newPhone) {
+    const { enviarInvitacionSiCorresponde } = require("./invitacionWhatsApp");
+    enviarInvitacionSiCorresponde(updated);
+  }
 }
 
 async function handleDelete(req, res) {

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { createUser, deleteUser, getMaestros, getRolePermissions, getUsers, updateUser, updateRolePermissions } from "@/lib/api";
 import { getAuthUser, hasPermission, getDefaultRoute } from "@/lib/auth";
 import type { Estado, RolePermission, User, Maestro } from "@/types";
@@ -193,6 +193,7 @@ export default function UsuariosPage() {
               <ShieldCheck className="h-5 w-5 text-primary" />
               Gestionar permisos: <span className="capitalize">{editingRole?.role}</span>
             </DialogTitle>
+            <DialogDescription className="sr-only">Detalles del usuario seleccionado</DialogDescription>
           </DialogHeader>
           <div className="grid gap-6 py-4 md:grid-cols-2">
             <div className="space-y-3">
@@ -251,6 +252,7 @@ export default function UsuariosPage() {
         <DialogContent className="sm:max-w-md" key={editingId ? `edit-${editingId}` : "new"}>
           <DialogHeader>
             <DialogTitle className="font-display">{editingId ? "Editar usuario" : "Nuevo usuario"}</DialogTitle>
+            <DialogDescription className="sr-only">{editingId ? "Formulario para editar los datos del usuario" : "Formulario para crear un nuevo usuario"}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">

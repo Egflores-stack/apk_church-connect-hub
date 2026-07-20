@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { createNino, deleteNino, getMaestros, getNinos, getServicios, updateNino } from "@/lib/api";
 import { canAccessAllAulas, getAllowedAula } from "@/lib/aulas";
@@ -242,6 +242,7 @@ export default function NinosPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display">Detalles del Niño</DialogTitle>
+            <DialogDescription className="sr-only">Detalles del niño seleccionado</DialogDescription>
           </DialogHeader>
           {viewingNino && (
             <div className="space-y-4 py-2">
@@ -308,6 +309,7 @@ export default function NinosPage() {
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display">{editingNino ? "Editar Nino" : "Nuevo Nino"}</DialogTitle>
+            <DialogDescription className="sr-only">{editingNino ? "Formulario para editar los datos del niño" : "Formulario para registrar un nuevo niño"}</DialogDescription>
           </DialogHeader>
           <NinoForm
             editingNino={editingNino}
