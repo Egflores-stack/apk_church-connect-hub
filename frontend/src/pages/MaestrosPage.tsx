@@ -246,7 +246,7 @@ export default function MaestrosPage() {
       </div>
 
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display">Detalles del Maestro</DialogTitle>
             <DialogDescription className="sr-only">Detalles del maestro seleccionado</DialogDescription>
@@ -262,7 +262,7 @@ export default function MaestrosPage() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 items-center">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-center">
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Nombre</Label>
                   <p className="text-sm font-medium">{viewingMaestro.nombre}</p>
@@ -305,7 +305,7 @@ export default function MaestrosPage() {
                     <p className="text-sm font-medium text-primary">Coordinador de Aula</p>
                   </div>
                 )}
-                <div className="space-y-1 col-span-2">
+                <div className="space-y-1 col-span-1 sm:col-span-2">
                   <Label className="text-xs text-muted-foreground">Fecha de registro</Label>
                   <p className="text-sm">{viewingMaestro.creadoEn ? new Date(viewingMaestro.creadoEn).toLocaleString() : "—"}</p>
                 </div>
@@ -319,7 +319,7 @@ export default function MaestrosPage() {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display">{editingMaestro ? "Editar Maestro" : "Nuevo Maestro"}</DialogTitle>
             <DialogDescription className="sr-only">{editingMaestro ? "Formulario para editar los datos del maestro" : "Formulario para crear un nuevo maestro"}</DialogDescription>
@@ -336,7 +336,7 @@ export default function MaestrosPage() {
               <Label>Nombre completo</Label>
               <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
             </div>
-              <div className="grid grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Telefono</Label>
                 <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
@@ -346,7 +346,7 @@ export default function MaestrosPage() {
                 <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
             </div>
-              <div className="grid grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Cumpleanos</Label>
                 <Input type="date" value={form.fechaCumpleanos} onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })} />
@@ -362,7 +362,7 @@ export default function MaestrosPage() {
                 </Select>
               </div>
             </div>
-              <div className="grid grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Aula</Label>
                 <Select value={form.grupo || "3-6"} onValueChange={(value) => setForm({ ...form, grupo: value })}>
@@ -386,7 +386,7 @@ export default function MaestrosPage() {
                 </Select>
               </div>
             </div>
-              <div className="grid grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Rotación</Label>
                 <Select value={form.grupoRotacion || ""} onValueChange={(value) => setForm({ ...form, grupoRotacion: value || null })}>
@@ -398,8 +398,6 @@ export default function MaestrosPage() {
                     <SelectItem value="D">Grupo D</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
               </div>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border/50 px-4 py-3">

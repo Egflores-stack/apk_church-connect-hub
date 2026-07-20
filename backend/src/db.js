@@ -83,6 +83,7 @@ function mapStaff(row) {
     cargo: row.cargo,
     grupo: row.grupo,
     grupoRotacion: row.grupo_rotacion || null,
+    fotoUrl: row.foto_url || null,
     estado: row.estado,
     creadoEn: row.creado_en,
   };
@@ -982,7 +983,7 @@ async function listStaff(filters = {}) {
   const total = countResult.rows[0].total;
 
   const result = await query(
-    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en
+    `SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, foto_url, estado, creado_en
      FROM staff
      ${whereClause}
      ORDER BY nombre ASC LIMIT $${index++} OFFSET $${index++}`,
@@ -994,7 +995,7 @@ async function listStaff(filters = {}) {
 
 async function getStaffById(id) {
   const result = await query(
-    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en FROM staff WHERE id = $1",
+    "SELECT id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, foto_url, estado, creado_en FROM staff WHERE id = $1",
     [id],
   );
   return result.rows[0] ? mapStaff(result.rows[0]) : null;
@@ -1002,9 +1003,9 @@ async function getStaffById(id) {
 
 async function createStaff(payload) {
   const result = await query(
-    `INSERT INTO staff (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_rotacion, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en`,
+    `INSERT INTO staff (nombre, telefono, email, fecha_cumpleanos, genero, grupo, grupo_rotacion, foto_url, estado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, foto_url, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -1013,6 +1014,7 @@ async function createStaff(payload) {
       payload.genero || null,
       payload.grupo || null,
       payload.grupoRotacion || null,
+      payload.fotoUrl || null,
       payload.estado || "activo",
     ],
   );
@@ -1022,9 +1024,9 @@ async function createStaff(payload) {
 async function updateStaff(id, payload) {
   const result = await query(
     `UPDATE staff
-     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_rotacion = $7, estado = $8
-     WHERE id = $9
-     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, estado, creado_en`,
+     SET nombre = $1, telefono = $2, email = $3, fecha_cumpleanos = $4, genero = $5, grupo = $6, grupo_rotacion = $7, foto_url = $8, estado = $9
+     WHERE id = $10
+     RETURNING id, nombre, telefono, email, fecha_cumpleanos, genero, cargo, grupo, grupo_rotacion, foto_url, estado, creado_en`,
     [
       payload.nombre,
       payload.telefono || "",
@@ -1033,6 +1035,7 @@ async function updateStaff(id, payload) {
       payload.genero || null,
       payload.grupo || null,
       payload.grupoRotacion || null,
+      payload.fotoUrl || null,
       payload.estado || "activo",
       id,
     ],

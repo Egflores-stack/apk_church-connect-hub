@@ -49,6 +49,7 @@ const staffFormBase = {
   genero: "M",
   cargo: "Asistente",
   grupo: "grupo-a",
+  fotoUrl: "",
   estado: "activo" as Estado,
 };
 
@@ -331,6 +332,13 @@ export default function IngresoDatosPage() {
             <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
               <h3 className="mb-4 text-base font-semibold text-foreground">Registrar Staff</h3>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-center">
+                <div className="space-y-2 md:col-span-2">
+                  <Label>Foto de perfil</Label>
+                  <PhotoUpload
+                    value={staffForm.fotoUrl}
+                    onChange={(base64) => setStaffForm({ ...staffForm, fotoUrl: base64 })}
+                  />
+                </div>
                 <div className="space-y-2">
                   <Label>Nombre completo</Label>
                   <Input value={staffForm.nombre} onChange={(e) => setStaffForm({ ...staffForm, nombre: e.target.value })} />

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Phone, Mail, Eye, User } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { PhotoUpload } from "@/components/shared/PhotoUpload";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ const emptyForm: Omit<StaffMember, "id"> = {
   genero: "Varon",
   grupo: "grupo-a",
   grupoRotacion: null,
+  fotoUrl: "",
   estado: "activo",
 };
 
@@ -241,14 +243,23 @@ export default function StaffPage() {
       </div>
 
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display">Detalles del Staff</DialogTitle>
             <DialogDescription className="sr-only">Detalles del miembro del staff seleccionado</DialogDescription>
           </DialogHeader>
           {viewingStaff && (
             <div className="space-y-4 py-2">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 items-center">
+              <div className="flex justify-center mb-4 items-center">
+                <div className="h-32 w-32 rounded-full overflow-hidden border-2 border-primary/20 bg-muted flex items-center justify-center">
+                  {viewingStaff.fotoUrl ? (
+                    <img src={viewingStaff.fotoUrl} alt={viewingStaff.nombre} className="h-full w-full object-cover" />
+                  ) : (
+                    <User className="h-16 w-16 text-muted-foreground/30" />
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-center">
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">Nombre</Label>
                   <p className="text-sm font-medium">{viewingStaff.nombre}</p>
@@ -281,7 +292,7 @@ export default function StaffPage() {
                   <Label className="text-xs text-muted-foreground">Cumpleaños</Label>
                   <p className="text-sm">{viewingStaff.fechaCumpleanos ? new Date(viewingStaff.fechaCumpleanos).toLocaleDateString() : "—"}</p>
                 </div>
-                <div className="space-y-1 col-span-2">
+                <div className="space-y-1 col-span-1 sm:col-span-2">
                   <Label className="text-xs text-muted-foreground">Fecha de registro</Label>
                   <p className="text-sm">{viewingStaff.creadoEn ? new Date(viewingStaff.creadoEn).toLocaleString() : "—"}</p>
                 </div>
@@ -295,17 +306,24 @@ export default function StaffPage() {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display">{editingStaff ? "Editar Staff" : "Nuevo Staff"}</DialogTitle>
             <DialogDescription className="sr-only">{editingStaff ? "Formulario para editar los datos del miembro del staff" : "Formulario para crear un nuevo miembro del staff"}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
+              <Label>Foto de perfil</Label>
+              <PhotoUpload
+                value={form.fotoUrl}
+                onChange={(base64) => setForm({ ...form, fotoUrl: base64 })}
+              />
+            </div>
+            <div className="space-y-2">
               <Label>Nombre completo</Label>
               <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
             </div>
-            <div className="grid grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Telefono</Label>
                 <Input value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
@@ -315,7 +333,7 @@ export default function StaffPage() {
                 <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Cumpleanos</Label>
                 <Input type="date" value={form.fechaCumpleanos} onChange={(e) => setForm({ ...form, fechaCumpleanos: e.target.value })} />
@@ -331,7 +349,7 @@ export default function StaffPage() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-2">
                 <Label>Grupo</Label>
                 <Select value={form.grupo || "grupo-a"} onValueChange={(value) => setForm({ ...form, grupo: value })}>

@@ -210,6 +210,7 @@ export interface StaffMember {
   cargo?: string;
   grupo?: string;
   grupoRotacion?: string | null;
+  fotoUrl?: string;
   estado: Estado;
   creadoEn?: string;
 }

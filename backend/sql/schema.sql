@@ -329,6 +329,8 @@ WHERE servicio_id IS NULL;
 -- Staff: grupo de trabajo (A/B/C/D)
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
 
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS foto_url TEXT;
+
 -- Migración a grupo_trabajo
 ALTER TABLE maestros ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
 ALTER TABLE ninos ADD COLUMN IF NOT EXISTS grupo_trabajo VARCHAR(20);
