@@ -445,8 +445,7 @@ export default function EventoDetailPage() {
     // ── Pie de página ──
     doc.setFontSize(7);
     doc.setTextColor(160, 160, 160);
-    doc.text("Iglesia Cristiana Cuadrangular — Ministerio Infantil Lidera", pw / 2, ph - 16, { align: "center" });
-    doc.text("Documento generado electrónicamente por Church Connect Hub", pw / 2, ph - 11, { align: "center" });
+    doc.text("Iglesia Cristiana Cuadrangular — Ministerio Infantil", pw / 2, ph - 16, { align: "center" });
 
     doc.save(`Autorizacion_${ins.nombreNino.replace(/\s+/g, '_')}.pdf`);
   };
