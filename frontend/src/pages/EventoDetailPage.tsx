@@ -330,50 +330,123 @@ export default function EventoDetailPage() {
 
   const generatePDF = (ins: any) => {
     const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.getWidth();
+    const pw = doc.internal.pageSize.getWidth();
+    const ph = doc.internal.pageSize.getHeight();
+    const margin = 18;
+    const contentW = pw - margin * 2;
 
-    // Header
-    doc.setFontSize(18);
-    doc.text("MINISTERIO INFANTIL LIDERA", pageWidth / 2, 20, { align: "center" });
-    doc.setFontSize(14);
-    doc.text("Autorización de Participación", pageWidth / 2, 30, { align: "center" });
+    const today = format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: es });
 
-    // Event Info
-    doc.setFontSize(11);
-    doc.text(`Evento: ${evento.nombre}`, 20, 45);
-    doc.text(`Fecha: ${evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : 'Sin fecha'}`, 20, 52);
-    doc.text(`Lugar: ${evento.lugar || "Sin definir"}`, 20, 59);
+    // ── Borde decorativo ──
+    doc.setDrawColor(41, 98, 163);
+    doc.setLineWidth(1.5);
+    doc.rect(margin - 2, margin - 2, contentW + 4, ph - margin * 2 + 4);
+    doc.setDrawColor(200, 200, 200);
+    doc.setLineWidth(0.3);
+    doc.rect(margin - 4, margin - 4, contentW + 8, ph - margin * 2 + 8);
 
-    // Child/Responsible Info
-    doc.line(20, 65, pageWidth - 20, 65);
-    doc.text(`Datos del Participante:`, 20, 72);
-    doc.text(`Nombre: ${ins.nombreNino}`, 25, 79);
-    doc.text(`Edad: ${ins.edad} años`, 25, 86);
-    doc.text(`Aula: ${ins.grupo || "Sin definir"}`, 25, 93);
+    // ── Encabezado ──
+    doc.setFontSize(20);
+    doc.setTextColor(41, 98, 163);
+    doc.text("MINISTERIO INFANTIL", pw / 2, 28, { align: "center" });
 
-    doc.text(`Datos del Responsable:`, 20, 105);
-    doc.text(`Nombre: ${ins.responsable || "Sin definir"}`, 25, 112);
-    doc.text(`Teléfono: ${ins.telefonoResponsable || "Sin definir"}`, 25, 119);
+    doc.setDrawColor(41, 98, 163);
+    doc.setLineWidth(0.8);
+    doc.line(margin + 10, 33, pw - margin - 10, 33);
 
-    // Authorization Text
-    doc.line(20, 125, pageWidth - 20, 125);
-    doc.setFontSize(12);
-    const authText = `Yo, ${ins.responsable || "____________________"}, autorizo la participación de ${ins.nombreNino} en el ${evento.nombre} el ${evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es }) : '___'} en el ${evento.lugar || 'lugar designado'}.`;
-    const splitText = doc.splitTextToSize(authText, pageWidth - 40);
-    doc.text(splitText, 20, 135);
+    doc.setFontSize(15);
+    doc.setTextColor(60, 60, 60);
+    doc.text("CARTA DE AUTORIZACIÓN Y PARTICIPACIÓN", pw / 2, 43, { align: "center" });
 
-    // Signature Space
-    doc.text("Firma Física:", 20, 170);
-    doc.line(20, 190, 100, 190);
-    doc.text("Nombre y Firma del Responsable", 20, 195);
-
-    doc.text("Fecha:", 120, 170);
-    doc.line(120, 190, 180, 190);
-    doc.text("Fecha de Firma", 120, 195);
-
-    // Footer
     doc.setFontSize(9);
-    doc.text("Generado por Church Connect Hub", pageWidth / 2, 280, { align: "center" });
+    doc.setTextColor(140, 140, 140);
+    doc.text(`Documento generado el ${today}`, pw / 2, 50, { align: "center" });
+
+    // ── Datos del Evento ──
+    let y = 62;
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text("DATOS DEL EVENTO", margin, y); y += 2;
+    doc.setDrawColor(200, 200, 200);
+    doc.setLineWidth(0.3);
+    doc.line(margin, y, pw - margin, y); y += 6;
+
+    doc.setFontSize(10);
+    doc.setTextColor(40, 40, 40);
+    const eventDateStr = evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : "Sin fecha";
+    doc.text(`Evento: ${evento.nombre}`, margin, y); y += 6;
+    doc.text(`Fecha del evento: ${eventDateStr}`, margin, y); y += 6;
+    doc.text(`Lugar: ${evento.lugar || "Sin definir"}`, margin, y); y += 10;
+
+    // ── Datos del Participante ──
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text("DATOS DEL PARTICIPANTE", margin, y); y += 2;
+    doc.line(margin, y, pw - margin, y); y += 6;
+
+    doc.setFontSize(10);
+    doc.setTextColor(40, 40, 40);
+    doc.text(`Nombre completo: ${ins.nombreNino}`, margin, y); y += 6;
+    doc.text(`Edad: ${ins.edad} años`, margin, y); y += 6;
+    doc.text(`Aula / Grupo: ${ins.grupo || "Sin definir"}`, margin, y); y += 10;
+
+    // ── Datos del Responsable ──
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text("DATOS DEL RESPONSABLE / PADRE O TUTOR", margin, y); y += 2;
+    doc.line(margin, y, pw - margin, y); y += 6;
+
+    doc.setFontSize(10);
+    doc.setTextColor(40, 40, 40);
+    doc.text(`Nombre: ${ins.responsable || "____________________"}`, margin, y); y += 6;
+    doc.text(`Teléfono: ${ins.telefonoResponsable || "____________________"}`, margin, y); y += 10;
+
+    // ── Cuerpo de autorización ──
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text("AUTORIZACIÓN", margin, y); y += 2;
+    doc.line(margin, y, pw - margin, y); y += 7;
+
+    doc.setFontSize(11);
+    doc.setTextColor(40, 40, 40);
+    const authText = `Yo, ${ins.responsable || "____________________"}, mayor de edad, identificado como padre, madre o tutor legal del menor ${ins.nombreNino}, por medio de la presente AUTORIZO expresamente su participación en el evento "${evento.nombre}" a realizarse el día ${evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "dd 'de' MMMM 'de' yyyy", { locale: es }) : '___'} en ${evento.lugar || 'el lugar designado'}. Asimismo, autorizo al personal del Ministerio Infantil Lidera a tomar las medidas necesarias para el cuidado y bienestar del menor durante el evento.`;
+    const splitText = doc.splitTextToSize(authText, contentW);
+    doc.text(splitText, margin, y);
+    y += splitText.length * 5.5 + 8;
+
+    // ── Fecha del documento ──
+    doc.setFontSize(9);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Fecha de esta declaración: ${today}`, margin, y); y += 12;
+
+    // ── Firma ──
+    doc.setFontSize(10);
+    doc.setTextColor(40, 40, 40);
+
+    if (ins.firmaImagen) {
+      doc.addImage(ins.firmaImagen, "PNG", margin, y, 60, 22);
+      y += 28;
+    } else {
+      y += 8;
+      doc.line(margin, y, margin + 70, y); y += 2;
+      doc.setFontSize(8);
+      doc.setTextColor(140, 140, 140);
+      doc.text("Firma del responsable", margin, y + 4);
+      y += 8;
+    }
+
+    doc.setFontSize(10);
+    doc.setTextColor(40, 40, 40);
+    doc.text(`Nombre: ${ins.responsable || "____________________"}`, margin, y); y += 7;
+    doc.text(`Teléfono: ${ins.telefonoResponsable || "____________________"}`, margin, y); y += 7;
+    const fechaFirma = ins.firmaFecha ? format(new Date(ins.firmaFecha), "dd 'de' MMMM 'de' yyyy, HH:mm", { locale: es }) : today;
+    doc.text(`Fecha de firma: ${fechaFirma}`, margin, y);
+
+    // ── Pie de página ──
+    doc.setFontSize(7);
+    doc.setTextColor(160, 160, 160);
+    doc.text("Iglesia Cristiana Cuadrangular — Ministerio Infantil Lidera", pw / 2, ph - 16, { align: "center" });
+    doc.text("Documento generado electrónicamente por Church Connect Hub", pw / 2, ph - 11, { align: "center" });
 
     doc.save(`Autorizacion_${ins.nombreNino.replace(/\s+/g, '_')}.pdf`);
   };
