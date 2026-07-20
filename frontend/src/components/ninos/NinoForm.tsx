@@ -215,13 +215,13 @@ export function NinoForm({ editingNino, onSuccess, onCancel, defaultValues, canS
             <Input value={form.telefonoResponsable} onChange={(e) => setForm({ ...form, telefonoResponsable: e.target.value })} className="h-9 md:h-10" />
           </div>
         </div>
-        <div className="sticky bottom-0 bg-background pt-2 flex gap-3 items-center">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
           {onCancel && (
-            <Button variant="outline" onClick={onCancel} className="flex-1 h-10" disabled={loading}>
+            <Button variant="outline" onClick={onCancel} className="w-full sm:flex-1 h-10" disabled={loading}>
               Cancelar
             </Button>
           )}
-          <Button onClick={handleSave} className="flex-1 h-10" disabled={loading}>
+          <Button onClick={handleSave} className="w-full sm:flex-1 h-10" disabled={loading}>
             {loading ? "Guardando..." : (editingNino ? "Guardar" : "Registrar Niño")}
           </Button>
         </div>

@@ -174,11 +174,11 @@ export default function EventosPage() {
                     </select>
                   </div>
                 </div>
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
+                <div className="flex flex-col sm:flex-row sm:justify-end gap-3 pt-4">
+                  <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto">
                     Cancelar
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending}>
+                  <Button type="submit" disabled={createMutation.isPending} className="w-full sm:w-auto">
                     {createMutation.isPending ? "Creando..." : "Crear Evento"}
                   </Button>
                 </div>

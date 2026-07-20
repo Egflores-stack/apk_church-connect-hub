@@ -1001,14 +1001,14 @@ export default function EventoDetailPage() {
                         </div>
                       </div>
 
-                      <div className="flex justify-end gap-3 pt-4">
-                        <Button type="button" variant="outline" onClick={() => { setIsInscribirModalOpen(false); setSelectedNinoId(null); }}>
+                      <div className="flex flex-col sm:flex-row sm:justify-end gap-3 pt-4">
+                        <Button type="button" variant="outline" onClick={() => { setIsInscribirModalOpen(false); setSelectedNinoId(null); }} className="w-full sm:w-auto">
                           Cancelar
                         </Button>
-                        <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)}>
+                        <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)} className="w-full sm:w-auto">
                           Siguiente: Autorización
                         </Button>
-                        <Button type="submit" disabled={inscribirMutation.isPending}>
+                        <Button type="submit" disabled={inscribirMutation.isPending} className="w-full sm:w-auto">
                           Registrar sin firma
                         </Button>
                       </div>
@@ -1038,11 +1038,11 @@ export default function EventoDetailPage() {
                           <SignaturePad onSave={(base64) => setSignatureBase64(base64)} />
                         )}
                       </div>
-                      <div className="flex justify-between items-center pt-4">
-                        <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)}>
+                      <div className="flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-3 pt-4">
+                        <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)} className="w-full sm:w-auto">
                           Atrás
                         </Button>
-                        <Button type="submit" disabled={inscribirMutation.isPending}>
+                        <Button type="submit" disabled={inscribirMutation.isPending} className="w-full sm:w-auto">
                           {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción"}
                         </Button>
                       </div>
