@@ -287,6 +287,7 @@ export interface CatalogSettings {
   turnos: string[];
   roles: string[];
   edades: AgeRangeCatalogItem[];
+  whatsappGroups?: Record<string, string>;
 }
 
 export interface Servicio {

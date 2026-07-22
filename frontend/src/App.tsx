@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider } from "./context/AuthContext";
+import ModulosPage from "./pages/ModulosPage";
 import DashboardPage from "./pages/DashboardPage";
 import IngresoDatosPage from "./pages/IngresoDatosPage";
 import LoginPage from "./pages/LoginPage";
@@ -22,6 +23,9 @@ import CheckinPage from "./pages/CheckinPage";
 import RetiroPage from "./pages/RetiroPage";
 import AsistenteIaPage from "./pages/AsistenteIaPage";
 import CoordinadoresPage from "./pages/CoordinadoresPage";
+import MinisterioInfantilPage from "./pages/MinisterioInfantilPage";
+import ServidoresPage from "./pages/ServidoresPage";
+import OfrendasPage from "./pages/OfrendasPage";
 import NotFound from "./pages/NotFound";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { GuestRoute } from "./components/GuestRoute";
@@ -32,7 +36,11 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
-      <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/" element={<ProtectedRoute><ModulosPage /></ProtectedRoute>} />
+      <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/ministerio-infantil" element={<ProtectedRoute><MinisterioInfantilPage /></ProtectedRoute>} />
+      <Route path="/servidores" element={<ProtectedRoute><ServidoresPage /></ProtectedRoute>} />
+      <Route path="/ofrendas-diezmo" element={<ProtectedRoute><OfrendasPage /></ProtectedRoute>} />
       <Route path="/ingreso-datos" element={<ProtectedRoute><IngresoDatosPage /></ProtectedRoute>} />
       <Route path="/maestros" element={<ProtectedRoute><MaestrosPage /></ProtectedRoute>} />
       <Route path="/ninos" element={<ProtectedRoute><NinosPage /></ProtectedRoute>} />

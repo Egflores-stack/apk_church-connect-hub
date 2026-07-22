@@ -55,6 +55,7 @@ const defaultCatalogs: CatalogSettings = {
     { label: "7-9 años", min: 7, max: 9 },
     { label: "10-12 años", min: 10, max: 12 },
   ],
+  whatsappGroups: {},
 };
 
 const emptyServiceForm: Omit<Servicio, "id"> = {
@@ -86,6 +87,7 @@ function normalizeCatalogs(value: Partial<CatalogSettings> | null | undefined): 
     turnos: Array.isArray(value?.turnos) ? value.turnos : defaultCatalogs.turnos,
     roles: Array.isArray(value?.roles) ? value.roles : defaultCatalogs.roles,
     edades: Array.isArray(value?.edades) ? value.edades : defaultCatalogs.edades,
+    whatsappGroups: value?.whatsappGroups || defaultCatalogs.whatsappGroups,
   };
 }
 
@@ -725,6 +727,35 @@ export default function ConfiguracionPage() {
                     <Button type="button" variant="ghost" size="icon" onClick={() => setCatalogs({ ...catalogs, edades: (Array.isArray(catalogs.edades) ? catalogs.edades : []).filter((_, itemIndex) => itemIndex !== index) })}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-border/50 p-4 lg:col-span-2">
+              <div className="flex items-center justify-between">
+                <Label>Grupos de WhatsApp por Aula</Label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                ID del grupo de WhatsApp para enviar invitaciones a los padres. Obten el ID desde el grupo de WhatsApp.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {catalogs.aulas.map((aula, index) => (
+                  <div key={`wg-${index}`} className="space-y-1.5">
+                    <Label className="text-xs font-medium">{aula}</Label>
+                    <Input
+                      value={catalogs.whatsappGroups?.[aula] || ""}
+                      onChange={(e) =>
+                        setCatalogs({
+                          ...catalogs,
+                          whatsappGroups: {
+                            ...catalogs.whatsappGroups,
+                            [aula]: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="Ej. 1234567890-123456@g.us"
+                    />
                   </div>
                 ))}
               </div>

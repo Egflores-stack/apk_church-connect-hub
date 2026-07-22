@@ -14,7 +14,7 @@ async function registrarInvitacion(telefono, aula, ninoId) {
   await query(
     `INSERT INTO invitaciones_grupo_enviadas (telefono, aula, nino_id) VALUES ($1, $2, $3)
      ON CONFLICT (telefono, aula) DO NOTHING`,
-    [telefono, aula, ninoId]
+    [telefono, aula, ninoId || null]
   );
 }
 

@@ -570,6 +570,17 @@ export async function updateCatalogSettings(payload: CatalogSettings) {
   };
 }
 
+export async function getWhatsAppGroups() {
+  return apiFetch<Record<string, string>>("/api/config/whatsapp-groups");
+}
+
+export async function setWhatsAppGroup(aula: string, groupId: string) {
+  return apiFetch<Record<string, string>>("/api/config/whatsapp-groups", {
+    method: "PUT",
+    body: JSON.stringify({ aula, groupId }),
+  });
+}
+
 export async function getServicios(filters?: { estado?: string }) {
   const params = new URLSearchParams();
   if (filters?.estado && filters.estado !== "todos") {

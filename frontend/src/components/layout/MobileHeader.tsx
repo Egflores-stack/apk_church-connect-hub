@@ -8,6 +8,9 @@ import {
   ClipboardCheck,
   FileBarChart,
   FolderPlus,
+  HandHeart,
+  Heart,
+  LayoutDashboard,
   LogOut,
   Menu,
   Radio,
@@ -45,14 +48,26 @@ interface NavGroup {
   icon: React.ComponentType<{ className?: string }>;
   path: string;
   permission?: string;
-  children: NavChild[];
+  children?: NavChild[];
 }
 
 const navGroups: NavGroup[] = [
   {
-    label: "Ministerio Infantil",
-    icon: Church,
+    label: "Inicio",
+    icon: LayoutDashboard,
     path: "/",
+    permission: "dashboard.view",
+  },
+  {
+    label: "Dashboard",
+    icon: Church,
+    path: "/dashboard",
+    permission: "dashboard.view",
+  },
+  {
+    label: "Ministerio Infantil",
+    icon: Baby,
+    path: "/ministerio-infantil",
     permission: "dashboard.view",
     children: [
       { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "ninos.manage" },
@@ -67,6 +82,23 @@ const navGroups: NavGroup[] = [
       { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
       { path: "/coordinadores", label: "Coordinadores", icon: Users, permission: "settings.manage" },
       { path: "/parametrizacion", label: "Parametrizacion", icon: Settings, permission: "settings.manage" },
+    ],
+  },
+  {
+    label: "Servidores",
+    icon: Users,
+    path: "/servidores",
+    children: [
+      { path: "/staff", label: "Staff", icon: Users2, permission: "maestros.manage" },
+      { path: "/coordinadores", label: "Coordinadores", icon: ShieldCheck, permission: "settings.manage" },
+    ],
+  },
+  {
+    label: "Ofrendas y Diezmo",
+    icon: HandHeart,
+    path: "/ofrendas-diezmo",
+    children: [
+      { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
     ],
   },
 ];
@@ -153,29 +185,31 @@ export function MobileHeader() {
                     {group.label}
                   </Link>
 
-                  <div className="ml-3 mt-1 space-y-1 border-l border-border pl-3">
-                    {group.children
-                      .filter((child) => !child.permission || hasPermission(child.permission))
-                      .map((child) => {
-                        const isChildActive = location.pathname === child.path;
-                        return (
-                          <Link
-                            key={child.path}
-                            to={child.path}
-                            onClick={() => setOpen(false)}
-                            className={cn(
-                              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                              isChildActive
-                                ? "bg-primary/10 text-primary"
-                                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                            )}
-                          >
-                            <child.icon className="h-4 w-4" />
-                            {child.label}
-                          </Link>
-                        );
-                      })}
-                  </div>
+                  {group.children && (
+                    <div className="ml-3 mt-1 space-y-1 border-l border-border pl-3">
+                      {group.children
+                        .filter((child) => !child.permission || hasPermission(child.permission))
+                        .map((child) => {
+                          const isChildActive = location.pathname === child.path;
+                          return (
+                            <Link
+                              key={child.path}
+                              to={child.path}
+                              onClick={() => setOpen(false)}
+                              className={cn(
+                                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                                isChildActive
+                                  ? "bg-primary/10 text-primary"
+                                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                              )}
+                            >
+                              <child.icon className="h-4 w-4" />
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                    </div>
+                  )}
                 </div>
               );
             })}

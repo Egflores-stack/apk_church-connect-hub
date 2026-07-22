@@ -137,6 +137,19 @@ async function handleCreateInscripcion(req, res) {
     });
   }
 
+  // If child doesn't exist in DB, also send WhatsApp group invitation link to the parent
+  if (!payload.ninoId && inscripcion.telefonoResponsable && inscripcion.grupo) {
+    const { enviarInvitacionSiCorresponde } = require("./invitacionWhatsApp");
+    enviarInvitacionSiCorresponde({
+      id: null,
+      nombre: inscripcion.nombreNino,
+      grupo: inscripcion.grupo,
+      telefonoResponsable: inscripcion.telefonoResponsable,
+    }).catch(err => {
+      console.error("[eventos] Error sending group invitation:", err);
+    });
+  }
+
   sendJson(res, 201, inscripcion);
 }
 

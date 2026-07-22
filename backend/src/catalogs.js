@@ -71,6 +71,18 @@ async function setWhatsAppGroupForAula(aula, groupId) {
 }
 
 async function updateCatalogSettings(payload) {
+  const current = await getCatalogSettings();
+
+  const whatsappGroups = payload.whatsappGroups !== undefined
+    ? Object.keys(payload.whatsappGroups).reduce((acc, aula) => {
+        const val = payload.whatsappGroups[aula];
+        if (val && val.trim()) {
+          acc[aula] = val.trim();
+        }
+        return acc;
+      }, {})
+    : current.whatsappGroups;
+
   const normalized = {
     aulas: uniqueNonEmptyStrings(payload.aulas, defaultCatalogs.aulas),
     turnos: uniqueNonEmptyStrings(payload.turnos, defaultCatalogs.turnos),
@@ -84,6 +96,7 @@ async function updateCatalogSettings(payload) {
          turnos = $2::jsonb,
          roles = $3::jsonb,
          edades = $4::jsonb,
+         whatsapp_groups = $5::jsonb,
          updated_at = NOW()
      WHERE id = 1`,
     [
@@ -91,6 +104,7 @@ async function updateCatalogSettings(payload) {
       JSON.stringify(normalized.turnos),
       JSON.stringify(normalized.roles),
       JSON.stringify(normalized.edades),
+      JSON.stringify(whatsappGroups),
     ],
   );
 
