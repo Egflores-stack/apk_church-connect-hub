@@ -88,18 +88,11 @@ const navGroups: NavGroup[] = [
     label: "Servidores",
     icon: Users,
     path: "/servidores",
-    children: [
-      { path: "/staff", label: "Staff", icon: Users2, permission: "maestros.manage" },
-      { path: "/coordinadores", label: "Coordinadores", icon: ShieldCheck, permission: "settings.manage" },
-    ],
   },
   {
     label: "Ofrendas y Diezmo",
     icon: HandHeart,
     path: "/ofrendas-diezmo",
-    children: [
-      { path: "/reportes", label: "Reportes", icon: FileBarChart, permission: "reports.view" },
-    ],
   },
 ];
 
