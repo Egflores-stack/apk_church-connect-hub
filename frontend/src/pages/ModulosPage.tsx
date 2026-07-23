@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Church, Heart, HandHeart, Users, Baby, CalendarDays, ClipboardCheck, Sparkles, Settings, FileBarChart, ShieldCheck, Radio, FolderPlus, Users2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { hasPermission } from "@/lib/auth";
@@ -45,6 +45,7 @@ const modules: ModuleCard[] = [
 
 export default function ModulosPage() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const visibleModules = modules.filter(
     (m) => !m.permission || hasPermission(m.permission)
@@ -67,7 +68,7 @@ export default function ModulosPage() {
             <Card
               key={mod.id}
               className="group cursor-pointer border-border/50 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden"
-              onClick={() => navigate(mod.path)}
+              onClick={() => navigate(mod.path, { state: { from: location.pathname } })}
             >
               <div className={cn("h-2 w-full bg-gradient-to-r", mod.color)} />
               <CardContent className="p-6">
