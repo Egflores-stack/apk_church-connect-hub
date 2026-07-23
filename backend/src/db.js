@@ -1907,11 +1907,28 @@ async function getAulasStatus(fecha, servicioId) {
     [fecha, servicioId],
   );
 
+  // Consultar si hay solicitudes de reapertura aprobadas para cada aula
+  const reopenResult = await query(
+    `SELECT DISTINCT grupo FROM attendance_reopen_requests
+     WHERE fecha = $1 AND servicio_id = $2 AND estado = 'aprobada'`,
+    [fecha, servicioId],
+  );
+  const aulasReabiertas = new Set(reopenResult.rows.map(r => r.grupo));
+
   const statusMap = new Map(result.rows.map((row) => [row.grupo, row]));
   const isExpired = await isServiceExpired(fecha, Number(servicioId));
 
   return aulas.map((aula) => {
     const status = statusMap.get(aula);
+    // Si hay una solicitud de reapertura aprobada para este aula, está abierta
+    if (aulasReabiertas.has(aula)) {
+      return {
+        grupo: aula,
+        cerrada: false,
+        cerradaPor: null,
+        cerradaEn: null,
+      };
+    }
     if (status?.cerrada === 1) {
       return {
         grupo: aula,

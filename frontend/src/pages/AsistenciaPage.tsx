@@ -87,6 +87,7 @@ export default function AsistenciaPage() {
   const [ninoDialogOpen, setNinoDialogOpen] = useState(false);
   const [aulasStatus, setAulasStatus] = useState<{ grupo: string; cerrada: boolean; cerradaPor: string; cerradaEn: string }[]>([]);
   const [reopenRequests, setReopenRequests] = useState<{ id: number; grupo: string; solicitado_por: string; estado: string; }[]>([]);
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
 
@@ -427,6 +428,14 @@ export default function AsistenciaPage() {
   // filter, so keeping it caused a double-fire that raced and cleared teacher state.
   }, [fecha, grupo, servicioId]);
 
+  // Sincronizar isCerrada desde aulasStatus para evitar desincronización
+  useEffect(() => {
+    const status = aulasStatus.find(a => a.grupo === grupo);
+    if (status) {
+      setIsCerrada(status.cerrada);
+    }
+  }, [aulasStatus, grupo]);
+
   useEffect(() => {
     if (!hasAccess || loadingRef.current) return;
     let cancelled = false;
@@ -446,8 +455,18 @@ export default function AsistenciaPage() {
       }
     }
     loadStatus();
-    return () => { cancelled = true; };
-  }, [fecha, servicioId, isAdminOrSupervisor, isCerrada]);
+
+    // Polling cada 15s para que los maestros vean cambios de reapertura sin recargar
+    pollingRef.current = setInterval(loadStatus, 15000);
+
+    return () => {
+      cancelled = true;
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+    };
+  }, [fecha, servicioId, isAdminOrSupervisor]);
 
   async function marcarAsistenciaNino(ninoId: number, presente: boolean) {
     if (isCerrada) return;
@@ -524,8 +543,11 @@ export default function AsistenciaPage() {
   const handleReopenAttendance = async (targetGrupo?: string) => {
     try {
       await reopenAttendance(fecha, Number(servicioId), targetGrupo);
-      if (!targetGrupo || targetGrupo === grupo) setIsCerrada(false);
-      setAulasStatus(prev => prev.map(a => (!targetGrupo && a.grupo !== targetGrupo) ? { ...a, cerrada: false } : (a.grupo === targetGrupo ? { ...a, cerrada: false } : a)));
+      // Refrescar estado completo desde backend
+      if (fecha && servicioId) {
+        const statusData = await getAulasStatus(fecha, Number(servicioId));
+        setAulasStatus(statusData);
+      }
       toast.success("Asistencia reabierta correctamente.");
     } catch (error) {
       toast.error("No se pudo reabrir la asistencia.");
@@ -546,9 +568,11 @@ export default function AsistenciaPage() {
       await resolveReopenRequest(id, estado);
       setReopenRequests(prev => prev.filter(r => r.id !== id));
       if (estado === 'aprobada') {
-        const req = reopenRequests.find(r => r.id === id);
-        if (req && req.grupo === grupo) setIsCerrada(false);
-        setAulasStatus(prev => prev.map(a => (req && a.grupo === req.grupo) ? { ...a, cerrada: false } : a));
+        // Refrescar estado completo desde backend en vez de manejar estado local
+        if (fecha && servicioId) {
+          const statusData = await getAulasStatus(fecha, Number(servicioId));
+          setAulasStatus(statusData);
+        }
       }
       toast.success(`Solicitud ${estado}.`);
     } catch (error) {
