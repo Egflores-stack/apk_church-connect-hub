@@ -24,6 +24,7 @@ import {
   getNotificationSettings,
   getServicios,
   getUpcomingBirthdays,
+  setWhatsAppGroup,
   syncBirthdayCalendar,
   updateCatalogSettings,
   updateCoordinador,
@@ -374,6 +375,11 @@ export default function ConfiguracionPage() {
     try {
       const saved = await updateCatalogSettings(catalogs);
       setCatalogs(normalizeCatalogs(saved));
+      // Save WhatsApp groups per aula (sequential to avoid race conditions in JSONB)
+      const wg = catalogs.whatsappGroups || {};
+      for (const [aula, groupId] of Object.entries(wg)) {
+        await setWhatsAppGroup(aula, groupId || "");
+      }
       toast.success("Catalogos guardados correctamente.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudieron guardar los catalogos.");
