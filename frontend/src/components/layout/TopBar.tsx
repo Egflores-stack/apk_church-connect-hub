@@ -53,8 +53,6 @@ const MODULE_LABELS: Record<string, string> = {
 const MOBILE_LINKS = [
   { path: "/", label: "Inicio", icon: LayoutDashboard, permission: "dashboard.view" },
   { path: "/ministerio-infantil", label: "Ministerio Infantil", icon: Baby, permission: "dashboard.view" },
-  { path: "/servidores", label: "Servidores", icon: Users },
-  { path: "/ofrendas-diezmo", label: "Ofrendas y Diezmo", icon: HandHeart },
 ];
 
 function getBackTarget(pathname: string, state: unknown): { path: string; label: string } | null {

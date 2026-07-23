@@ -1,9 +1,11 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Church, Heart, HandHeart, Users, Baby, CalendarDays, ClipboardCheck, Sparkles, Settings, FileBarChart, ShieldCheck, Radio, FolderPlus, Users2 } from "lucide-react";
+import { Baby, HandHeart, Users } from "lucide-react";
+import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { hasPermission } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 interface ModuleCard {
   id: string;
@@ -13,6 +15,7 @@ interface ModuleCard {
   path: string;
   color: string;
   permission?: string;
+  disabled?: boolean;
 }
 
 const modules: ModuleCard[] = [
@@ -32,6 +35,7 @@ const modules: ModuleCard[] = [
     icon: Users,
     path: "/servidores",
     color: "from-emerald-500 to-emerald-600",
+    disabled: true,
   },
   {
     id: "ofrendas-diezmo",
@@ -40,6 +44,7 @@ const modules: ModuleCard[] = [
     icon: HandHeart,
     path: "/ofrendas-diezmo",
     color: "from-amber-500 to-amber-600",
+    disabled: true,
   },
 ];
 
@@ -48,8 +53,16 @@ export default function ModulosPage() {
   const location = useLocation();
 
   const visibleModules = modules.filter(
-    (m) => !m.permission || hasPermission(m.permission)
+    (m) => m.disabled || !m.permission || hasPermission(m.permission)
   );
+
+  function handleCardClick(mod: ModuleCard) {
+    if (mod.disabled) {
+      toast("Este módulo estará disponible próximamente");
+      return;
+    }
+    navigate(mod.path, { state: { from: location.pathname } });
+  }
 
   return (
     <AppLayout>
@@ -67,9 +80,22 @@ export default function ModulosPage() {
           {visibleModules.map((mod) => (
             <Card
               key={mod.id}
-              className="group cursor-pointer border-border/50 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden"
-              onClick={() => navigate(mod.path, { state: { from: location.pathname } })}
+              className={cn(
+                "border-border/50 overflow-hidden relative",
+                mod.disabled
+                  ? "opacity-50 cursor-not-allowed"
+                  : "group cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-1"
+              )}
+              onClick={() => handleCardClick(mod)}
             >
+              {mod.disabled && (
+                <Badge
+                  variant="secondary"
+                  className="absolute top-3 right-3 z-10 bg-muted-foreground/20 text-muted-foreground text-[10px] px-2 py-0.5"
+                >
+                  Próximamente
+                </Badge>
+              )}
               <div className={cn("h-2 w-full bg-gradient-to-r", mod.color)} />
               <CardContent className="p-6">
                 <div className={cn(
@@ -86,9 +112,11 @@ export default function ModulosPage() {
                 </p>
               </CardContent>
               <CardFooter className="px-6 pb-4 pt-0">
-                <span className="text-xs font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                  Ingresar →
-                </span>
+                {!mod.disabled && (
+                  <span className="text-xs font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                    Ingresar →
+                  </span>
+                )}
               </CardFooter>
             </Card>
           ))}
