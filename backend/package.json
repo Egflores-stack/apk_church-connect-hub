@@ -16,6 +16,9 @@
   },
   "scripts": {
     "dev": "node --watch src/index.js",
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "migrate": "node scripts/run-migrations.js",
+    "migrate:audit": "node scripts/run-migrations.js --audit",
+    "migrate:dry-run": "node scripts/run-migrations.js --dry-run"
   }
 }
