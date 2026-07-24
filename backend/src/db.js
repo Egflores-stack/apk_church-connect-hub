@@ -166,6 +166,8 @@ function mapEvento(row) {
     creadoEn: row.creado_en,
     horaInicio: row.hora_inicio,
     horaFin: row.hora_fin,
+    direccion: row.direccion,
+    ubicacionMaps: row.ubicacion_maps,
   };
 }
 
@@ -2156,8 +2158,8 @@ async function getEventoById(id) {
 
 async function createEvento(payload) {
   const result = await query(
-    `INSERT INTO eventos (nombre, descripcion, fecha, lugar, edad_minima, edad_maxima, cupos_limite, inversion, moneda, estado, hora_inicio, hora_fin)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    `INSERT INTO eventos (nombre, descripcion, fecha, lugar, edad_minima, edad_maxima, cupos_limite, inversion, moneda, estado, hora_inicio, hora_fin, direccion, ubicacion_maps)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING *`,
     [
       payload.nombre,
@@ -2172,30 +2174,37 @@ async function createEvento(payload) {
       payload.estado || "activo",
       payload.horaInicio || null,
       payload.horaFin || null,
+      payload.direccion || null,
+      payload.ubicacionMaps || null,
     ]
   );
   return mapEvento(result.rows[0]);
 }
 
 async function updateEvento(id, payload) {
+  const current = await getEventoById(id);
+  if (!current) return null;
+
   const result = await query(
     `UPDATE eventos
-     SET nombre = $1, descripcion = $2, fecha = $3, lugar = $4, edad_minima = $5, edad_maxima = $6, cupos_limite = $7, inversion = $8, moneda = $9, estado = $10, hora_inicio = $11, hora_fin = $12
-     WHERE id = $13
+     SET nombre = $1, descripcion = $2, fecha = $3, lugar = $4, edad_minima = $5, edad_maxima = $6, cupos_limite = $7, inversion = $8, moneda = $9, estado = $10, hora_inicio = $11, hora_fin = $12, direccion = $13, ubicacion_maps = $14
+     WHERE id = $15
      RETURNING *`,
     [
-      payload.nombre,
-      payload.descripcion,
-      payload.fecha,
-      payload.lugar,
-      payload.edadMinima,
-      payload.edadMaxima,
-      payload.cuposLimite,
-      payload.inversion,
-      payload.moneda,
-      payload.estado,
-      payload.horaInicio || null,
-      payload.horaFin || null,
+      payload.nombre !== undefined ? payload.nombre : current.nombre,
+      payload.descripcion !== undefined ? payload.descripcion : current.descripcion,
+      payload.fecha !== undefined ? payload.fecha : current.fecha,
+      payload.lugar !== undefined ? payload.lugar : current.lugar,
+      payload.edadMinima !== undefined ? payload.edadMinima : current.edadMinima,
+      payload.edadMaxima !== undefined ? payload.edadMaxima : current.edadMaxima,
+      payload.cuposLimite !== undefined ? payload.cuposLimite : current.cuposLimite,
+      payload.inversion !== undefined ? payload.inversion : current.inversion,
+      payload.moneda !== undefined ? payload.moneda : current.moneda,
+      payload.estado !== undefined ? payload.estado : current.estado,
+      payload.horaInicio !== undefined ? payload.horaInicio : current.horaInicio,
+      payload.horaFin !== undefined ? payload.horaFin : current.horaFin,
+      payload.direccion !== undefined ? payload.direccion : current.direccion,
+      payload.ubicacionMaps !== undefined ? payload.ubicacionMaps : current.ubicacionMaps,
       id,
     ]
   );
