@@ -319,7 +319,7 @@ export default function MaestrosPage() {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">{editingMaestro ? "Editar Maestro" : "Nuevo Maestro"}</DialogTitle>
             <DialogDescription className="sr-only">{editingMaestro ? "Formulario para editar los datos del maestro" : "Formulario para crear un nuevo maestro"}</DialogDescription>

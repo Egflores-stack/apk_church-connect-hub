@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Camera, Upload, X, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 interface PhotoUploadProps {
   value?: string;
@@ -27,6 +28,7 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
       }
     } catch (err) {
       console.error("Error accessing camera:", err);
+      toast.error("No se pudo acceder a la cámara o el dispositivo no cuenta con una.");
       setIsCapturing(false);
     }
   };
@@ -125,9 +127,12 @@ export function PhotoUpload({ value, onChange }: PhotoUploadProps) {
               type="button"
               variant="outline"
               onClick={() => {
-                // Prioritize native camera input with capture="environment" for all devices if possible
-                // but keep startCamera as fallback for desktop webcams
-                if (cameraInputRef.current) {
+                const isMobileDevice = typeof window !== "undefined" &&
+                  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+                // Prioritize native camera input with capture="environment" for mobile devices,
+                // but trigger the webcam live stream (startCamera) on desktops
+                if (isMobileDevice && cameraInputRef.current) {
                   cameraInputRef.current.click();
                 } else {
                   startCamera();
