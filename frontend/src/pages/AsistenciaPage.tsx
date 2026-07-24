@@ -674,9 +674,9 @@ export default function AsistenciaPage() {
                 )}
               </Button>
             )}
-            <Button disabled className="gap-2">
+            {/* <Button disabled className="gap-2">
               <Users className="h-4 w-4" /> Actualizacion inmediata
-            </Button>
+            </Button> */}
           </div>
         }
       />
