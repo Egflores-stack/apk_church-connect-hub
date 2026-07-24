@@ -394,6 +394,7 @@ export default function ReportesPage() {
         </div>
 
         {/* Tabs for Data Lists */}
+        {/*
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2 border-b pb-1">
             <button
@@ -600,6 +601,7 @@ export default function ReportesPage() {
             )}
           </div>
         </div>
+        */}
 
       </div>
     </AppLayout>
