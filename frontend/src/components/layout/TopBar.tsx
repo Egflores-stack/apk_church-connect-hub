@@ -29,6 +29,7 @@ const MODULE_PARENTS: Record<string, string> = {
   "/ministerio-infantil": "/",
   "/servidores": "/",
   "/ofrendas-diezmo": "/",
+  "/dashboard": "/ministerio-infantil",
   "/ingreso-datos": "/ministerio-infantil",
   "/usuarios": "/ministerio-infantil",
   "/maestros": "/ministerio-infantil",

@@ -237,11 +237,6 @@ async function notifyEventRegistration(inscripcion, evento) {
   }
   return textResult;
 }
-  } catch (err) {
-    console.error("[wasender] Error al enviar QR:", err.message);
-  }
-  return textResult;
-}
 
 async function notifyEventPayment(inscripcion, evento) {
   if (!inscripcion.telefonoResponsable) return false;

@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Baby, FolderPlus, Users, Users2, ClipboardCheck, CalendarDays, Sparkles, Radio, FileBarChart, ShieldCheck, Settings } from "lucide-react";
+import { Baby, FolderPlus, Users, Users2, ClipboardCheck, CalendarDays, Sparkles, Radio, FileBarChart, ShieldCheck, Settings, LayoutDashboard } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { hasPermission } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ interface SubModule {
 }
 
 const subModules: SubModule[] = [
+  { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view", description: "Resumen general del ministerio" },
   { path: "/ingreso-datos", label: "Ingreso de Datos", icon: FolderPlus, permission: "ninos.manage", description: "Registro de niños y datos generales" },
   { path: "/maestros", label: "Maestros", icon: Users, permission: "maestros.manage", description: "Gestión de maestros del ministerio" },
   { path: "/staff", label: "Staff", icon: Users2, permission: "maestros.manage", description: "Administración del personal" },
@@ -29,6 +30,7 @@ const subModules: SubModule[] = [
 ];
 
 const colorMap: Record<string, string> = {
+  Dashboard: "from-sky-500 to-sky-600",
   "Ingreso de Datos": "from-violet-500 to-violet-600",
   Maestros: "from-blue-500 to-blue-600",
   Staff: "from-cyan-500 to-cyan-600",
