@@ -17,6 +17,14 @@ const seedUsers = [
     role: "supervisor",
     estado: "activo",
   },
+  {
+    nombre: "Digitador Escuela",
+    email: "digitador@iglesia.com",
+    passwordHash: createPasswordHash("digitador123"),
+    fechaCumpleanos: "1995-08-15",
+    role: "digitador",
+    estado: "activo",
+  },
 ];
 
 const seedMaestros = [
