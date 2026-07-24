@@ -88,6 +88,7 @@ export default function AsistenciaPage() {
   const [aulasStatus, setAulasStatus] = useState<{ grupo: string; cerrada: boolean; cerradaPor: string; cerradaEn: string }[]>([]);
   const [reopenRequests, setReopenRequests] = useState<{ id: number; grupo: string; solicitado_por: string; estado: string; }[]>([]);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastAttendanceLoadRef = useRef<{ grupo?: string; fecha?: string; servicioId?: string } | null>(null);
 
   const isAdminOrSupervisor = user?.role === "admin" || user?.role === "supervisor";
 
@@ -221,13 +222,14 @@ export default function AsistenciaPage() {
           }
         }
 
-        // ── Also load aulas status and attendance before showing page ──
+        // ── Tambien load aulas status, assistencias, IDs de maestros y solicitudes de reapertura //
         const servicioIdToUse = activeServicios.length > 0 ? String(activeServicios[0].id) : servicioId;
         if (initialDate && servicioIdToUse && grupo) {
-          const [statusData, childRecords, teacherRecords] = await Promise.all([
+          const [statusData, childRecords, teacherRecords, reopenReqsData] = await Promise.all([
             getAulasStatus(initialDate, Number(servicioIdToUse)),
             getAsistencias(initialDate, "", { grupo, servicioId: servicioIdToUse }).catch(() => []),
             getAsistenciasMaestros(initialDate, "", { servicioId: servicioIdToUse, grupo }).catch(() => []),
+            isAdminOrSupervisor ? getReopenRequests(initialDate, Number(servicioIdToUse)) : Promise.resolve([]),
           ]);
 
           if (cancelled) return;
@@ -262,10 +264,7 @@ export default function AsistenciaPage() {
           setTeacherAttendance(nextTeacherAttendance);
           setIsCerrada(cerradaFlag);
 
-          if (isAdminOrSupervisor) {
-            const reqsData = await getReopenRequests(initialDate, Number(servicioIdToUse));
-            if (!cancelled) setReopenRequests(reqsData);
-          }
+          setReopenRequests(reopenReqsData);
         }
       } catch (err) {
         if (!cancelled) {
@@ -377,6 +376,12 @@ export default function AsistenciaPage() {
     async function loadAttendance() {
       if (!servicioId || !fecha || !grupo) return;
       try {
+        const currentKey = `${grupo}|${fecha}|${servicioId}`;
+        if (lastAttendanceLoadRef.current?.grupo === grupo &&
+            lastAttendanceLoadRef.current?.fecha === fecha &&
+            lastAttendanceLoadRef.current?.servicioId === servicioId) {
+          return; // Evitar recargas innecesarias del mismo conjunto de datos
+        }
         const [childRecords, teacherRecords] = await Promise.all([
           getAsistencias(fecha, "", { grupo, servicioId }).catch(() => []),
           getAsistenciasMaestros(fecha, "", { servicioId, grupo }).catch(() => []),
@@ -412,6 +417,8 @@ export default function AsistenciaPage() {
         setAttendance(nextAttendance);
         setTeacherAttendance(nextTeacherAttendance);
         setIsCerrada(cerradaFlag);
+        
+        lastAttendanceLoadRef.current = { grupo, fecha, servicioId };
       } catch (err) {
         if (!cancelled) {
           toast.error(err instanceof Error ? err.message : "No se pudo consultar la asistencia.");
@@ -439,6 +446,7 @@ export default function AsistenciaPage() {
   useEffect(() => {
     if (!hasAccess || loadingRef.current) return;
     let cancelled = false;
+
     async function loadStatus() {
       if (!fecha || !servicioId) return;
       try {
@@ -454,10 +462,20 @@ export default function AsistenciaPage() {
         console.error("Error cargando status:", err);
       }
     }
+
     loadStatus();
 
     // Polling cada 15s para que los maestros vean cambios de reapertura sin recargar
-    pollingRef.current = setInterval(loadStatus, 15000);
+    // Usar getReopenRequests separado para polling para evitar llamadas a AulasStatus innecesarias
+    pollingRef.current = setInterval(() => {
+      if (!loadingRef.current && !cancelled && isAdminOrSupervisor) {
+        getReopenRequests(fecha, Number(servicioId))
+          .then(newReqs => {
+            if (!cancelled) setReopenRequests(newReqs);
+          })
+          .catch(err => console.error("Error en polling de reapertura:", err));
+      }
+    }, 15000);
 
     return () => {
       cancelled = true;
