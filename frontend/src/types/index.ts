@@ -342,6 +342,8 @@ export interface Evento {
   moneda: string;
   estado: "activo" | "inactivo" | "finalizado";
   creadoEn?: string;
+  direccion?: string;
+  ubicacionMaps?: string;
 }
 
 export interface EventoInscripcion {

@@ -62,6 +62,8 @@ export default function EventosPage() {
       inversion: Number(formData.get("inversion") || 0),
       moneda: (formData.get("moneda") as string) || "C$",
       estado: "activo" as const,
+      direccion: formData.get("direccion") as string || undefined,
+      ubicacionMaps: formData.get("ubicacionMaps") as string || undefined,
     };
     createMutation.mutate(payload);
   };
@@ -123,6 +125,24 @@ export default function EventosPage() {
                     <Input
                       id="lugar"
                       name="lugar"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="direccion">Dirección Física</Label>
+                    <Input
+                      id="direccion"
+                      name="direccion"
+                      placeholder="Dirección del evento"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ubicacionMaps">Enlace Google Maps</Label>
+                    <Input
+                      id="ubicacionMaps"
+                      name="ubicacionMaps"
+                      placeholder="Enlace de ubicación"
                     />
                   </div>
                 </div>

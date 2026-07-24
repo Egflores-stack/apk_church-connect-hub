@@ -211,13 +211,25 @@ async function notifyEventRegistration(inscripcion, evento) {
     horarioLine = '\n🕖 Horario: ' + evento.horaInicio + ' a ' + evento.horaFin + '\n';
   }
 
+  var extraBlock = '';
+  if (evento.direccion || evento.ubicacionMaps) {
+    extraBlock = '\n';
+    if (evento.direccion) {
+      extraBlock += '\n📍 Dirección: ' + evento.direccion;
+    }
+    if (evento.ubicacionMaps) {
+      extraBlock += '\n🗺️ Ver ubicación: ' + evento.ubicacionMaps;
+    }
+  }
+
   var msg = '✅ ' + inscripcion.nombreNino + ' ha sido inscrito en ' + evento.nombre + ' 🎉\n' +
     '📅 Fecha: ' + formattedDate + '\n' +
     '📍 Lugar: ' + (evento.lugar || 'el ministerio') + '\n' +
     horarioLine +
     '💰 Inversión: ' + (evento.moneda || 'C$') + evento.inversion + '\n' +
     '👕 Recuerda traer la camiseta del evento y ropa cómoda.\n' +
-    'Para más información contacta al coordinador.';
+    'Para más información contacta al coordinador.' +
+    extraBlock;
 
   var textResult = await sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
   try {
@@ -232,11 +244,6 @@ async function notifyEventRegistration(inscripcion, evento) {
         'Recuerda: el PAPÁ debe presentar este MISMO código QR al momento de retirar a su hijo del evento, para marcar la salida.';
       await enviarWhatsAppImage(inscripcion.telefonoResponsable, imageBuffer, qrCaption, 'Notificación');
     }
-  } catch (err) {
-    console.error("[wasender] Error al enviar QR:", err.message);
-  }
-  return textResult;
-}
   } catch (err) {
     console.error("[wasender] Error al enviar QR:", err.message);
   }
