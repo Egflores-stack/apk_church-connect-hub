@@ -164,6 +164,8 @@ function mapEvento(row) {
     moneda: row.moneda,
     estado: row.estado,
     creadoEn: row.creado_en,
+    horaInicio: row.hora_inicio,
+    horaFin: row.hora_fin,
   };
 }
 
@@ -2154,8 +2156,8 @@ async function getEventoById(id) {
 
 async function createEvento(payload) {
   const result = await query(
-    `INSERT INTO eventos (nombre, descripcion, fecha, lugar, edad_minima, edad_maxima, cupos_limite, inversion, moneda, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    `INSERT INTO eventos (nombre, descripcion, fecha, lugar, edad_minima, edad_maxima, cupos_limite, inversion, moneda, estado, hora_inicio, hora_fin)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      RETURNING *`,
     [
       payload.nombre,
@@ -2168,6 +2170,8 @@ async function createEvento(payload) {
       payload.inversion,
       payload.moneda || "C$",
       payload.estado || "activo",
+      payload.horaInicio || null,
+      payload.horaFin || null,
     ]
   );
   return mapEvento(result.rows[0]);
@@ -2176,8 +2180,8 @@ async function createEvento(payload) {
 async function updateEvento(id, payload) {
   const result = await query(
     `UPDATE eventos
-     SET nombre = $1, descripcion = $2, fecha = $3, lugar = $4, edad_minima = $5, edad_maxima = $6, cupos_limite = $7, inversion = $8, moneda = $9, estado = $10
-     WHERE id = $11
+     SET nombre = $1, descripcion = $2, fecha = $3, lugar = $4, edad_minima = $5, edad_maxima = $6, cupos_limite = $7, inversion = $8, moneda = $9, estado = $10, hora_inicio = $11, hora_fin = $12
+     WHERE id = $13
      RETURNING *`,
     [
       payload.nombre,
@@ -2190,6 +2194,8 @@ async function updateEvento(id, payload) {
       payload.inversion,
       payload.moneda,
       payload.estado,
+      payload.horaInicio || null,
+      payload.horaFin || null,
       id,
     ]
   );

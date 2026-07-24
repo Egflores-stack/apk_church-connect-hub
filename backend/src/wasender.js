@@ -206,10 +206,17 @@ async function notifyEventRegistration(inscripcion, evento) {
   var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var formattedDate = dateObj.getDate() + ' de ' + meses[dateObj.getMonth()] + ' de ' + dateObj.getFullYear();
 
-  var msg = '\u2705 ' + inscripcion.nombreNino + ' ha sido inscrito en ' + evento.nombre + ' \uD83C\uDF89\n' +
-    '\uD83D\uDCC5 Fecha: ' + formattedDate + '\n' +
-    '\uD83D\uDCCD Lugar: ' + (evento.lugar || 'el ministerio') + '\n' +
-    '\uD83D\uDCB0 Inversión: ' + (evento.moneda || 'C$') + evento.inversion + '\n' +
+  var horarioLine = '';
+  if (evento.horaInicio && evento.horaFin) {
+    horarioLine = '\n🕖 Horario: ' + evento.horaInicio + ' a ' + evento.horaFin + '\n';
+  }
+
+  var msg = '✅ ' + inscripcion.nombreNino + ' ha sido inscrito en ' + evento.nombre + ' 🎉\n' +
+    '📅 Fecha: ' + formattedDate + '\n' +
+    '📍 Lugar: ' + (evento.lugar || 'el ministerio') + '\n' +
+    horarioLine +
+    '💰 Inversión: ' + (evento.moneda || 'C$') + evento.inversion + '\n' +
+    '👕 Recuerda traer la camiseta del evento y ropa cómoda.\n' +
     'Para más información contacta al coordinador.';
 
   var textResult = await sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
@@ -220,12 +227,56 @@ async function notifyEventRegistration(inscripcion, evento) {
       var qrDataUrl = await qrModule.generateQrImage(qrPayload);
       var base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, "");
       var imageBuffer = Buffer.from(base64Data, "base64");
-      await enviarWhatsAppImage(inscripcion.telefonoResponsable, imageBuffer, '📱 Guarda esta imagen. Preséntala día del evento.', 'Notificación');
+      var qrCaption = '📱 Guarda esta imagen. Preséntala día del evento.\n\n' +
+        'Este código QR es para marcar tu presencia en el ingreso al Campa Retiro. Por favor, preséntalo al llegar.\n\n' +
+        'Recuerda: el PAPÁ debe presentar este MISMO código QR al momento de retirar a su hijo del evento, para marcar la salida.';
+      await enviarWhatsAppImage(inscripcion.telefonoResponsable, imageBuffer, qrCaption, 'Notificación');
     }
   } catch (err) {
     console.error("[wasender] Error al enviar QR:", err.message);
   }
   return textResult;
+}
+  } catch (err) {
+    console.error("[wasender] Error al enviar QR:", err.message);
+  }
+  return textResult;
+}
+
+async function notifyEventPayment(inscripcion, evento) {
+  if (!inscripcion.telefonoResponsable) return false;
+  var moneda = evento.moneda || 'C$';
+  var inversion = Number(evento.inversion || 0);
+  var montoPagado = Number(inscripcion.montoPagado || 0);
+  var estadoPago = inscripcion.estadoPago;
+
+  var msg;
+
+  if (estadoPago === 'pagado' || estadoPago === 'cancelado') {
+    msg = '✅ ¡Pago completado!\n\n' +
+      'El pago de ' + inscripcion.nombreNino + ' para "' + evento.nombre + '" está completo.\n' +
+      'Estado: ' + estadoPago + '\n' +
+      'Monto abonado: ' + moneda + montoPagado.toFixed(2) + '\n\n' +
+      '¡Gracias por tu pago completo!';
+  } else if (estadoPago === 'abono') {
+    var faltante = inversion - montoPagado;
+    if (faltante < 0) faltante = 0;
+    msg = '💰 Pago parcial registrado (Abono)\n\n' +
+      'El pago de ' + inscripcion.nombreNino + ' para "' + evento.nombre + '" es parcial.\n' +
+      'Inversión total: ' + moneda + inversion.toFixed(2) + '\n' +
+      'Monto abonado: ' + moneda + montoPagado.toFixed(2) + '\n' +
+      'Monto que falta por pagar: ' + moneda + faltante.toFixed(2) + '\n\n' +
+      '¡Gracias por tu abono! Recuerda completar el pago restante.';
+  } else {
+    msg = '📋 Actualización de pago\n\n' +
+      'El estado de pago de ' + inscripcion.nombreNino + ' para "' + evento.nombre + '" ha sido actualizado.\n' +
+      'Estado: ' + estadoPago + '\n' +
+      'Monto abonado: ' + moneda + montoPagado.toFixed(2) + '\n' +
+      'Inversión total: ' + moneda + inversion.toFixed(2) + '\n\n' +
+      'Para más información contacta al coordinador.';
+  }
+
+  return sendWhatsApp(inscripcion.telefonoResponsable, msg, 'Notificación');
 }
 
 async function notifyEventReminder(inscripcion, evento, daysLeft) {
@@ -247,6 +298,7 @@ module.exports = {
   notifyBirthdayNinoToGroup,
   notifyClassroomChange,
   notifyEventRegistration,
+  notifyEventPayment,
   notifyEventReminder,
   buildFallbackBirthdayText
 };

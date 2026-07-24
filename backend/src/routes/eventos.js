@@ -22,7 +22,7 @@ const {
 } = require("../db");
 const { readJsonBody, sendJson, sendError, parseId: originalParseId } = require("../http");
 const { validateRequired } = require("../middleware/validator");
-const { notifyEventRegistration } = require("../wasender");
+const { notifyEventRegistration, notifyEventPayment } = require("../wasender");
 
 function parseId(urlStr) {
   try {
@@ -182,6 +182,14 @@ async function handleUpdateInscripcionPayment(req, res) {
     sendError(res, 404, "Inscripcion no encontrada");
     return;
   }
+  if (updated.telefonoResponsable) {
+    const evento = await getEventoById(updated.eventoId);
+    if (evento) {
+      notifyEventPayment(updated, evento).catch(err => {
+        console.error("[eventos] Error sending payment notification:", err);
+      });
+    }
+  }
   sendJson(res, 200, updated);
 }
 
@@ -230,6 +238,14 @@ async function handleCreateInscripcionPago(req, res) {
     return;
   }
   const result = await createInscripcionPago(id, payload);
+  if (result.inscripcion && result.inscripcion.telefonoResponsable) {
+    const evento = await getEventoById(result.inscripcion.eventoId);
+    if (evento) {
+      notifyEventPayment(result.inscripcion, evento).catch(err => {
+        console.error("[eventos] Error sending payment notification:", err);
+      });
+    }
+  }
   sendJson(res, 201, result);
 }
 
