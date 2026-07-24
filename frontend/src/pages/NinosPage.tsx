@@ -306,7 +306,7 @@ export default function NinosPage() {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">{editingNino ? "Editar Nino" : "Nuevo Nino"}</DialogTitle>
             <DialogDescription className="sr-only">{editingNino ? "Formulario para editar los datos del niño" : "Formulario para registrar un nuevo niño"}</DialogDescription>

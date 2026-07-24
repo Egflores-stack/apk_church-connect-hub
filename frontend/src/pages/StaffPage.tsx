@@ -306,7 +306,7 @@ export default function StaffPage() {
       </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">{editingStaff ? "Editar Staff" : "Nuevo Staff"}</DialogTitle>
             <DialogDescription className="sr-only">{editingStaff ? "Formulario para editar los datos del miembro del staff" : "Formulario para crear un nuevo miembro del staff"}</DialogDescription>
@@ -362,6 +362,18 @@ export default function StaffPage() {
                 </Select>
               </div>
               <div className="space-y-2">
+                <Label>Estado</Label>
+                <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="activo">Activo</SelectItem>
+                    <SelectItem value="inactivo">Inactivo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="space-y-2">
                 <Label>Rotación</Label>
                 <Select value={form.grupoRotacion || ""} onValueChange={(value) => setForm({ ...form, grupoRotacion: value || null })}>
                   <SelectTrigger><SelectValue placeholder="Sin asignar" /></SelectTrigger>
@@ -373,16 +385,6 @@ export default function StaffPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Estado</Label>
-              <Select value={form.estado} onValueChange={(value) => setForm({ ...form, estado: value as Estado })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="activo">Activo</SelectItem>
-                  <SelectItem value="inactivo">Inactivo</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
             <Button onClick={handleSave} className="w-full">
               {editingStaff ? "Guardar Cambios" : "Crear Staff"}
