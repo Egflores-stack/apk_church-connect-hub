@@ -1060,6 +1060,7 @@ export default function EventoDetailPage() {
                           >
                             <option value="pendiente">Pendiente</option>
                             <option value="pagado">Pagado</option>
+                            <option value="abono">Parcial (Abono)</option>
                             <option value="exonerado">Exonerado</option>
                           </select>
                         </div>
