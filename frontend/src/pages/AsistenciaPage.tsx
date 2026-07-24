@@ -829,7 +829,7 @@ export default function AsistenciaPage() {
       </div>
 
       <Dialog open={ninoDialogOpen} onOpenChange={setNinoDialogOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">Registrar Niño Nuevo</DialogTitle>
             <DialogDescription className="sr-only">Formulario para registrar un nuevo niño desde la asistencia</DialogDescription>

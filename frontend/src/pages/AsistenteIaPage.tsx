@@ -22,7 +22,8 @@ const EXAMPLE_QUESTIONS = [
   "¿Cuántos niños del aula 7-9 asistieron en junio?",
   "¿Qué maestro faltó más este mes?",
   "¿Cuál fue el domingo con más asistencia?",
-  "¿Cuántos niños nuevos se registraron este mes?"
+  "¿Cuántos niños nuevos se registraron este mes?",
+  "¿Qué niños no asistieron entre el 1 y el 15 de julio?"
 ];
 
 export default function AsistenteIaPage() {

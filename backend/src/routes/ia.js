@@ -409,7 +409,31 @@ SQL:`;
     if (!apiKey) {
       // Reglas heurísticas simples para modo Demo local si la LLM no está disponible
       const msg = question.toLowerCase();
-      if (msg.includes("aula 7-9") && msg.includes("junio")) {
+      const noAsistieronMatch = msg.match(/(?:no\s+asistieron|inasistencia|faltaron)/i);
+      const rangeMatch = msg.match(/(?:entre\s+el\s+|del\s+)(\d+)\s+(?:y\s+el\s+|al\s+)(\d+)\s+de\s+(\w+)/i);
+      const monthOnlyMatch = msg.match(/(?:en\s+|de\s+)(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/i);
+
+      if (noAsistieronMatch && rangeMatch) {
+        const startDay = rangeMatch[1];
+        const endDay = rangeMatch[2];
+        const monthName = rangeMatch[3];
+        const meses = {
+          enero: "01", febrero: "02", marzo: "03", abril: "04", mayo: "05", junio: "06",
+          julio: "07", agosto: "08", septiembre: "09", octubre: "10", noviembre: "11", diciembre: "12"
+        };
+        const monthNum = meses[monthName.toLowerCase()] || "07";
+        const startDate = `2026-${monthNum}-${startDay.padStart(2, '0')}`;
+        const endDate = `2026-${monthNum}-${endDay.padStart(2, '0')}`;
+        generatedSql = `SELECT DISTINCT n.nombre, n.grupo FROM asistencias a JOIN ninos n ON n.id = a.nino_id WHERE a.presente = FALSE AND a.fecha BETWEEN '${startDate}' AND '${endDate}' ORDER BY n.nombre;`;
+      } else if (noAsistieronMatch && monthOnlyMatch) {
+        const monthName = monthOnlyMatch[1];
+        const meses = {
+          enero: "01", febrero: "02", marzo: "03", abril: "04", mayo: "05", junio: "06",
+          julio: "07", agosto: "08", septiembre: "09", octubre: "10", noviembre: "11", diciembre: "12"
+        };
+        const monthNum = meses[monthName.toLowerCase()] || "07";
+        generatedSql = `SELECT DISTINCT n.nombre, n.grupo FROM asistencias a JOIN ninos n ON n.id = a.nino_id WHERE a.presente = FALSE AND EXTRACT(MONTH FROM a.fecha) = ${parseInt(monthNum)} AND EXTRACT(YEAR FROM a.fecha) = 2026 ORDER BY n.nombre;`;
+      } else if (msg.includes("aula 7-9") && msg.includes("junio")) {
         generatedSql = `SELECT n.nombre, a.fecha, a.presente FROM asistencias a JOIN ninos n ON n.id = a.nino_id WHERE n.grupo = '7-9' AND a.presente = TRUE AND EXTRACT(MONTH FROM a.fecha) = 6 ORDER BY a.fecha DESC;`;
       } else if (msg.includes("maestro") && (msg.includes("faltó") || msg.includes("falto"))) {
         generatedSql = `SELECT m.nombre, COUNT(*)::int as faltas FROM asistencias_maestros am JOIN maestros m ON m.id = am.maestro_id WHERE am.presente = FALSE GROUP BY m.nombre ORDER BY faltas DESC LIMIT 1;`;
