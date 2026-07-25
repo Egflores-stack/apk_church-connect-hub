@@ -18,10 +18,16 @@ CREATE TABLE IF NOT EXISTS config_rotacion_felicitacion (
 
 -- Encargados de felicitación interna
 INSERT INTO encargados_felicitacion_interna (nombre, telefono, orden, activo)
-VALUES 
-  ('Scarleth Gomez', '77412349', 1, true),
-  ('Natasha Largaespada', '58685326', 2, true);
+SELECT 'Scarleth Gomez', '77412349', 1, true
+WHERE NOT EXISTS (SELECT 1 FROM encargados_felicitacion_interna WHERE nombre = 'Scarleth Gomez');
+
+INSERT INTO encargados_felicitacion_interna (nombre, telefono, orden, activo)
+SELECT 'Natasha Largaespada', '58685326', 2, true
+WHERE NOT EXISTS (SELECT 1 FROM encargados_felicitacion_interna WHERE nombre = 'Natasha Largaespada');
 
 -- Ancla de rotación: julio 2026 le corresponde a Scarleth (orden 1)
 INSERT INTO config_rotacion_felicitacion (mes_referencia, encargado_referencia_id)
-VALUES ('2026-07-01', (SELECT id FROM encargados_felicitacion_interna WHERE nombre = 'Scarleth Gomez'));
+SELECT '2026-07-01', id FROM encargados_felicitacion_interna
+WHERE nombre = 'Scarleth Gomez'
+  AND NOT EXISTS (SELECT 1 FROM config_rotacion_felicitacion)
+LIMIT 1;
