@@ -216,11 +216,26 @@ ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS error_interno TEXT;
 ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS enviado_at TIMESTAMP DEFAULT NOW();
 
 -- Update existing rows (if any) to have non-null values
-UPDATE whatsapp_logs SET telefono = destinatario WHERE telefono IS NULL AND destinatario IS NOT NULL;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='whatsapp_logs' AND column_name='destinatario') THEN
+    EXECUTE 'UPDATE whatsapp_logs SET telefono = destinatario WHERE telefono IS NULL AND destinatario IS NOT NULL';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='whatsapp_logs' AND column_name='exito') THEN
+    EXECUTE 'UPDATE whatsapp_logs SET estado = CASE WHEN exito = TRUE THEN ''Enviado'' ELSE ''Fallido'' END WHERE estado IS NULL';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='whatsapp_logs' AND column_name='error') THEN
+    EXECUTE 'UPDATE whatsapp_logs SET error_interno = error WHERE error_interno IS NULL';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='whatsapp_logs' AND column_name='creado_en') THEN
+    EXECUTE 'UPDATE whatsapp_logs SET enviado_at = creado_en WHERE enviado_at IS NULL';
+  END IF;
+END $$;
+
 UPDATE whatsapp_logs SET tipo = 'Notificación' WHERE tipo IS NULL;
-UPDATE whatsapp_logs SET estado = CASE WHEN exito = TRUE THEN 'Enviado' ELSE 'Fallido' END WHERE estado IS NULL;
-UPDATE whatsapp_logs SET error_interno = error WHERE error_interno IS NULL;
-UPDATE whatsapp_logs SET enviado_at = creado_en WHERE enviado_at IS NULL;
 
 -- Set constraints on migrated columns
 ALTER TABLE whatsapp_logs ALTER COLUMN telefono SET NOT NULL;

@@ -218,7 +218,7 @@ async function notifyEventRegistration(inscripcion, evento) {
       extraBlock += '\n📍 Dirección: ' + evento.direccion;
     }
     if (evento.ubicacionMaps) {
-      extraBlock += '\n🗺️ Ver ubicación: ' + evento.ubicacionMaps;
+      extraBlock += '\n📍 Ubicación: ' + evento.ubicacionMaps;
     }
   }
 
