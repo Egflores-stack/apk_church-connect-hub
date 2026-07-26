@@ -120,37 +120,43 @@ async function handleCreateInscripcion(req, res) {
   }
   const inscripcion = await createInscripcion(payload);
 
-  // If the child exists and profile updates were provided, update the permanent record
-  if (payload.ninoId && payload.updateNinoProfile) {
-    try {
-      await partialUpdateNino(payload.ninoId, payload.updateNinoProfile);
-    } catch (err) {
-      console.error("[eventos] Error updating nino profile:", err);
+  try {
+    // If the child exists and profile updates were provided, update the permanent record
+    if (payload.ninoId && payload.updateNinoProfile) {
+      try {
+        await partialUpdateNino(payload.ninoId, payload.updateNinoProfile);
+      } catch (err) {
+        console.error("[eventos] Error updating nino profile:", err);
+      }
     }
+
+    // Try to send WhatsApp notification (text + QR image)
+    const evento = await getEventoById(payload.eventoId);
+    if (evento && inscripcion.telefonoResponsable) {
+      notifyEventRegistration(inscripcion, evento).catch(err => {
+        console.error("[eventos] Error sending registration notification:", err);
+      });
+    }
+
+    // If child doesn't exist in DB, also send WhatsApp group invitation link to the parent
+    if (!payload.ninoId && inscripcion.telefonoResponsable && inscripcion.grupo) {
+      const { enviarInvitacionSiCorresponde } = require("./invitacionWhatsApp");
+      enviarInvitacionSiCorresponde({
+        id: null,
+        nombre: inscripcion.nombreNino,
+        grupo: inscripcion.grupo,
+        telefonoResponsable: inscripcion.telefonoResponsable,
+      }).catch(err => {
+        console.error("[eventos] Error sending group invitation:", err);
+      });
+    }
+  } catch (error) {
+    console.error("[eventos] Error en post-inscripcion (notificacion/invitacion):", error);
   }
 
-  // Try to send WhatsApp notification (text + QR image)
-  const evento = await getEventoById(payload.eventoId);
-  if (evento && inscripcion.telefonoResponsable) {
-    notifyEventRegistration(inscripcion, evento).catch(err => {
-      console.error("[eventos] Error sending registration notification:", err);
-    });
+  if (!res.headersSent) {
+    sendJson(res, 201, inscripcion);
   }
-
-  // If child doesn't exist in DB, also send WhatsApp group invitation link to the parent
-  if (!payload.ninoId && inscripcion.telefonoResponsable && inscripcion.grupo) {
-    const { enviarInvitacionSiCorresponde } = require("./invitacionWhatsApp");
-    enviarInvitacionSiCorresponde({
-      id: null,
-      nombre: inscripcion.nombreNino,
-      grupo: inscripcion.grupo,
-      telefonoResponsable: inscripcion.telefonoResponsable,
-    }).catch(err => {
-      console.error("[eventos] Error sending group invitation:", err);
-    });
-  }
-
-  sendJson(res, 201, inscripcion);
 }
 
 async function handleUpdateInscripcion(req, res) {
