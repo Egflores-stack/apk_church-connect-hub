@@ -204,6 +204,31 @@ export default function EventoDetailPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Resetear el estado de la inscripción cuando el modal pasa de cerrado a abierto o de abierto a cerrado
+  useEffect(() => {
+    if (!isInscribirModalOpen) {
+      setShowSignaturePad(false);
+      setSignatureBase64(null);
+      setSelectedNinoId(null);
+      setSelectedNino(null);
+      setNinoSearchQuery("");
+      setNinoSearchResults([]);
+      setShowNinoDropdown(false);
+      originalNinoData.current = null;
+      setFormData({
+        nombreNino: "",
+        edad: "",
+        grupo: "",
+        responsable: "",
+        telefonoResponsable: "",
+        parentescoResponsable: "",
+        parentescoOtroDetalle: "",
+        estadoPago: "pendiente",
+        montoPagado: "0",
+      });
+    }
+  }, [isInscribirModalOpen]);
+
   const inscribirMutation = useMutation({
     mutationFn: createEventoInscripcion,
     onSuccess: () => {
