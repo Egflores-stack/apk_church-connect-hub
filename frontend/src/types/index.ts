@@ -358,6 +358,7 @@ export interface EventoInscripcion {
   estadoPago: "pendiente" | "pagado" | "exonerado" | "abono" | "cancelado";
   montoPagado: number;
   asistio: boolean;
+  asistioAt?: string | null;
   retirado: boolean;
   retiradoAt?: string | null;
   notas?: string;
