@@ -142,7 +142,6 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     queryFn: () => getEventoDashboard(eventoId),
     enabled: hasAccess,
     retry: 1,
-    refetchOnWindowFocus: false,
   });
 
   const { data: inscripciones, isLoading: isLoadingInscripciones } = useQuery({
@@ -259,6 +258,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     mutationFn: createEventoInscripcion,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["ninos-compact"] });
       setIsInscribirModalOpen(false);
@@ -277,6 +277,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       updateInscripcionPayment(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       toast.success("Pago actualizado");
     },
@@ -287,6 +288,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       updateInscripcionAsistencia(id, asistio),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
     },
   });
@@ -295,8 +297,8 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     mutationFn: deleteEventoInscripcion,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
-      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       toast.success("Inscripción eliminada");
     },
   });
@@ -306,6 +308,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       createInscripcionPago(inscripcionId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["inscripcion-pagos"] });
       toast.success("Pago registrado exitosamente");
@@ -320,8 +323,8 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       cancelInscripcion(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
-      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       toast.success("Inscripción cancelada");
     },
   });
@@ -330,8 +333,8 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     mutationFn: (qrData: string) => eventoRetiro(eventoId, qrData),
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
-      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
       if (data.alreadyRetirado) {
         toast.info("Este niño ya fue retirado");
       } else {
@@ -569,9 +572,12 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
   const totalRecaudado = d?.totalRecaudado || 0;
   const totalEsperado = d?.totalEsperado || 0;
   const saldoPendiente = d?.saldoPendiente || 0;
+  const metaInscritos = d?.metaInscritos || 0;
+  const faltanParaMeta = d?.faltanParaMeta ?? 0;
   const progresoRecaudacion = totalEsperado > 0 ? Math.min(100, Math.round((totalRecaudado / totalEsperado) * 100)) : 0;
   const porEstadoPago = d?.porEstadoPago || { pendiente: 0, pagado: 0, abono: 0, exonerado: 0, cancelado: 0 };
-  const asistencia = d?.asistencia || { asistieron: 0, noAsistieron: 0, sinMarcar: 0, retirados: 0, enElEvento: 0, eventoYaPaso: false };
+  const montosPorEstado = d?.montosPorEstado || { pendiente: 0, pagado: 0, abono: 0, exonerado: 0, cancelado: 0 };
+  const asistencia = d?.asistencia || { asistieron: 0, noAsistieron: 0, sinMarcar: 0, retirados: 0, enElEvento: 0, eventoYaPaso: false, mostrarAsistencia: false };
   const porGrupo = d?.porGrupo || [];
 
   return (
@@ -622,11 +628,12 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Pendientes</CardTitle>
+                <CardTitle className="text-xs font-medium text-muted-foreground uppercase">Faltan para la Meta</CardTitle>
                 <Clock className="h-4 w-4 text-amber-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-amber-600">{porEstadoPago.pendiente || 0}</div>
+                <div className="text-2xl font-bold text-amber-600">{faltanParaMeta}</div>
+                <p className="text-xs text-muted-foreground mt-1">de {metaInscritos} niños esperados</p>
               </CardContent>
             </Card>
             <Card>
@@ -677,11 +684,10 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
                     <RechartsPieChart>
                       <Pie
                         data={[
-                          { name: "Pagado", value: porEstadoPago.pagado || 0, color: PAYMENT_COLORS[0] },
-                          { name: "Con Abono", value: porEstadoPago.abono || 0, color: PAYMENT_COLORS[1] },
-                          { name: "Pendiente", value: porEstadoPago.pendiente || 0, color: PAYMENT_COLORS[2] },
-                          { name: "Exonerado", value: porEstadoPago.exonerado || 0, color: PAYMENT_COLORS[3] },
-                          { name: "Cancelado", value: porEstadoPago.cancelado || 0, color: PAYMENT_COLORS[4] },
+                          { name: "Pagado", value: montosPorEstado.pagado || 0, color: PAYMENT_COLORS[0] },
+                          { name: "Con Abono", value: montosPorEstado.abono || 0, color: PAYMENT_COLORS[1] },
+                          { name: "Pendiente", value: montosPorEstado.pendiente || 0, color: PAYMENT_COLORS[2] },
+                          { name: "Exonerado", value: montosPorEstado.exonerado || 0, color: PAYMENT_COLORS[3] },
                         ].filter(d => d.value > 0)}
                         cx="50%"
                         cy="50%"
@@ -690,20 +696,19 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
                         paddingAngle={2}
                         dataKey="value"
                         nameKey="name"
-                        label={({ name, value, percent }) => `${name}: ${value} (${(percent * 100).toFixed(0)}%)`}
+                        label={({ name, value }) => `${name}: ${evento.moneda}${value.toLocaleString()}`}
                         labelLine={false}
                       >
                         {[
-                          { name: "Pagado", value: porEstadoPago.pagado || 0, color: PAYMENT_COLORS[0] },
-                          { name: "Con Abono", value: porEstadoPago.abono || 0, color: PAYMENT_COLORS[1] },
-                          { name: "Pendiente", value: porEstadoPago.pendiente || 0, color: PAYMENT_COLORS[2] },
-                          { name: "Exonerado", value: porEstadoPago.exonerado || 0, color: PAYMENT_COLORS[3] },
-                          { name: "Cancelado", value: porEstadoPago.cancelado || 0, color: PAYMENT_COLORS[4] },
+                          { name: "Pagado", value: montosPorEstado.pagado || 0, color: PAYMENT_COLORS[0] },
+                          { name: "Con Abono", value: montosPorEstado.abono || 0, color: PAYMENT_COLORS[1] },
+                          { name: "Pendiente", value: montosPorEstado.pendiente || 0, color: PAYMENT_COLORS[2] },
+                          { name: "Exonerado", value: montosPorEstado.exonerado || 0, color: PAYMENT_COLORS[3] },
                         ].filter(d => d.value > 0).map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value: number) => [value, "inscritos"]} />
+                      <Tooltip formatter={(value: number) => [`${evento.moneda}${value.toLocaleString()}`, "monto"]} />
                     </RechartsPieChart>
                   </ResponsiveContainer>
                 </div>
@@ -720,12 +725,18 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
                 <BarChart2 className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                {!asistencia.eventoYaPaso ? (
+                {!asistencia.mostrarAsistencia ? (
                   <div className="text-center py-6 text-muted-foreground">
                     <p className="font-medium">El evento aún no ha ocurrido</p>
                     <p className="text-sm mt-1">Total inscritos: {totalInscritos}</p>
                   </div>
                 ) : (
+                  <>
+                  {!asistencia.eventoYaPaso && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mb-3 text-xs text-amber-700 font-medium text-center">
+                      Evento se realiza el día de hoy
+                    </div>
+                  )}
                   <div className="space-y-3">
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
                       <div className="bg-green-50 rounded p-2">
@@ -771,6 +782,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
                       </ResponsiveContainer>
                     </div>
                   </div>
+                  </>
                 )}
               </CardContent>
             </Card>

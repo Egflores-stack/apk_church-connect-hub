@@ -2505,12 +2505,22 @@ async function getEventoDashboard(eventoId) {
   const inversion = Number(evento?.inversion || 0);
   const cuposLimite = evento?.cuposLimite;
   const totalInscritos = summary.totalInscritos;
-  const totalEsperado = cuposLimite ? cuposLimite * inversion : totalInscritos * inversion;
+  const totalEsperado = totalInscritos * inversion;
   const totalRecaudado = summary.totalRecaudado;
   const saldoPendiente = totalEsperado - totalRecaudado;
+  const metaInscritos = cuposLimite || totalInscritos;
+  const faltanParaMeta = Math.max(0, metaInscritos - totalInscritos);
 
   // Build payment breakdown
   const porEstadoPago = {
+    pendiente: 0,
+    pagado: 0,
+    abono: 0,
+    exonerado: 0,
+    cancelado: 0,
+  };
+
+  const montosPorEstado = {
     pendiente: 0,
     pagado: 0,
     abono: 0,
@@ -2521,34 +2531,42 @@ async function getEventoDashboard(eventoId) {
   paymentStats.rows.forEach(row => {
     if (porEstadoPago.hasOwnProperty(row.estado_pago)) {
       porEstadoPago[row.estado_pago] = row.cantidad;
+      montosPorEstado[row.estado_pago] = Number(row.total_monto || 0);
     }
   });
 
-  // Get canceled count separately
+  // Get canceled count and monto separately
   const canceledStats = await query(
-    `SELECT COUNT(*)::int as cancelados FROM evento_inscripciones WHERE evento_id = $1 AND estado_pago = 'cancelado'`,
+    `SELECT COUNT(*)::int as cancelados, COALESCE(SUM(monto_pagado), 0)::decimal as total_monto_cancelado FROM evento_inscripciones WHERE evento_id = $1 AND estado_pago = 'cancelado'`,
     [eventoId]
   );
   porEstadoPago.cancelado = canceledStats.rows[0]?.cancelados || 0;
+  montosPorEstado.cancelado = Number(canceledStats.rows[0]?.total_monto_cancelado || 0);
 
   const attendance = attendanceStats.rows[0] || { asistieron: 0, no_asistieron: 0, sin_marcar: 0, retirados: 0, en_el_evento: 0 };
-  const eventoFecha = evento?.fecha ? new Date(evento.fecha) : null;
+  const eventoFecha = evento?.fecha ? new Date(evento.fecha + 'T00:00:00') : null;
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
   const eventoYaPaso = eventoFecha && eventoFecha < hoy;
+  const eventoEsHoy = eventoFecha && eventoFecha.getTime() === hoy.getTime();
+  const mostrarAsistencia = eventoYaPaso || eventoEsHoy;
 
   return {
     ...summary,
     totalEsperado: Number(totalEsperado),
     saldoPendiente: Number(saldoPendiente),
+    metaInscritos: Number(metaInscritos),
+    faltanParaMeta: Number(faltanParaMeta),
     porEstadoPago,
+    montosPorEstado,
     asistencia: {
       asistieron: Number(attendance.asistieron || 0),
-      noAsistieron: eventoYaPaso ? Number(attendance.no_asistieron || 0) : 0,
-      sinMarcar: eventoYaPaso ? Number(attendance.sin_marcar || 0) : totalInscritos,
+      noAsistieron: mostrarAsistencia ? Number(attendance.no_asistieron || 0) : 0,
+      sinMarcar: mostrarAsistencia ? Number(attendance.sin_marcar || 0) : totalInscritos,
       retirados: Number(attendance.retirados || 0),
       enElEvento: Number(attendance.en_el_evento || 0),
       eventoYaPaso,
+      mostrarAsistencia,
     },
     porGrupo: groupStats.rows.map(row => ({
       grupo: row.grupo,

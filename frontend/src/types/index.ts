@@ -417,7 +417,16 @@ export interface EventoDashboard {
   cuposDisponibles: number | null;
   totalEsperado: number;
   saldoPendiente: number;
+  metaInscritos: number;
+  faltanParaMeta: number;
   porEstadoPago: {
+    pendiente: number;
+    pagado: number;
+    abono: number;
+    exonerado: number;
+    cancelado: number;
+  };
+  montosPorEstado: {
     pendiente: number;
     pagado: number;
     abono: number;
@@ -431,6 +440,7 @@ export interface EventoDashboard {
     retirados: number;
     enElEvento: number;
     eventoYaPaso: boolean;
+    mostrarAsistencia: boolean;
   };
   porGrupo: Array<{
     grupo: string;
