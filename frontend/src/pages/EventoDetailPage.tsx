@@ -54,7 +54,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { cn } from "@/lib/utils";
+import { cn, decodeHtmlEntities } from "@/lib/utils";
 import { jsPDF } from "jspdf";
 import {
   PieChart as RechartsPieChart,
@@ -96,8 +96,9 @@ export default function EventoDetailPage() {
   const [ninoSearchResults, setNinoSearchResults] = useState<any[]>([]);
   const [isSearchingNinos, setIsSearchingNinos] = useState(false);
   const [selectedNino, setSelectedNino] = useState<any | null>(null);
-  const [showNinoDropdown, setShowNinoDropdown] = useState(false);
-  const ninoDropdownRef = useRef<HTMLDivElement>(null);
+const [showNinoDropdown, setShowNinoDropdown] = useState(false);
+   const [focusedIndex, setFocusedIndex] = useState(-1);
+   const ninoDropdownRef = useRef<HTMLDivElement>(null);
   const originalNinoData = useRef<any>(null);
   const [formData, setFormData] = useState({
     nombreNino: "",
@@ -193,6 +194,13 @@ export default function EventoDetailPage() {
     }
   }, [selectedNino]);
 
+  // Reset focusedIndex when dropdown closes or results change
+  useEffect(() => {
+    if (!showNinoDropdown) {
+      setFocusedIndex(-1);
+    }
+  }, [showNinoDropdown]);
+
   // Cerrar dropdown al hacer clic fuera
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -245,6 +253,7 @@ export default function EventoDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
       toast.success("Inscripción eliminada");
     },
   });
@@ -505,9 +514,9 @@ export default function EventoDetailPage() {
             <ChevronLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{evento.nombre}</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{decodeHtmlEntities(evento.nombre)}</h1>
             <p className="text-muted-foreground">
-              {evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : 'Sin fecha'} â€¢ {evento.lugar || "Sin lugar definido"}
+              {evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : 'Sin fecha'} • {evento.lugar || "Sin lugar definido"}
             </p>
           </div>
         </div>
@@ -782,14 +791,14 @@ export default function EventoDetailPage() {
               </DialogTrigger>
               <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
                 <DialogHeader>
-                  <DialogTitle>Asistencia: {evento.nombre}</DialogTitle>
+                  <DialogTitle>Asistencia: {decodeHtmlEntities(evento.nombre)}</DialogTitle>
                   <DialogDescription className="sr-only">Modal para tomar asistencia de los inscritos en el evento</DialogDescription>
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto py-4 space-y-2">
                   {(Array.isArray(inscripciones) ? inscripciones : []).map(ins => (
                     <div key={ins.id} className="flex items-center justify-between p-3 rounded-lg border bg-card/50">
                       <div>
-                        <p className="font-medium text-sm">{ins.nombreNino}</p>
+                        <p className="font-medium text-sm">{decodeHtmlEntities(ins.nombreNino)}</p>
                         <p className="text-xs text-muted-foreground">{ins.grupo || 'Sin aula'}</p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -868,19 +877,46 @@ export default function EventoDetailPage() {
                             placeholder="Buscar niño por nombre..."
                             className="pl-9"
                             value={ninoSearchQuery}
-                            onChange={(e) => {
-                              setNinoSearchQuery(e.target.value);
-                              if (e.target.value.trim().length >= 2) {
-                                setShowNinoDropdown(true);
-                              } else {
-                                setShowNinoDropdown(false);
-                              }
-                            }}
-                            onFocus={() => {
-                              if (ninoSearchQuery.trim().length >= 2) {
-                                setShowNinoDropdown(true);
-                              }
-                            }}
+onChange={(e) => {
+                               setNinoSearchQuery(e.target.value);
+                               setFocusedIndex(-1);
+                               if (e.target.value.trim().length >= 2) {
+                                 setShowNinoDropdown(true);
+                               } else {
+                                 setShowNinoDropdown(false);
+                               }
+                             }}
+                             onFocus={() => {
+                               if (ninoSearchQuery.trim().length >= 2) {
+                                 setShowNinoDropdown(true);
+                               }
+                             }}
+                             onKeyDown={(e) => {
+                               if (!showNinoDropdown || ninoSearchResults.length === 0) return;
+                               const items = ninoSearchResults.length;
+                               switch (e.key) {
+                                 case 'ArrowDown':
+                                   e.preventDefault();
+                                   setFocusedIndex(prev => (prev < items - 1 ? prev + 1 : 0));
+                                   break;
+                                 case 'ArrowUp':
+                                   e.preventDefault();
+                                   setFocusedIndex(prev => (prev > 0 ? prev - 1 : items - 1));
+                                   break;
+                                 case 'Enter':
+                                   e.preventDefault();
+                                   if (focusedIndex >= 0 && focusedIndex < ninoSearchResults.length) {
+                                     const nino = ninoSearchResults[focusedIndex];
+                                     setSelectedNino(nino);
+                                     setSelectedNinoId(nino.id);
+                                   }
+                                   break;
+                                 case 'Escape':
+                                   setShowNinoDropdown(false);
+                                   setFocusedIndex(-1);
+                                   break;
+                               }
+                             }}
                           />
                           {showNinoDropdown && (
                             <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover text-popover-foreground shadow-md max-h-60 overflow-auto">
@@ -891,19 +927,23 @@ export default function EventoDetailPage() {
                                   No se encontraron niños con ese nombre
                                 </div>
                               ) : null}
-                              {ninoSearchResults.map((nino) => (
+                              {ninoSearchResults.map((nino, index) => (
                                 <div
                                   key={nino.id}
-                                  className="px-3 py-2 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground flex flex-col gap-1"
+                                  className={cn(
+                                    "px-3 py-2 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground flex flex-col gap-1",
+                                    focusedIndex === index && "bg-primary/10 text-primary"
+                                  )}
                                   onClick={() => {
                                     setSelectedNino(nino);
                                     setSelectedNinoId(nino.id);
+                                    setFocusedIndex(-1);
                                   }}
                                 >
-                                  <span className="font-medium">{nino.nombre}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    Aula: {nino.grupo} - Edad: {nino.edad} años
-                                  </span>
+<span className="font-medium">{decodeHtmlEntities(nino.nombre)}</span>
+                                   <span className="text-xs text-muted-foreground">
+                                     Aula: {decodeHtmlEntities(nino.grupo || "")} - Edad: {nino.edad} años
+                                   </span>
                                 </div>
                               ))}
                               <div
@@ -935,7 +975,7 @@ export default function EventoDetailPage() {
                       {selectedNinoId && (
                         <div className="flex items-center justify-between p-2 rounded-md bg-blue-50 border border-blue-200 text-xs text-blue-700">
                           <span className="font-medium">
-                            âœ“ Niño seleccionado: {formData.nombreNino}
+                            ✓ Niño seleccionado: {formData.nombreNino}
                           </span>
                           <Button
                             type="button"
@@ -1150,13 +1190,13 @@ export default function EventoDetailPage() {
                   {(Array.isArray(inscripciones) ? inscripciones : []).map((ins) => (
                     <tr key={ins.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-medium">{ins.nombreNino}</div>
-                        <div className="text-[10px] text-muted-foreground md:hidden">{ins.grupo}</div>
+<div className="font-medium">{decodeHtmlEntities(ins.nombreNino)}</div>
+                       <div className="text-[10px] text-muted-foreground md:hidden">{decodeHtmlEntities(ins.grupo || "")}</div>
                       </td>
-                      <td className="px-4 py-3 hidden md:table-cell">{ins.grupo}</td>
-                      <td className="px-4 py-3 hidden sm:table-cell">
-                        <div className="text-xs">{ins.responsable}</div>
-                        <div className="text-[10px] text-muted-foreground">{ins.telefonoResponsable}</div>
+<td className="px-4 py-3 hidden md:table-cell">{decodeHtmlEntities(ins.grupo || "")}</td>
+                       <td className="px-4 py-3 hidden sm:table-cell">
+<div className="text-xs">{decodeHtmlEntities(ins.responsable)}</div>
+                         <div className="text-[10px] text-muted-foreground">{decodeHtmlEntities(ins.telefonoResponsable)}</div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-1">
@@ -1214,7 +1254,7 @@ export default function EventoDetailPage() {
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-[450px]">
                               <DialogHeader>
-                                <DialogTitle>Autorización: {ins.nombreNino}</DialogTitle>
+                                <DialogTitle>Autorización: {decodeHtmlEntities(ins.nombreNino)}</DialogTitle>
                                 <DialogDescription className="sr-only">Detalles de autorización para el inscrito</DialogDescription>
                               </DialogHeader>
                               <div className="space-y-6 py-4">
@@ -1248,8 +1288,8 @@ export default function EventoDetailPage() {
                                       </DialogTrigger>
                                       <DialogContent className="sm:max-w-[500px]">
                                         <DialogHeader>
-                                          <DialogTitle>Firma Digital: {ins.nombreNino}</DialogTitle>
-                                          <DialogDescription className="sr-only">Panel para capturar la firma digital del responsable</DialogDescription>
+<DialogTitle>Firma Digital: {decodeHtmlEntities(ins.nombreNino)}</DialogTitle>
+                                       <DialogDescription className="sr-only">Panel para capturar la firma digital del responsable</DialogDescription>
                                         </DialogHeader>
                                         <div className="py-4 space-y-4">
                                           <p className="text-xs italic text-muted-foreground bg-muted p-3 rounded">
@@ -1308,7 +1348,7 @@ export default function EventoDetailPage() {
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-[500px]">
                               <DialogHeader>
-                                <DialogTitle>Pagos y Abonos: {ins.nombreNino}</DialogTitle>
+                                <DialogTitle>Pagos y Abonos: {decodeHtmlEntities(ins.nombreNino)}</DialogTitle>
                                 <DialogDescription className="sr-only">Gestión de pagos y abonos para el inscrito</DialogDescription>
                               </DialogHeader>
                               <div className="space-y-6 py-4">
@@ -1375,7 +1415,7 @@ export default function EventoDetailPage() {
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-[400px]">
                               <DialogHeader>
-                                <DialogTitle>Cancelar Inscripción: {ins.nombreNino}</DialogTitle>
+                                <DialogTitle>Cancelar Inscripción: {decodeHtmlEntities(ins.nombreNino)}</DialogTitle>
                                 <DialogDescription className="sr-only">Confirmación para cancelar la inscripción del niño</DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4 py-4">
