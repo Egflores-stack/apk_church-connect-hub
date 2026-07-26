@@ -509,6 +509,9 @@ ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS retirado BOOLEAN DEFAU
 ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS retirado_at TIMESTAMP;
 CREATE INDEX IF NOT EXISTS idx_evento_inscripciones_retirado ON evento_inscripciones(retirado);
 
+-- ASISTENCIA/ENTRADA: Columna para registrar hora de check-in/entrada
+ALTER TABLE evento_inscripciones ADD COLUMN IF NOT EXISTS asistio_at TIMESTAMP;
+
 CREATE TABLE IF NOT EXISTS evento_pagos (
   id SERIAL PRIMARY KEY,
   inscripcion_id INTEGER NOT NULL REFERENCES evento_inscripciones(id) ON DELETE CASCADE,

@@ -212,6 +212,31 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Resetear el estado de la inscripción cuando el modal pasa de cerrado a abierto o de abierto a cerrado
+  useEffect(() => {
+    if (!isInscribirModalOpen) {
+      setShowSignaturePad(false);
+      setSignatureBase64(null);
+      setSelectedNinoId(null);
+      setSelectedNino(null);
+      setNinoSearchQuery("");
+      setNinoSearchResults([]);
+      setShowNinoDropdown(false);
+      originalNinoData.current = null;
+      setFormData({
+        nombreNino: "",
+        edad: "",
+        grupo: "",
+        responsable: "",
+        telefonoResponsable: "",
+        parentescoResponsable: "",
+        parentescoOtroDetalle: "",
+        estadoPago: "pendiente",
+        montoPagado: "0",
+      });
+    }
+  }, [isInscribirModalOpen]);
+
   const inscribirMutation = useMutation({
     mutationFn: createEventoInscripcion,
     onSuccess: () => {
@@ -1234,15 +1259,46 @@ onChange={(e) => {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        {ins.asistio ? (
-                          <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-700">
-                            Presente
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
-                            Ausente
-                          </span>
-                        )}
+                        <div className="flex flex-col gap-0.5">
+                          {ins.asistio ? (
+                            ins.retirado ? (
+                              <span className="inline-flex items-center w-fit rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+                                Retirado
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center w-fit rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-700">
+                                Presente
+                              </span>
+                            )
+                          ) : (
+                            <span className="inline-flex items-center w-fit rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                              Ausente
+                            </span>
+                          )}
+
+                          {ins.asistio && ins.asistioAt && (
+                            <span className="text-[9px] text-muted-foreground whitespace-nowrap block" title={`Entrada registrada: ${new Date(ins.asistioAt).toLocaleTimeString()}`}>
+                              Entrada: {(() => {
+                                try {
+                                  return format(new Date(ins.asistioAt), "HH:mm");
+                                } catch {
+                                  return "";
+                                }
+                              })()}
+                            </span>
+                          )}
+                          {ins.asistio && ins.retirado && ins.retiradoAt && (
+                            <span className="text-[9px] text-muted-foreground whitespace-nowrap block" title={`Salida registrada: ${new Date(ins.retiradoAt).toLocaleTimeString()}`}>
+                              Salida: {(() => {
+                                try {
+                                  return format(new Date(ins.retiradoAt), "HH:mm");
+                                } catch {
+                                  return "";
+                                }
+                              })()}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-2">

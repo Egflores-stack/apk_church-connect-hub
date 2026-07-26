@@ -184,6 +184,7 @@ function mapInscripcion(row) {
     estadoPago: row.estado_pago,
     montoPagado: row.monto_pagado,
     asistio: row.asistio,
+    asistioAt: row.asistio_at || null,
     notas: row.notas,
     creadoEn: row.creado_en,
     autorizacionFirmada: row.autorizacion_firmada,
@@ -2247,14 +2248,15 @@ async function getInscripcionById(id) {
 async function createInscripcion(payload) {
   const { generateQrToken } = require("./qr");
   const qrToken = generateQrToken();
+  const asistio = payload.asistio || false;
   const result = await query(
     `INSERT INTO evento_inscripciones (
       evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, 
-      estado_pago, monto_pagado, asistio, notas, 
+      estado_pago, monto_pagado, asistio, asistio_at, notas,
       autorizacion_firmada, firma_imagen, firma_fecha, autorizacion_fisica,
       parentesco_responsable, parentesco_otro_detalle, qr_token
     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
      RETURNING *`,
     [
       payload.eventoId,
@@ -2266,7 +2268,8 @@ async function createInscripcion(payload) {
       payload.telefonoResponsable,
       payload.estadoPago || "pendiente",
       payload.montoPagado || 0,
-      payload.asistio || false,
+      asistio,
+      asistio ? new Date() : null,
       payload.notas || "",
       payload.autorizacionFirmada || false,
       payload.firmaImagen || null,
@@ -2303,7 +2306,9 @@ async function updateInscripcion(id, payload) {
   const result = await query(
     `UPDATE evento_inscripciones
      SET nombre_nino = $1, edad = $2, grupo = $3, responsable = $4, telefono_responsable = $5, 
-         estado_pago = $6, monto_pagado = $7, asistio = $8, notas = $9,
+         estado_pago = $6, monto_pagado = $7, asistio = $8,
+         asistio_at = CASE WHEN $8 = TRUE THEN COALESCE(asistio_at, NOW()) ELSE NULL END,
+         notas = $9,
          autorizacion_firmada = $10, firma_imagen = $11, firma_fecha = $12, autorizacion_fisica = $13,
          parentesco_responsable = $14, parentesco_otro_detalle = $15
      WHERE id = $16
@@ -2362,7 +2367,9 @@ async function updateInscripcionPayment(id, payload) {
 
 async function updateInscripcionAsistencia(id, asistio) {
   const result = await query(
-    `UPDATE evento_inscripciones SET asistio = $1 WHERE id = $2 RETURNING *`,
+    `UPDATE evento_inscripciones
+     SET asistio = $1, asistio_at = CASE WHEN $1 = TRUE THEN COALESCE(asistio_at, NOW()) ELSE NULL END
+     WHERE id = $2 RETURNING *`,
     [asistio, id]
   );
   return result.rows[0] ? mapInscripcion(result.rows[0]) : null;
