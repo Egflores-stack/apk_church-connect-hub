@@ -1114,6 +1114,18 @@ onChange={(e) => {
                           />
                         </div>
                       </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="telefonoAlternativo">Teléfono Alternativo</Label>
+                          <Input
+                            id="telefonoAlternativo"
+                            name="telefonoAlternativo"
+                            placeholder="Opcional"
+                            value={formData.telefonoAlternativo}
+                            onChange={(e) => setFormData({ ...formData, telefonoAlternativo: e.target.value })}
+                          />
+                        </div>
+                      </div>
                       {/* MEJORA 4: Selector de parentesco */}
                       <div className="space-y-2">
                         <Label htmlFor="parentescoResponsable">Parentesco del Responsable</Label>
