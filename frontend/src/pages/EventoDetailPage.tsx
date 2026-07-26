@@ -48,6 +48,8 @@ import {
   ArrowDownRight,
   QrCode,
   LogOut,
+  AlertTriangle,
+  Eye,
 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -370,6 +372,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       grupo: formData.grupo || null,
       responsable: formData.responsable,
       telefonoResponsable: formData.telefonoResponsable,
+      telefonoAlternativo: formData.telefonoAlternativo || null,
       parentescoResponsable: formData.parentescoResponsable || null,
       parentescoOtroDetalle: formData.parentescoOtroDetalle || null,
       estadoPago: formData.estadoPago,
@@ -378,6 +381,12 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       autorizacionFirmada: !!signatureBase64,
       firmaImagen: signatureBase64,
       firmaFecha: signatureBase64 ? new Date().toISOString() : null,
+      padeceEnfermedad: formData.padeceEnfermedad,
+      enfermedadDetalle: formData.padeceEnfermedad ? formData.enfermedadDetalle : null,
+      presentaAlergias: formData.presentaAlergias,
+      alergiasDetalle: formData.presentaAlergias ? formData.alergiasDetalle : null,
+      tomaMedicamento: formData.tomaMedicamento,
+      medicamentoDetalle: formData.tomaMedicamento ? formData.medicamentoDetalle : null,
     };
 
     // If a child was selected, detect profile changes to sync back to ninos table
@@ -1158,6 +1167,104 @@ onChange={(e) => {
                           />
                         </div>
                       )}
+
+                      {/* SECCIÓN: Información Médica Básica */}
+                      <div className="space-y-4 pt-4 border-t">
+                        <Label className="text-sm font-medium text-primary">Información Médica Básica</Label>
+                        <p className="text-xs text-muted-foreground">Marque "Sí" solo si aplica y complete el detalle correspondiente</p>
+                        
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-12 gap-4">
+                            <div className="col-span-4 space-y-1">
+                              <Label htmlFor="padeceEnfermedad" className="text-sm">¿Padece alguna enfermedad?</Label>
+                              <select
+                                id="padeceEnfermedad"
+                                name="padeceEnfermedad"
+                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                value={formData.padeceEnfermedad ? "true" : "false"}
+                                onChange={(e) => setFormData({ ...formData, padeceEnfermedad: e.target.value === "true" })}
+                              >
+                                <option value="false">No</option>
+                                <option value="true">Sí</option>
+                              </select>
+                            </div>
+                            <div className="col-span-8 space-y-1" id="enfermedadDetalleContainer">
+                              {formData.padeceEnfermedad && (
+                                <>
+                                  <Label htmlFor="enfermedadDetalle" className="text-sm">¿Cuál?</Label>
+                                  <Input
+                                    id="enfermedadDetalle"
+                                    name="enfermedadDetalle"
+                                    placeholder="Describa la enfermedad"
+                                    value={formData.enfermedadDetalle}
+                                    onChange={(e) => setFormData({ ...formData, enfermedadDetalle: e.target.value })}
+                                  />
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-12 gap-4">
+                            <div className="col-span-4 space-y-1">
+                              <Label htmlFor="presentaAlergias" className="text-sm">¿Presenta alergias?</Label>
+                              <select
+                                id="presentaAlergias"
+                                name="presentaAlergias"
+                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                value={formData.presentaAlergias ? "true" : "false"}
+                                onChange={(e) => setFormData({ ...formData, presentaAlergias: e.target.value === "true" })}
+                              >
+                                <option value="false">No</option>
+                                <option value="true">Sí</option>
+                              </select>
+                            </div>
+                            <div className="col-span-8 space-y-1" id="alergiasDetalleContainer">
+                              {formData.presentaAlergias && (
+                                <>
+                                  <Label htmlFor="alergiasDetalle" className="text-sm">¿Cuáles?</Label>
+                                  <Input
+                                    id="alergiasDetalle"
+                                    name="alergiasDetalle"
+                                    placeholder="Describa las alergias"
+                                    value={formData.alergiasDetalle}
+                                    onChange={(e) => setFormData({ ...formData, alergiasDetalle: e.target.value })}
+                                  />
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-12 gap-4">
+                            <div className="col-span-4 space-y-1">
+                              <Label htmlFor="tomaMedicamento" className="text-sm">¿Toma algún medicamento?</Label>
+                              <select
+                                id="tomaMedicamento"
+                                name="tomaMedicamento"
+                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                value={formData.tomaMedicamento ? "true" : "false"}
+                                onChange={(e) => setFormData({ ...formData, tomaMedicamento: e.target.value === "true" })}
+                              >
+                                <option value="false">No</option>
+                                <option value="true">Sí</option>
+                              </select>
+                            </div>
+                            <div className="col-span-8 space-y-1" id="medicamentoDetalleContainer">
+                              {formData.tomaMedicamento && (
+                                <>
+                                  <Label htmlFor="medicamentoDetalle" className="text-sm">¿Cuál?</Label>
+                                  <Input
+                                    id="medicamentoDetalle"
+                                    name="medicamentoDetalle"
+                                    placeholder="Nombre del medicamento y dosis"
+                                    value={formData.medicamentoDetalle}
+                                    onChange={(e) => setFormData({ ...formData, medicamentoDetalle: e.target.value })}
+                                  />
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
 
                       <div className="grid grid-cols-2 gap-4 pt-2 border-t">
                         <div className="space-y-2">
