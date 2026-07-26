@@ -915,10 +915,17 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
                   grupo: "",
                   responsable: "",
                   telefonoResponsable: "",
+                  telefonoAlternativo: "",
                   parentescoResponsable: "",
                   parentescoOtroDetalle: "",
                   estadoPago: "pendiente",
                   montoPagado: "0",
+                  padeceEnfermedad: false,
+                  enfermedadDetalle: "",
+                  presentaAlergias: false,
+                  alergiasDetalle: "",
+                  tomaMedicamento: false,
+                  medicamentoDetalle: "",
                 });
               }
             }}>
@@ -928,7 +935,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
                   Inscribir Niño
                 </Button>
               </DialogTrigger>
-              <DialogContent className={cn("sm:max-w-[500px] transition-all", showSignaturePad && "sm:max-w-[600px]")}>
+              <DialogContent className={cn("sm:max-w-[500px] max-h-[85vh] transition-all overflow-y-auto", showSignaturePad && "sm:max-w-[600px]")}>
                 <DialogHeader>
                   <DialogTitle>{showSignaturePad ? "Autorización Digital" : "Nueva Inscripción"}</DialogTitle>
                   <DialogDescription className="sr-only">{showSignaturePad ? "Panel para capturar la firma digital del responsable" : "Formulario para inscribir a un niño en el evento"}</DialogDescription>
