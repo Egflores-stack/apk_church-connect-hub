@@ -1367,10 +1367,50 @@ onChange={(e) => {
                 <tbody className="divide-y">
                   {(Array.isArray(inscripciones) ? inscripciones : []).map((ins) => (
                     <tr key={ins.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3">
-<div className="font-medium">{decodeHtmlEntities(ins.nombreNino)}</div>
-                       <div className="text-[10px] text-muted-foreground md:hidden">{decodeHtmlEntities(ins.grupo || "")}</div>
-                      </td>
+<td className="px-4 py-3">
+<div className="flex items-center gap-2">
+  <div className="font-medium">{decodeHtmlEntities(ins.nombreNino)}</div>
+  {(ins.padeceEnfermedad || ins.presentaAlergias || ins.tomaMedicamento) && (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-6 w-6 p-0 text-red-600 hover:bg-red-50" title="Ver información médica">
+          <AlertTriangle className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[400px]">
+        <DialogHeader>
+          <DialogTitle>Información Médica: {decodeHtmlEntities(ins.nombreNino)}</DialogTitle>
+          <DialogDescription className="sr-only">Detalles de información médica básica del inscrito</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          {ins.padeceEnfermedad && (
+            <div className="p-3 rounded border bg-red-50">
+              <p className="text-sm font-semibold text-red-700">¿Padece alguna enfermedad?</p>
+              <p className="text-sm mt-1">{ins.enfermedadDetalle || "No especificado"}</p>
+            </div>
+          )}
+          {ins.presentaAlergias && (
+            <div className="p-3 rounded border bg-amber-50">
+              <p className="text-sm font-semibold text-amber-700">¿Presenta alergias?</p>
+              <p className="text-sm mt-1">{ins.alergiasDetalle || "No especificado"}</p>
+            </div>
+          )}
+          {ins.tomaMedicamento && (
+            <div className="p-3 rounded border bg-blue-50">
+              <p className="text-sm font-semibold text-blue-700">¿Toma algún medicamento?</p>
+              <p className="text-sm mt-1">{ins.medicamentoDetalle || "No especificado"}</p>
+            </div>
+          )}
+          {!ins.padeceEnfermedad && !ins.presentaAlergias && !ins.tomaMedicamento && (
+            <p className="text-sm text-muted-foreground text-center">Sin información médica registrada</p>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )}
+</div>
+<div className="text-[10px] text-muted-foreground md:hidden">{decodeHtmlEntities(ins.grupo || "")}</div>
+</td>
 <td className="px-4 py-3 hidden md:table-cell">{decodeHtmlEntities(ins.grupo || "")}</td>
                        <td className="px-4 py-3 hidden sm:table-cell">
 <div className="text-xs">{decodeHtmlEntities(ins.responsable)}</div>
