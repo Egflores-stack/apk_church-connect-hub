@@ -26,7 +26,7 @@ const modules: ModuleCard[] = [
     icon: Baby,
     path: "/ministerio-infantil",
     color: "from-blue-500 to-blue-600",
-    permission: "dashboard.view",
+    permission: "ninos.view",
   },
   {
     id: "servidores",
