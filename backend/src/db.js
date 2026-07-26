@@ -181,6 +181,7 @@ function mapInscripcion(row) {
     grupo: row.grupo,
     responsable: row.responsable,
     telefonoResponsable: row.telefono_responsable,
+    telefonoAlternativo: row.telefono_alternativo,
     estadoPago: row.estado_pago,
     montoPagado: row.monto_pagado,
     asistio: row.asistio,
@@ -196,6 +197,12 @@ function mapInscripcion(row) {
     qrToken: row.qr_token,
     retirado: row.retirado || false,
     retiradoAt: row.retirado_at || null,
+    padeceEnfermedad: row.padece_enfermedad || false,
+    enfermedadDetalle: row.enfermedad_detalle || null,
+    presentaAlergias: row.presenta_alergias || false,
+    alergiasDetalle: row.alergias_detalle || null,
+    tomaMedicamento: row.toma_medicamento || false,
+    medicamentoDetalle: row.medicamento_detalle || null,
   };
 }
 
@@ -2251,12 +2258,13 @@ async function createInscripcion(payload) {
   const asistio = payload.asistio || false;
   const result = await query(
     `INSERT INTO evento_inscripciones (
-      evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, 
+      evento_id, nino_id, nombre_nino, edad, grupo, responsable, telefono_responsable, telefono_alternativo, 
       estado_pago, monto_pagado, asistio, asistio_at, notas,
       autorizacion_firmada, firma_imagen, firma_fecha, autorizacion_fisica,
-      parentesco_responsable, parentesco_otro_detalle, qr_token
+      parentesco_responsable, parentesco_otro_detalle, qr_token,
+      padece_enfermedad, enfermedad_detalle, presenta_alergias, alergias_detalle, toma_medicamento, medicamento_detalle
     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
      RETURNING *`,
     [
       payload.eventoId,
@@ -2266,6 +2274,7 @@ async function createInscripcion(payload) {
       payload.grupo,
       payload.responsable,
       payload.telefonoResponsable,
+      payload.telefonoAlternativo || null,
       payload.estadoPago || "pendiente",
       payload.montoPagado || 0,
       asistio,
@@ -2278,6 +2287,12 @@ async function createInscripcion(payload) {
       payload.parentescoResponsable || null,
       payload.parentescoOtroDetalle || null,
       qrToken,
+      payload.padeceEnfermedad || false,
+      payload.enfermedadDetalle || null,
+      payload.presentaAlergias || false,
+      payload.alergiasDetalle || null,
+      payload.tomaMedicamento || false,
+      payload.medicamentoDetalle || null,
     ]
   );
 
@@ -2306,12 +2321,16 @@ async function updateInscripcion(id, payload) {
   const result = await query(
     `UPDATE evento_inscripciones
      SET nombre_nino = $1, edad = $2, grupo = $3, responsable = $4, telefono_responsable = $5, 
-         estado_pago = $6, monto_pagado = $7, asistio = $8,
-         asistio_at = CASE WHEN $8 = TRUE THEN COALESCE(asistio_at, NOW()) ELSE NULL END,
-         notas = $9,
-         autorizacion_firmada = $10, firma_imagen = $11, firma_fecha = $12, autorizacion_fisica = $13,
-         parentesco_responsable = $14, parentesco_otro_detalle = $15
-     WHERE id = $16
+         telefono_alternativo = $6,
+         estado_pago = $7, monto_pagado = $8, asistio = $9,
+         asistio_at = CASE WHEN $9 = TRUE THEN COALESCE(asistio_at, NOW()) ELSE NULL END,
+         notas = $10,
+         autorizacion_firmada = $11, firma_imagen = $12, firma_fecha = $13, autorizacion_fisica = $14,
+         parentesco_responsable = $15, parentesco_otro_detalle = $16,
+         padece_enfermedad = $17, enfermedad_detalle = $18,
+         presenta_alergias = $19, alergias_detalle = $20,
+         toma_medicamento = $21, medicamento_detalle = $22
+     WHERE id = $23
      RETURNING *`,
     [
       payload.nombreNino,
@@ -2319,6 +2338,7 @@ async function updateInscripcion(id, payload) {
       payload.grupo,
       payload.responsable,
       payload.telefonoResponsable,
+      payload.telefonoAlternativo || null,
       payload.estadoPago,
       payload.montoPagado,
       payload.asistio,
@@ -2329,6 +2349,12 @@ async function updateInscripcion(id, payload) {
       payload.autorizacionFisica,
       payload.parentescoResponsable || null,
       payload.parentescoOtroDetalle || null,
+      payload.padeceEnfermedad || false,
+      payload.enfermedadDetalle || null,
+      payload.presentaAlergias || false,
+      payload.alergiasDetalle || null,
+      payload.tomaMedicamento || false,
+      payload.medicamentoDetalle || null,
       id,
     ]
   );

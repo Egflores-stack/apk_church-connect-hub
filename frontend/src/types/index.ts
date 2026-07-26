@@ -355,6 +355,7 @@ export interface EventoInscripcion {
   grupo?: string;
   responsable?: string;
   telefonoResponsable?: string;
+  telefonoAlternativo?: string;
   estadoPago: "pendiente" | "pagado" | "exonerado" | "abono" | "cancelado";
   montoPagado: number;
   asistio: boolean;
@@ -370,6 +371,12 @@ export interface EventoInscripcion {
   parentescoResponsable?: string;
   parentescoOtroDetalle?: string;
   qrToken?: string;
+  padeceEnfermedad?: boolean;
+  enfermedadDetalle?: string | null;
+  presentaAlergias?: boolean;
+  alergiasDetalle?: string | null;
+  tomaMedicamento?: boolean;
+  medicamentoDetalle?: string | null;
 }
 
 export interface CheckinResult {
