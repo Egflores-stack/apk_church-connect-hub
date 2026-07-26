@@ -2368,7 +2368,8 @@ async function updateInscripcionPayment(id, payload) {
 async function updateInscripcionAsistencia(id, asistio) {
   const result = await query(
     `UPDATE evento_inscripciones
-     SET asistio = $1, asistio_at = CASE WHEN $1 = TRUE THEN COALESCE(asistio_at, NOW()) ELSE NULL END
+     SET asistio = $1, asistio_at = CASE WHEN $1 = TRUE THEN COALESCE(asistio_at, NOW()) ELSE NULL END,
+         retirado = FALSE, retirado_at = NULL
      WHERE id = $2 RETURNING *`,
     [asistio, id]
   );

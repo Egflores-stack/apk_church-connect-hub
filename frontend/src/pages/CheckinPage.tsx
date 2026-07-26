@@ -197,25 +197,32 @@ export default function CheckinPage() {
             "border-red-400"
           }`}>
             <CardContent className="p-6 text-center">
-              {scanResult.type === "success" && (
-                <div className="space-y-4">
-                  <div className="bg-green-100 rounded-full w-20 h-20 flex items-center justify-center mx-auto">
-                    <CheckCircle2 className="h-10 w-10 text-green-600" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-green-700">{scanResult.inscripcion.nombreNino}</p>
-                    {scanResult.inscripcion.grupo && (
-                      <p className="text-lg text-muted-foreground">Aula: {scanResult.inscripcion.grupo}</p>
-                    )}
-                    <span className={`inline-block mt-2 px-4 py-1 rounded-full text-sm font-bold uppercase ${
-                      formatEstadoPago(scanResult.inscripcion.estadoPago).color
-                    }`}>
-                      {formatEstadoPago(scanResult.inscripcion.estadoPago).label}
-                    </span>
-                  </div>
-                  <p className="text-sm text-green-600 font-medium">{scanResult.message}</p>
-                </div>
-              )}
+               {scanResult.type === "success" && (
+                 <div className="space-y-4">
+                   <div className="bg-green-100 rounded-full w-20 h-20 flex items-center justify-center mx-auto">
+                     <CheckCircle2 className="h-10 w-10 text-green-600" />
+                   </div>
+                   <div>
+                     <p className="text-2xl font-bold text-green-700">{scanResult.inscripcion.nombreNino}</p>
+                     {scanResult.inscripcion.grupo && (
+                       <p className="text-lg text-muted-foreground">Aula: {scanResult.inscripcion.grupo}</p>
+                     )}
+                     <span className={`inline-block mt-2 px-4 py-1 rounded-full text-sm font-bold uppercase ${
+                       formatEstadoPago(scanResult.inscripcion.estadoPago).color
+                     }`}>
+                       {formatEstadoPago(scanResult.inscripcion.estadoPago).label}
+                     </span>
+                   </div>
+                   <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                     <p className="text-sm font-bold text-green-800">
+                       Presente • Entrada: {scanResult.inscripcion.asistioAt
+                         ? new Date(scanResult.inscripcion.asistioAt).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
+                         : new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                     </p>
+                   </div>
+                   <p className="text-sm text-green-600 font-medium">{scanResult.message}</p>
+                 </div>
+               )}
               {scanResult.type === "already" && (
                 <div className="space-y-4">
                   <div className="bg-amber-100 rounded-full w-20 h-20 flex items-center justify-center mx-auto">
@@ -232,9 +239,16 @@ export default function CheckinPage() {
                       {formatEstadoPago(scanResult.inscripcion.estadoPago).label}
                     </span>
                   </div>
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <p className="text-sm font-bold text-amber-800">Este niño ya fue registrado como presente.</p>
-                  </div>
+                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                     <p className="text-sm font-bold text-amber-800">
+                       Este niño ya fue registrado como presente.
+                       {scanResult.inscripcion.asistioAt && (
+                         <span className="block text-xs mt-1">
+                           Entrada: {new Date(scanResult.inscripcion.asistioAt).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                         </span>
+                       )}
+                     </p>
+                   </div>
                 </div>
               )}
               {(scanResult.type === "error" || scanResult.type === "invalid") && (

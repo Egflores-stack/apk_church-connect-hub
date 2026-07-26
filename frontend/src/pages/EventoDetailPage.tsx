@@ -17,6 +17,7 @@ import {
   updateAutorizacionFisica,
   updateInscripcionDigital,
   findNinoByName,
+  eventoRetiro,
 } from "@/lib/api";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   QrCode,
+  LogOut,
 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -303,7 +305,25 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
       queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
       toast.success("Inscripción cancelada");
+    },
+  });
+
+  const retiroMutation = useMutation({
+    mutationFn: (qrData: string) => eventoRetiro(eventoId, qrData),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      if (data.alreadyRetirado) {
+        toast.info("Este niño ya fue retirado");
+      } else {
+        toast.success("Check-out registrado exitosamente");
+      }
+    },
+    onError: (error: any) => {
+      toast.error("Error al registrar check-out: " + error.message);
     },
   });
 
@@ -1336,7 +1356,25 @@ onChange={(e) => {
                                         <p className="text-xs text-muted-foreground">Firma directamente en el dispositivo.</p>
                                       </div>
                                     </div>
-                                    <Dialog>
+                                    {ins.asistio && !ins.retirado && (
+                             <Button
+                               variant="ghost"
+                               size="icon"
+                               className="h-8 w-8 text-orange-600"
+                               title="Check-out (Salida)"
+                               onClick={async () => {
+                                 if (window.confirm(`¿Confirmar check-out de ${ins.nombreNino}?`)) {
+                                   const qrPayload = `ch-checkin:${eventoId}:${ins.id}:${ins.qrToken || ""}`;
+                                   retiroMutation.mutate(qrPayload);
+                                 }
+                               }}
+                               disabled={retiroMutation.isPending}
+                             >
+                               <LogOut className="h-4 w-4" />
+                             </Button>
+                           )}
+
+                           <Dialog>
                                       <DialogTrigger asChild>
                                         <Button size="sm" variant={ins.autorizacionFirmada ? "secondary" : "default"}>
                                           {ins.autorizacionFirmada ? "Re-firmar" : "Firmar"}
