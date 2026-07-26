@@ -108,10 +108,17 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     grupo: "",
     responsable: "",
     telefonoResponsable: "",
+    telefonoAlternativo: "",
     parentescoResponsable: "",
     parentescoOtroDetalle: "",
     estadoPago: "pendiente",
     montoPagado: "0",
+    padeceEnfermedad: false,
+    enfermedadDetalle: "",
+    presentaAlergias: false,
+    alergiasDetalle: "",
+    tomaMedicamento: false,
+    medicamentoDetalle: "",
   });
 
   const { data: evento, isLoading: isLoadingEvento } = useQuery({
@@ -231,10 +238,17 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
         grupo: "",
         responsable: "",
         telefonoResponsable: "",
+        telefonoAlternativo: "",
         parentescoResponsable: "",
         parentescoOtroDetalle: "",
         estadoPago: "pendiente",
         montoPagado: "0",
+        padeceEnfermedad: false,
+        enfermedadDetalle: "",
+        presentaAlergias: false,
+        alergiasDetalle: "",
+        tomaMedicamento: false,
+        medicamentoDetalle: "",
       });
     }
   }, [isInscribirModalOpen]);
