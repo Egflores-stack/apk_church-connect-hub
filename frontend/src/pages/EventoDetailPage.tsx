@@ -7,6 +7,7 @@ import {
   getEventoDashboard,
   getEventoInscripciones,
   createEventoInscripcion,
+  updateEventoInscripcion,
   updateInscripcionPayment,
   updateInscripcionAsistencia,
   deleteEventoInscripcion,
@@ -51,6 +52,7 @@ import {
   LogOut,
   AlertTriangle,
   Eye,
+  Pencil,
 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -101,10 +103,11 @@ export default function EventoDetailPage() {
   const [ninoSearchResults, setNinoSearchResults] = useState<any[]>([]);
   const [isSearchingNinos, setIsSearchingNinos] = useState(false);
   const [selectedNino, setSelectedNino] = useState<any | null>(null);
-const [showNinoDropdown, setShowNinoDropdown] = useState(false);
-   const [focusedIndex, setFocusedIndex] = useState(-1);
-   const ninoDropdownRef = useRef<HTMLDivElement>(null);
+  const [showNinoDropdown, setShowNinoDropdown] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState(-1);
+  const ninoDropdownRef = useRef<HTMLDivElement>(null);
   const originalNinoData = useRef<any>(null);
+  const [editingInscripcion, setEditingInscripcion] = useState<any | null>(null);
   const [formData, setFormData] = useState({
     nombreNino: "",
     edad: "",
@@ -262,6 +265,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       setNinoSearchResults([]);
       setShowNinoDropdown(false);
       originalNinoData.current = null;
+      setEditingInscripcion(null);
       setFormData({
         nombreNino: "",
         edad: "",
@@ -393,11 +397,30 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     },
   });
 
+  const updateInscripcionMutation = useMutation({
+    mutationFn: ({ id, ...payload }: { id: number, nombreNino: string, edad?: number, grupo?: string, responsable?: string, telefonoResponsable?: string, telefonoAlternativo?: string, parentescoResponsable?: string, parentescoOtroDetalle?: string, estadoPago?: string, montoPagado?: number, padeceEnfermedad?: boolean, enfermedadDetalle?: string | null, presentaAlergias?: boolean, alergiasDetalle?: string | null, tomaMedicamento?: boolean, medicamentoDetalle?: string | null, updateNinoProfile?: any }) =>
+      updateEventoInscripcion(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["evento-summary", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-inscripciones", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["ninos-compact"] });
+      setIsInscribirModalOpen(false);
+      setEditingInscripcion(null);
+      setSelectedNinoId(null);
+      setSelectedNino(null);
+      originalNinoData.current = null;
+      toast.success("Inscripción actualizada exitosamente");
+    },
+    onError: (error: any) => {
+      toast.error("Error al actualizar inscripción: " + error.message);
+    },
+  });
+
   const handleInscribir = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const payload: any = {
-      eventoId,
+    const basePayload: any = {
       ninoId: selectedNino?.id || null,
       nombreNino: formData.nombreNino,
       edad: Number(formData.edad) || undefined,
@@ -409,10 +432,6 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       parentescoOtroDetalle: formData.parentescoOtroDetalle || null,
       estadoPago: formData.estadoPago,
       montoPagado: Number(formData.montoPagado) || 0,
-      asistio: false,
-      autorizacionFirmada: !!signatureBase64,
-      firmaImagen: signatureBase64,
-      firmaFecha: signatureBase64 ? new Date().toISOString() : null,
       padeceEnfermedad: formData.padeceEnfermedad,
       enfermedadDetalle: formData.padeceEnfermedad ? formData.enfermedadDetalle : null,
       presentaAlergias: formData.presentaAlergias,
@@ -430,11 +449,23 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
       if (formData.responsable !== (orig.responsable || "")) profileUpdates.responsable = formData.responsable;
       if (formData.telefonoResponsable !== (orig.telefonoResponsable || "")) profileUpdates.telefonoResponsable = formData.telefonoResponsable;
       if (Object.keys(profileUpdates).length > 0) {
-        payload.updateNinoProfile = profileUpdates;
+        basePayload.updateNinoProfile = profileUpdates;
       }
     }
 
-    inscribirMutation.mutate(payload);
+    if (editingInscripcion) {
+      updateInscripcionMutation.mutate({ id: editingInscripcion.id, ...basePayload });
+    } else {
+      const payload = {
+        ...basePayload,
+        eventoId,
+        asistio: false,
+        autorizacionFirmada: !!signatureBase64,
+        firmaImagen: signatureBase64,
+        firmaFecha: signatureBase64 ? new Date().toISOString() : null,
+      };
+      inscribirMutation.mutate(payload);
+    }
   };
 
   const generatePDF = (ins: any) => {
@@ -978,6 +1009,7 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
                 setNinoSearchResults([]);
                 setShowNinoDropdown(false);
                 originalNinoData.current = null;
+                setEditingInscripcion(null);
                 setFormData({
                   nombreNino: "",
                   edad: "",
@@ -1006,8 +1038,8 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
               </DialogTrigger>
               <DialogContent className={cn("sm:max-w-[500px] max-h-[85vh] transition-all overflow-y-auto", showSignaturePad && "sm:max-w-[600px]")}>
                 <DialogHeader>
-                  <DialogTitle>{showSignaturePad ? "Autorización Digital" : "Nueva Inscripción"}</DialogTitle>
-                  <DialogDescription className="sr-only">{showSignaturePad ? "Panel para capturar la firma digital del responsable" : "Formulario para inscribir a un niño en el evento"}</DialogDescription>
+                  <DialogTitle>{showSignaturePad ? "Autorización Digital" : editingInscripcion ? "Editar Inscripción" : "Nueva Inscripción"}</DialogTitle>
+                  <DialogDescription className="sr-only">{showSignaturePad ? "Panel para capturar la firma digital del responsable" : editingInscripcion ? "Formulario para editar una inscripción existente" : "Formulario para inscribir a un niño en el evento"}</DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleInscribir} className="space-y-4 pt-4">
                   {!showSignaturePad ? (
@@ -1376,11 +1408,13 @@ onChange={(e) => {
                         <Button type="button" variant="outline" onClick={() => { setIsInscribirModalOpen(false); setSelectedNinoId(null); }} className="w-full sm:w-auto">
                           Cancelar
                         </Button>
-                        <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)} className="w-full sm:w-auto">
-                          Siguiente: Autorización
-                        </Button>
-                        <Button type="submit" disabled={inscribirMutation.isPending} className="w-full sm:w-auto">
-                          Registrar sin firma
+                        {!editingInscripcion && (
+                          <Button type="button" variant="secondary" onClick={() => setShowSignaturePad(true)} className="w-full sm:w-auto">
+                            Siguiente: Autorización
+                          </Button>
+                        )}
+                        <Button type="submit" disabled={inscribirMutation.isPending || updateInscripcionMutation.isPending} className="w-full sm:w-auto">
+                          {editingInscripcion ? "Guardar Cambios" : "Registrar sin firma"}
                         </Button>
                       </div>
                     </>
@@ -1413,8 +1447,10 @@ onChange={(e) => {
                         <Button type="button" variant="ghost" onClick={() => setShowSignaturePad(false)} className="w-full sm:w-auto">
                           Atrás
                         </Button>
-                        <Button type="submit" disabled={inscribirMutation.isPending} className="w-full sm:w-auto">
-                          {inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción"}
+                        <Button type="submit" disabled={inscribirMutation.isPending || updateInscripcionMutation.isPending} className="w-full sm:w-auto">
+                          {editingInscripcion
+                            ? (updateInscripcionMutation.isPending ? "Guardando..." : "Guardar Cambios")
+                            : (inscribirMutation.isPending ? "Inscribiendo..." : "Finalizar Inscripción")}
                         </Button>
                       </div>
                     </div>
@@ -1787,9 +1823,61 @@ onChange={(e) => {
                             </DialogContent>
                           </Dialog>
                             <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-primary"
+                              title="Editar inscripción"
+                              onClick={() => {
+                                setEditingInscripcion(ins);
+                                if (ins.ninoId) {
+                                  const nino = Array.isArray(ninosRegistrados) ? ninosRegistrados.find((n: any) => n.id === ins.ninoId) : null;
+                                  if (nino) {
+                                    setSelectedNino(nino);
+                                    setSelectedNinoId(nino.id);
+                                    setNinoSearchQuery(nino.nombre);
+                                    originalNinoData.current = { ...nino };
+                                  } else {
+                                    setSelectedNino(null);
+                                    setSelectedNinoId(null);
+                                    originalNinoData.current = null;
+                                    setNinoSearchQuery("");
+                                  }
+                                } else {
+                                  setSelectedNino(null);
+                                  setSelectedNinoId(null);
+                                  originalNinoData.current = null;
+                                  setNinoSearchQuery("");
+                                }
+                                setFormData({
+                                  nombreNino: ins.nombreNino,
+                                  edad: String(ins.edad || ""),
+                                  grupo: ins.grupo || "",
+                                  responsable: ins.responsable || "",
+                                  telefonoResponsable: ins.telefonoResponsable || "",
+                                  telefonoAlternativo: ins.telefonoAlternativo || "",
+                                  parentescoResponsable: ins.parentescoResponsable || "",
+                                  parentescoOtroDetalle: ins.parentescoOtroDetalle || "",
+                                  estadoPago: ins.estadoPago,
+                                  montoPagado: String(ins.montoPagado || "0"),
+                                  padeceEnfermedad: ins.padeceEnfermedad || false,
+                                  enfermedadDetalle: ins.enfermedadDetalle || "",
+                                  presentaAlergias: ins.presentaAlergias || false,
+                                  alergiasDetalle: ins.alergiasDetalle || "",
+                                  tomaMedicamento: ins.tomaMedicamento || false,
+                                  medicamentoDetalle: ins.medicamentoDetalle || "",
+                                });
+                                setShowSignaturePad(false);
+                                setSignatureBase64(null);
+                                setIsInscribirModalOpen(true);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-destructive"
+                            title="Eliminar inscripción"
                             onClick={() => {
                               if (confirm("¿Estás seguro de eliminar esta inscripción?")) {
                                 deleteMutation.mutate(ins.id);

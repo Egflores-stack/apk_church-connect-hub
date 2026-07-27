@@ -2329,7 +2329,8 @@ async function updateInscripcion(id, payload) {
          parentesco_responsable = $15, parentesco_otro_detalle = $16,
          padece_enfermedad = $17, enfermedad_detalle = $18,
          presenta_alergias = $19, alergias_detalle = $20,
-         toma_medicamento = $21, medicamento_detalle = $22
+         toma_medicamento = $21, medicamento_detalle = $22,
+         nino_id = $24
      WHERE id = $23
      RETURNING *`,
     [
@@ -2356,6 +2357,7 @@ async function updateInscripcion(id, payload) {
       payload.tomaMedicamento || false,
       payload.medicamentoDetalle || null,
       id,
+      payload.ninoId || null,
     ]
   );
   return result.rows[0] ? mapInscripcion(result.rows[0]) : null;

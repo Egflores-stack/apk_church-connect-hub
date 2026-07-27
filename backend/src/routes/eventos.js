@@ -168,11 +168,27 @@ async function handleUpdateInscripcion(req, res) {
     return;
   }
   const updated = await updateInscripcion(id, payload);
+
   if (!updated) {
     sendError(res, 404, "Inscripcion no encontrada");
     return;
   }
-  sendJson(res, 200, updated);
+
+  try {
+    if (payload.ninoId && payload.updateNinoProfile) {
+      try {
+        await partialUpdateNino(payload.ninoId, payload.updateNinoProfile);
+      } catch (err) {
+        console.error("[eventos] Error updating nino profile on edit:", err);
+      }
+    }
+  } catch (error) {
+    console.error("[eventos] Error en post-edicion de inscripcion:", error);
+  }
+
+  if (!res.headersSent) {
+    sendJson(res, 200, updated);
+  }
 }
 
 async function handleUpdateInscripcionPayment(req, res) {
