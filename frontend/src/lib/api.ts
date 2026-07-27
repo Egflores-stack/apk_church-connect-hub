@@ -754,6 +754,13 @@ export async function updateInscripcionDigital(id: number, payload: { autorizaci
   });
 }
 
+export async function reenviarQrInscripcion(eventoId: number, inscripcionId: number) {
+  return apiFetch<{ message: string; telefono: string }>(
+    `/api/eventos/${eventoId}/inscripciones/${inscripcionId}/reenviar-qr`,
+    { method: "POST" }
+  );
+}
+
 export async function getIaPrediccionAsistencia(servicioId?: string) {
   const params = new URLSearchParams();
   if (servicioId && servicioId !== "auto") {

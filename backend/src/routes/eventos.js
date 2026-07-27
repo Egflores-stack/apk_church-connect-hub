@@ -422,6 +422,52 @@ async function handleEventoRetiro(req, res) {
   });
 }
 
+async function handleReenviarQrInscripcion(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const segments = url.pathname.split("/").filter(Boolean);
+  const eventosIdx = segments.indexOf("eventos");
+  const inscripcionesIdx = segments.indexOf("inscripciones");
+
+  if (eventosIdx === -1 || inscripcionesIdx === -1) {
+    sendError(res, 400, "URL inválida");
+    return;
+  }
+
+  const eventoId = Number(segments[eventosIdx + 1]);
+  const inscripcionId = Number(segments[inscripcionesIdx + 1]);
+
+  if (!Number.isInteger(eventoId) || !Number.isInteger(inscripcionId)) {
+    sendError(res, 400, "IDs inválidos");
+    return;
+  }
+
+  const { getInscripcionById } = require("../db");
+  const inscripcion = await getInscripcionById(inscripcionId);
+  if (!inscripcion) {
+    sendError(res, 404, "Inscripción no encontrada");
+    return;
+  }
+
+  const evento = await getEventoById(eventoId);
+  if (!evento) {
+    sendError(res, 404, "Evento no encontrado");
+    return;
+  }
+
+  if (!inscripcion.telefonoResponsable) {
+    sendError(res, 400, "La inscripción no tiene un número de teléfono registrado");
+    return;
+  }
+
+  try {
+    await notifyEventRegistration(inscripcion, evento);
+    sendJson(res, 200, { message: "QR reenviado correctamente", telefono: inscripcion.telefonoResponsable });
+  } catch (err) {
+    console.error("[eventos] Error reenviando QR:", err);
+    sendError(res, 500, "Error al reenviar el QR por WhatsApp");
+  }
+}
+
 module.exports = {
   handleListEventos,
   handleGetEvento,
@@ -443,4 +489,5 @@ module.exports = {
   handleUpdateInscripcionDigital,
   handleEventoCheckin,
   handleEventoRetiro,
+  handleReenviarQrInscripcion,
 };

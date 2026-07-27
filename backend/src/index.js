@@ -51,6 +51,7 @@ const {
   handleUpdateInscripcionDigital,
   handleEventoCheckin,
   handleEventoRetiro,
+  handleReenviarQrInscripcion,
 } = require("./routes/eventos");
 
 // WebSocket
@@ -869,6 +870,13 @@ const server = http.createServer(async (req, res) => {
       const auth = await requirePermission(req, res, "eventos.manage");
       if (!auth) return;
       await handleDeleteEvento(req, res);
+      return;
+    }
+
+    if (pathname.match(/^\/api\/eventos\/\d+\/inscripciones\/\d+\/reenviar-qr$/) && req.method === "POST") {
+      const auth = await requirePermission(req, res, "eventos.manage");
+      if (!auth) return;
+      await handleReenviarQrInscripcion(req, res);
       return;
     }
 

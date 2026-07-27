@@ -20,6 +20,7 @@ import {
   findNinoByName,
   eventoRetiro,
   updateEvento,
+  reenviarQrInscripcion,
 } from "@/lib/api";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -1822,6 +1823,24 @@ onChange={(e) => {
                               </div>
                             </DialogContent>
                           </Dialog>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-green-600"
+                              title="Reenviar QR por WhatsApp"
+                              onClick={async () => {
+                                if (window.confirm(`¿Reenviar QR de ${ins.nombreNino} al ${ins.telefonoResponsable}?`)) {
+                                  try {
+                                    const result = await reenviarQrInscripcion(eventoId, ins.id);
+                                    toast.success(`QR reenviado a ${result.telefono}`);
+                                  } catch (err: any) {
+                                    toast.error(err?.message || "Error al reenviar el QR");
+                                  }
+                                }
+                              }}
+                            >
+                              <QrCode className="h-4 w-4" />
+                            </Button>
                             <Button
                               variant="ghost"
                               size="icon"
