@@ -17,7 +17,7 @@ const { sendJson, sendError } = require("./http");
 
 // Middleware
 const { buildCorsMiddleware } = require("./middleware/cors");
-const { rateLimit } = require("./middleware/rateLimit");
+const { rateLimit, loginRateLimit } = require("./middleware/rateLimit");
 const { logger, isProduction } = require("./middleware/logger");
 
 // Routes
@@ -227,9 +227,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // ── Auth (with rate limiting) ──
+    // ── Auth (with login-specific rate limiting) ──
     if (pathname === "/api/auth/login" && req.method === "POST") {
-      await rateLimit(req, res, () => {});
+      await loginRateLimit(req, res, () => {});
       if (res.headersSent) return;
       await handleLogin(req, res);
       return;
