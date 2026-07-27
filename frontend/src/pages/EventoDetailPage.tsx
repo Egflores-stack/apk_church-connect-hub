@@ -130,6 +130,12 @@ export default function EventoDetailPage() {
   const [cuposEditValue, setCuposEditValue] = useState<number | "">("");
   const [savingCupos, setSavingCupos] = useState(false);
 
+  const { data: evento, isLoading: isLoadingEvento } = useQuery({
+    queryKey: ["evento", eventoId],
+    queryFn: () => getEventoById(eventoId),
+    enabled: hasAccess,
+  });
+
   useEffect(() => {
     if (evento?.cuposLimite != null) {
       setCuposEditValue(evento.cuposLimite);
@@ -154,12 +160,6 @@ export default function EventoDetailPage() {
       setSavingCupos(false);
     }
   };
-
-  const { data: evento, isLoading: isLoadingEvento } = useQuery({
-    queryKey: ["evento", eventoId],
-    queryFn: () => getEventoById(eventoId),
-    enabled: hasAccess,
-  });
 
   const { data: summary, isLoading: isLoadingSummary } = useQuery({
     queryKey: ["evento-summary", eventoId],
