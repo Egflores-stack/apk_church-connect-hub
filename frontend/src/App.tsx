@@ -24,6 +24,7 @@ import RetiroPage from "./pages/RetiroPage";
 import AsistenteIaPage from "./pages/AsistenteIaPage";
 import CoordinadoresPage from "./pages/CoordinadoresPage";
 import MinisterioInfantilPage from "./pages/MinisterioInfantilPage";
+import PublicRegistroPage from "./pages/PublicRegistroPage";
 import NotFound from "./pages/NotFound";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { GuestRoute } from "./components/GuestRoute";
@@ -34,6 +35,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
+      <Route path="/registro-publico" element={<PublicRegistroPage />} />
       <Route path="/" element={<ProtectedRoute><ModulosPage /></ProtectedRoute>} />
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
       <Route path="/ministerio-infantil" element={<ProtectedRoute><MinisterioInfantilPage /></ProtectedRoute>} />

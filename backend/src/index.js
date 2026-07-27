@@ -220,6 +220,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ── Public registration ──
+    if (pathname === "/api/public/registro" && req.method === "POST") {
+      const { handlePublicRegistro } = require("./routes/public");
+      await handlePublicRegistro(req, res);
+      return;
+    }
+
     // ── Auth (with rate limiting) ──
     if (pathname === "/api/auth/login" && req.method === "POST") {
       await rateLimit(req, res, () => {});
