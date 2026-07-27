@@ -18,6 +18,7 @@ import {
   updateInscripcionDigital,
   findNinoByName,
   eventoRetiro,
+  updateEvento,
 } from "@/lib/api";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -122,6 +123,34 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
     tomaMedicamento: false,
     medicamentoDetalle: "",
   });
+
+  const [cuposEditValue, setCuposEditValue] = useState<number | "">("");
+  const [savingCupos, setSavingCupos] = useState(false);
+
+  useEffect(() => {
+    if (evento?.cuposLimite != null) {
+      setCuposEditValue(evento.cuposLimite);
+    }
+  }, [evento?.cuposLimite]);
+
+  const handleSaveCupos = async () => {
+    if (cuposEditValue === "" || cuposEditValue === (evento?.cuposLimite ?? "")) return;
+    setSavingCupos(true);
+    try {
+      await updateEvento(eventoId, {
+        nombre: evento!.nombre,
+        fecha: evento!.fecha,
+        cuposLimite: Number(cuposEditValue),
+      });
+      queryClient.invalidateQueries({ queryKey: ["evento", eventoId] });
+      queryClient.invalidateQueries({ queryKey: ["evento-dashboard", eventoId] });
+      toast.success("Meta de inscritos actualizada");
+    } catch {
+      toast.error("Error al actualizar la meta");
+    } finally {
+      setSavingCupos(false);
+    }
+  };
 
   const { data: evento, isLoading: isLoadingEvento } = useQuery({
     queryKey: ["evento", eventoId],
@@ -593,6 +622,34 @@ const [showNinoDropdown, setShowNinoDropdown] = useState(false);
               {evento.fecha ? format(new Date(evento.fecha + 'T00:00:00'), "PPP", { locale: es }) : 'Sin fecha'} • {evento.lugar || "Sin lugar definido"}
             </p>
           </div>
+        </div>
+
+        {/* Meta de inscripciones editable */}
+        <div className="flex items-center gap-3 bg-muted/30 border rounded-lg px-4 py-2.5">
+          <span className="text-sm text-muted-foreground">Meta de inscritos:</span>
+          <Input
+            type="number"
+            className="w-24 h-8"
+            value={cuposEditValue}
+            onChange={(e) => setCuposEditValue(e.target.value === "" ? "" : Number(e.target.value))}
+            min={0}
+            placeholder={evento.cuposLimite ? String(evento.cuposLimite) : "Sin límite"}
+          />
+          <span className="text-xs text-muted-foreground">cupos</span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8"
+            onClick={handleSaveCupos}
+            disabled={savingCupos || cuposEditValue === "" || cuposEditValue === (evento.cuposLimite ?? "")}
+          >
+            {savingCupos ? "Guardando..." : "Guardar"}
+          </Button>
+          {evento.cuposLimite != null && (
+            <span className="text-xs text-muted-foreground ml-auto">
+              Actual: {evento.cuposLimite} cupos
+            </span>
+          )}
         </div>
 
         {/* DASHBOARD DE EVENTOS - NUEVA SECCIÓN */}
