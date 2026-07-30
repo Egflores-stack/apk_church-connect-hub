@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Baby, HandHeart, Users } from "lucide-react";
+import { Baby, HandHeart, Users, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { hasPermission } from "@/lib/auth";
@@ -27,6 +27,15 @@ const modules: ModuleCard[] = [
     path: "/ministerio-infantil",
     color: "from-blue-500 to-blue-600",
     permission: "ninos.view",
+  },
+  {
+    id: "formacion-cristiana",
+    title: "Formación Cristiana",
+    description: "Gestión de miembros y formación de maestros",
+    icon: BookOpen,
+    path: "/formacion-cristiana",
+    color: "from-purple-500 to-purple-600",
+    permission: "users.manage",
   },
   {
     id: "servidores",

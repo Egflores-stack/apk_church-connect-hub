@@ -227,6 +227,21 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === "/api/public/registro-formacion" && req.method === "POST") {
+      const { handlePublicRegistroFormacion } = require("./routes/public");
+      await handlePublicRegistroFormacion(req, res);
+      return;
+    }
+
+    // ── Miembros Formación Cristiana (secured) ──
+    if (pathname === "/api/miembros-formacion" && req.method === "GET") {
+      const auth = await requirePermission(req, res, "users.manage");
+      if (!auth) return;
+      const { handleListMiembrosFormacion } = require("./routes/public");
+      await handleListMiembrosFormacion(req, res);
+      return;
+    }
+
     // ── Auth (with login-specific rate limiting) ──
     if (pathname === "/api/auth/login" && req.method === "POST") {
       await loginRateLimit(req, res, () => {});

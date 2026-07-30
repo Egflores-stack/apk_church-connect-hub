@@ -25,6 +25,9 @@ import AsistenteIaPage from "./pages/AsistenteIaPage";
 import CoordinadoresPage from "./pages/CoordinadoresPage";
 import MinisterioInfantilPage from "./pages/MinisterioInfantilPage";
 import PublicRegistroPage from "./pages/PublicRegistroPage";
+import FormacionCristianaPage from "./pages/FormacionCristianaPage";
+import FormacionMaestrosPage from "./pages/FormacionMaestrosPage";
+import PublicFormacionPage from "./pages/PublicFormacionPage";
 import NotFound from "./pages/NotFound";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { GuestRoute } from "./components/GuestRoute";
@@ -36,7 +39,10 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/registro-publico" element={<PublicRegistroPage />} />
+      <Route path="/registro-publico/formacion-cristiana" element={<PublicFormacionPage />} />
       <Route path="/" element={<ProtectedRoute><ModulosPage /></ProtectedRoute>} />
+      <Route path="/formacion-cristiana" element={<ProtectedRoute><FormacionCristianaPage /></ProtectedRoute>} />
+      <Route path="/formacion-cristiana/maestros" element={<ProtectedRoute><FormacionMaestrosPage /></ProtectedRoute>} />
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
       <Route path="/ministerio-infantil" element={<ProtectedRoute><MinisterioInfantilPage /></ProtectedRoute>} />
       <Route path="/servidores" element={<ProtectedRoute><Navigate to="/" replace /></ProtectedRoute>} />

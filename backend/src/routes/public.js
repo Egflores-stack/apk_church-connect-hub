@@ -199,4 +199,98 @@ async function handlePublicRegistro(req, res) {
   }
 }
 
-module.exports = { handlePublicRegistro };
+async function handlePublicRegistroFormacion(req, res) {
+  // 1. Check rate limit by IP
+  const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
+  if (isRateLimited(ip)) {
+    sendError(res, 429, "Has excedido el límite de registros permitidos por hora (máximo 5). Por favor, intenta más tarde.", {
+      operation: "handlePublicRegistroFormacion",
+      resource: "/api/public/registro-formacion",
+      code: "RATE_LIMIT_EXCEEDED",
+    });
+    return;
+  }
+
+  // 2. Parse request body
+  const payload = await readJsonBody(req);
+  const { nombre, telefono, email, fechaNacimiento, genero, website } = payload;
+
+  // 3. Honeypot check - if website is filled, discard silently
+  if (website && website.trim() !== "") {
+    console.log(`[SPAM DETECTED] Public registration formacion silently ignored. Honeypot field filled: "${website}"`);
+    sendJson(res, 201, { success: true, message: "Registro completado con éxito." });
+    return;
+  }
+
+  if (!nombre || !nombre.trim()) {
+    sendError(res, 400, "El nombre completo es requerido.", { operation: "handlePublicRegistroFormacion", field: "nombre" });
+    return;
+  }
+  if (!telefono || !telefono.trim()) {
+    sendError(res, 400, "El teléfono de contacto es requerido.", { operation: "handlePublicRegistroFormacion", field: "telefono" });
+    return;
+  }
+  if (!fechaNacimiento || !fechaNacimiento.trim()) {
+    sendError(res, 400, "La fecha de nacimiento es requerida.", { operation: "handlePublicRegistroFormacion", field: "fechaNacimiento" });
+    return;
+  }
+
+  try {
+    // Check for duplicate by email or phone in miembros_formacion
+    let existing = null;
+    if (email && email.trim()) {
+      const checkEmail = await query("SELECT id FROM miembros_formacion WHERE email = $1 LIMIT 1", [email.trim()]);
+      if (checkEmail.rows.length > 0) {
+        existing = checkEmail.rows[0];
+      }
+    }
+    if (!existing && telefono && telefono.trim()) {
+      const checkPhone = await query("SELECT id FROM miembros_formacion WHERE telefono = $1 LIMIT 1", [telefono.trim()]);
+      if (checkPhone.rows.length > 0) {
+        existing = checkPhone.rows[0];
+      }
+    }
+
+    if (existing) {
+      console.log(`[DUPLICATE DETECTED] Updating existing miembros_formacion ID: ${existing.id}`);
+      await query(
+        `UPDATE miembros_formacion
+         SET nombre = $1, telefono = $2, email = $3, fecha_nacimiento = $4, genero = $5, estado = 'activo'
+         WHERE id = $6`,
+        [nombre.trim(), telefono.trim(), email ? email.trim() : null, fechaNacimiento, genero || "Varon", existing.id]
+      );
+    } else {
+      await query(
+        `INSERT INTO miembros_formacion (nombre, telefono, email, fecha_nacimiento, genero, estado)
+         VALUES ($1, $2, $3, $4, $5, 'activo')`,
+        [nombre.trim(), telefono.trim(), email ? email.trim() : null, fechaNacimiento, genero || "Varon"]
+      );
+    }
+
+    sendJson(res, 201, { success: true, message: "Registro completado con éxito." });
+  } catch (err) {
+    console.error("[PUBLIC_REGISTRO_FORMACION] Error:", err.message, err.stack);
+    sendError(res, 500, "Error interno al procesar el registro público de Formación Cristiana.", {
+      operation: "handlePublicRegistroFormacion",
+      detail: err.message,
+    });
+  }
+}
+
+async function handleListMiembrosFormacion(req, res) {
+  try {
+    const result = await query(
+      "SELECT id, nombre, telefono, email, fecha_nacimiento, fecha_registro, estado FROM miembros_formacion ORDER BY fecha_registro DESC"
+    );
+    sendJson(res, 200, result.rows);
+  } catch (err) {
+    console.error("[LIST_MIEMBROS_FORMACION] Error:", err.message, err.stack);
+    sendError(res, 500, "Error al listar miembros de Formación Cristiana.");
+  }
+}
+
+module.exports = {
+  handlePublicRegistro,
+  handlePublicRegistroFormacion,
+  handleListMiembrosFormacion
+};
