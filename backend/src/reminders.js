@@ -115,7 +115,7 @@ async function updateNotificationSettings(payload) {
 }
 
 async function getBirthdayPeople() {
-  const [users, maestros, ninos] = await Promise.all([
+  const [users, maestros, ninos, miembrosFormacion] = await Promise.all([
     query(
       `SELECT u.id, u.nombre, u.email, u.fecha_cumpleanos, s.telefono, s.cargo
        FROM users u
@@ -130,6 +130,11 @@ async function getBirthdayPeople() {
     query(
       `SELECT id, nombre, fecha_nacimiento as fecha_cumpleanos, grupo
        FROM ninos
+       WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`,
+    ),
+    query(
+      `SELECT id, nombre, email, fecha_nacimiento as fecha_cumpleanos, telefono
+       FROM miembros_formacion
        WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`,
     ),
   ]);
@@ -162,6 +167,15 @@ async function getBirthdayPeople() {
       fechaCumpleanos: row.fecha_cumpleanos,
       grupo: row.grupo,
       telefono: null,
+    })),
+    ...miembrosFormacion.rows.map((row) => ({
+      entityType: "maestro_formacion",
+      entityId: row.id,
+      nombre: row.nombre,
+      email: row.email,
+      fechaCumpleanos: row.fecha_cumpleanos,
+      grupo: null,
+      telefono: row.telefono,
     })),
   ];
 }
@@ -580,13 +594,17 @@ async function runDailyNotifications() {
       const BIRTHDAY_DAILY_LIMIT = 10;
       let messagesSent = 0;
 
+      // Declare staffResult and maestrosResult at the outer function level to avoid block scoping reference errors
+      let maestrosResult = { rows: [] };
+      let staffResult = { rows: [] };
+
       // ── FLUJO 1A: Cumpleaños de Maestro, Staff o Coordinador → Encargado de Felicitación (rotación mensual) ──
       const { calcularEncargadoDeTurno } = require("./felicitacion");
       const encargadoTurno = await calcularEncargadoDeTurno(new Date());
       const telefonoEncargado = encargadoTurno ? encargadoTurno.telefono : null;
 
       if (telefonoEncargado) {
-        const maestrosResult = await query(
+        maestrosResult = await query(
           `SELECT id, nombre, telefono, email, fecha_cumpleanos, grupo, es_coordinador_ninos, foto_url
            FROM maestros 
            WHERE estado = 'activo' AND fecha_cumpleanos IS NOT NULL`
@@ -612,7 +630,7 @@ async function runDailyNotifications() {
         }
 
         // Staff birthdays from users table (admin/supervisor/digitador/visualizador accounts)
-        const staffResult = await query(
+        staffResult = await query(
           `SELECT u.id, u.nombre, s.telefono, u.email, u.fecha_cumpleanos
            FROM users u
            LEFT JOIN staff s ON u.email = s.email OR u.nombre = s.nombre
@@ -661,6 +679,31 @@ async function runDailyNotifications() {
               if (sent) {
                 messagesSent++;
                 await marcarNotificacionEnviada(s.id, 'staff', telefonoEncargado);
+              }
+            }
+          }
+        }
+
+        // ── FLUJO 1A-EXT: Cumpleaños de Miembro de Formación Cristiana → Encargado de Felicitación ──
+        const miembrosFormacionResult = await query(
+          `SELECT id, nombre, telefono, email, fecha_nacimiento as fecha_cumpleanos
+           FROM miembros_formacion
+           WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`
+        );
+        for (const mf of miembrosFormacionResult.rows) {
+          if (messagesSent >= BIRTHDAY_DAILY_LIMIT) break;
+          if (mf.fecha_cumpleanos) {
+            const mfDob = new Date(mf.fecha_cumpleanos);
+            if (mfDob.getMonth() === todayMonth && mfDob.getDate() === todayDate) {
+              const yaEnviado = await checkNotificacionEnviada(mf.id, 'staff', telefonoEncargado);
+              if (yaEnviado) {
+                console.log(`[reminders] Cumpleaños de Maestro Formación ${mf.nombre} ya notificado al Encargado. Saltando.`);
+                continue;
+              }
+              const sent = await notifyBirthdayToEncargadoArtes(mf, "Maestro Formación", telefonoEncargado);
+              if (sent) {
+                messagesSent++;
+                await marcarNotificacionEnviada(mf.id, 'staff', telefonoEncargado);
               }
             }
           }
@@ -743,6 +786,22 @@ async function runDailyNotifications() {
               for (const enc of encargadoResult.rows) {
                 const tipo = m.es_coordinador_ninos ? "Coordinador" : "Maestro";
                 await enviarPush(enc.id, `🎂 Cumpleaños ${tipo}: ${m.nombre}`, `${m.nombre} (${tipo} del aula ${m.grupo || "N/A"}) cumple años hoy.`);
+              }
+            }
+          }
+        }
+        // Maestro Formación birthday push
+        const miembrosFormacionResult = await query(
+          `SELECT id, nombre, fecha_nacimiento as fecha_cumpleanos
+           FROM miembros_formacion
+           WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL`
+        );
+        for (const mf of miembrosFormacionResult.rows) {
+          if (mf.fecha_cumpleanos) {
+            const mfDob = new Date(mf.fecha_cumpleanos);
+            if (mfDob.getMonth() === todayMonth && mfDob.getDate() === todayDate) {
+              for (const enc of encargadoResult.rows) {
+                await enviarPush(enc.id, `🎂 Cumpleaños Maestro Formación: ${mf.nombre}`, `${mf.nombre} (Maestro Formación) cumple años hoy. Prepara su arte de felicitación.`);
               }
             }
           }
