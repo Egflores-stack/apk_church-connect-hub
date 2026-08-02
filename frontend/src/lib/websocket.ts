@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "./api";
+
 type EventCallback = (data: Record<string, unknown>) => void;
 
 class WalkieTalkieWebSocketClient {
@@ -28,7 +30,7 @@ class WalkieTalkieWebSocketClient {
       this.connectResolve = resolve;
       this.connectReject = reject;
 
-      let apiBase = import.meta.env.VITE_API_URL;
+      let apiBase = API_BASE_URL;
       if (!apiBase || apiBase.trim() === "") {
         apiBase = window.location.origin;
       }
