@@ -89,13 +89,13 @@ export default function NinosPage() {
         const matchSearch = nino.nombre.toLowerCase().includes(search.toLowerCase());
         const matchServicio = filterServicio === "todos" || String(nino.servicioId) === filterServicio;
         const matchGrupo = filterGrupo === "todos" || nino.grupo === filterGrupo;
-        const matchAssignedAula = canSeeAll || nino.grupo === allowedAula;
+        const matchAssignedAula = canSeeAll || !allowedAula || nino.grupo === allowedAula;
         return matchSearch && matchServicio && matchGrupo && matchAssignedAula;
       }),
     [allowedAula, canSeeAll, ninosList, search, filterServicio, filterGrupo],
   );
 
-  const grupos = [...new Set(ninosList.filter((nino) => canSeeAll || nino.grupo === allowedAula).map((nino) => nino.grupo))].sort();
+  const grupos = [...new Set(ninosList.filter((nino) => canSeeAll || !allowedAula || nino.grupo === allowedAula).map((nino) => nino.grupo))].sort();
 
   function openCreate() {
     setEditingNino(null);
